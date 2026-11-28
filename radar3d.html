@@ -307,7 +307,7 @@ try {
       if (d < 11.0) discard;
       vec3 c = texture(u_pal, vec2(clamp(d / 80.0, 0.0, 1.0), 0.5)).rgb;
       float k = clamp((d - 11.0) / 42.0, 0.0, 1.0);
-      float bajo = mix(0.12, 1.0, smoothstep(base - 1.1, base, u_alt));      // bajo la base de la nube solo queda la cortina de precipitación, tenue
+      float bajo = mix(0.0, 1.0, smoothstep(base - 0.7, base, u_alt));      // bajo la base de la nube solo queda la cortina de precipitación, tenue
       o = vec4(c, u_alpha * mix(1.0, 0.42, smoothstep(0.12, 0.9, k)) * bajo);  // la envoltura exterior es más opaca que el núcleo
     }`);
 } catch (e) { mostrarError('Error al preparar los gráficos', String(e.message || e).slice(0, 200)); return; }
@@ -954,6 +954,11 @@ function construirEstructura() {
     }
     dbz[y * w + x] = m;
   }
+  // Se eliminan los ecos sobre el cordón del Aconquija (relieve alto): suelen ser clutter / bloqueo del haz y ensucian la estructura
+  { const a = aKm(rg, -26.4, -66.5), b = aKm(rg, -28.2, -65.0), xa = Math.min(a.px, b.px) / f, xb = Math.max(a.px, b.px) / f, ya = Math.min(a.py, b.py) / f, yb = Math.max(a.py, b.py) / f;
+    for (let y = Math.max(0, Math.floor(ya)); y <= Math.min(h - 1, Math.ceil(yb)); y++) for (let x = Math.max(0, Math.floor(xa)); x <= Math.min(w - 1, Math.ceil(xb)); x++) {
+      if (rg.h[(y * f) * rg.W + x * f] / 1000 > 1.5) dbz[y * w + x] = 0;
+    } }
   // altura del tope: relación típica eco-altura (km sobre el nivel del mar) y, cerca de cada celda del modelo, el tope calculado con el satélite
   const top = new Float32Array(w * h), gr = new Float32Array(w * h);
   for (let k = 0; k < w * h; k++) {
@@ -964,7 +969,7 @@ function construirEstructura() {
   const cel = S.celdasEst || [];
   // base de la nube: la del modelo cerca de cada celda; en el resto, la altura típica sobre el suelo que calcula el modelo (0,8–3 km)
   const agl = cel.filter(c => c.base > 0).map(c => { const p = aKm(rg, c.lat, c.lon), x = clamp(Math.round(p.px), 0, rg.W - 1), y = clamp(Math.round(p.py), 0, rg.H - 1); return c.base - rg.h[y * rg.W + x] / 1000; }).sort((a, b) => a - b);
-  const aglGen = agl.length ? clamp(agl[agl.length >> 1], 0.8, 3.0) : 1.2;
+  const aglGen = agl.length ? clamp(agl[agl.length >> 1], 1.5, 3.5) : 1.8;
   const bas = new Float32Array(w * h); for (let k = 0; k < w * h; k++) bas[k] = gr[k] + aglGen;
   cel.forEach(c => {
     const p = aKm(rg, c.lat, c.lon), cx = p.px / f, cy = p.py / f, rr = Math.max(c.r / rg.kmPx / f * 1.7, 3), R = Math.ceil(rr * 2.5);
@@ -986,7 +991,7 @@ function construirEstructura() {
   const data = new Float32Array(w * h * 4); let maxTop = 0, minGr = 99, hay = 0;
   for (let k = 0; k < w * h; k++) {
     if (dbz[k] >= 12) { hay++; if (top[k] > maxTop) maxTop = top[k]; if (gr[k] < minGr) minGr = gr[k]; }
-    data[k * 4] = dbz[k]; data[k * 4 + 1] = Math.max(top[k], gr[k] + 1.0); data[k * 4 + 2] = gr[k]; data[k * 4 + 3] = clamp(bas[k], gr[k] + 0.3, Math.max(top[k] - 1.0, gr[k] + 0.4));
+    data[k * 4] = dbz[k]; data[k * 4 + 1] = Math.max(top[k], gr[k] + 1.0); data[k * 4 + 2] = gr[k]; data[k * 4 + 3] = clamp(bas[k], gr[k] + 1.3, Math.max(top[k] - 1.0, gr[k] + 1.4));
   }
   if (!hay) return;
   const isos = cel.filter(c => c.iso0 > 1).map(c => c.iso0).sort((a, b) => a - b);
@@ -1018,8 +1023,7 @@ function construirEstructura() {
   gl.activeTexture(gl.TEXTURE0);
   // caja de referencia (como un corte cúbico) alrededor de los ecos, con niveles cada 5 km
   // La caja abarca todo el NOA (Salta, Jujuy, Tucumán y Catamarca), no solo la tormenta: así las líneas no cruzan la estructura.
-  const nw = aKm(rg, -21.6, -69.4), se = aKm(rg, -29.8, -62.0);
-  const X0 = Math.min(nw.x, se.x), X1 = Math.max(nw.x, se.x), Z0 = Math.min(nw.z, se.z), Z1 = Math.max(nw.z, se.z);
+  const X0 = -rg.W / 2 * rg.kmPx, X1 = rg.W / 2 * rg.kmPx, Z0 = -rg.H / 2 * rg.kmPx, Z1 = rg.H / 2 * rg.kmPx;   // límite exacto del mapa cargado
   const base = alt0, cima = Math.max(15, Math.ceil(alt1)), niv = []; for (let a = 2; a < cima; a += 2) niv.push(a); niv.push(cima);
   S.est = { tex, anv, n, alt0, alt1, iso, x0: -rg.W / 2 * rg.kmPx, z0: -rg.H / 2 * rg.kmPx, ancho: rg.W * rg.kmPx, alto: rg.H * rg.kmPx };
   S.est.caja = { X0, X1, Z0, Z1, niv, base, alt1: cima }; construirCaja(); etiquetasAltura(); actualizarLeyenda();
