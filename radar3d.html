@@ -287,27 +287,28 @@ try {
                  mix(mix(hs(i + vec3(0,0,1)), hs(i + vec3(1,0,1)), f.x), mix(hs(i + vec3(0,1,1)), hs(i + vec3(1,1,1)), f.x), f.y), f.z);
     }
     void main() {
+      float alt = u_alt + (hs(vec3(gl_FragCoord.xy, 3.7)) - 0.5) * 0.14;   // difumina el escalonado entre cortes
       vec4 v = texture(u_vol, v_uv); vec4 an = texture(u_anv, v_uv);
       vec2 km = v_uv * u_ext.zw;
-      vec3 p = vec3(km / 7.0, u_alt / 2.2);
+      vec3 p = vec3(km / 7.0, alt / 2.2);
       float n = vn(p) * 0.6 + vn(p * 2.3 + 7.1) * 0.4;                 // textura irregular (turbulencia)
       float dbz = v.r, top = v.g + (n - 0.5) * 1.4, gr = v.b, base = v.a + (n - 0.5) * 0.35;
       float cf = smoothstep(35.0, 52.0, dbz);                            // 0 = lluvia estratiforme, 1 = núcleo convectivo
       float d = -1.0;
-      if (dbz >= 10.0 && u_alt <= top && u_alt >= gr + 0.15) {
+      if (dbz >= 10.0 && alt <= top && alt >= gr + 0.15) {
         float pend = mix(4.2, 1.8, cf);                                  // los núcleos conservan intensidad hasta mucho más arriba
-        d = dbz - pend * max(0.0, u_alt - u_iso) - 6.0 * max(0.0, u_alt - (top - 1.5)) + (n - 0.5) * 16.0 * (0.4 + 0.6 * smoothstep(1.0, 6.0, u_alt - gr));
+        d = dbz - pend * max(0.0, alt - u_iso) - 6.0 * max(0.0, alt - (top - 1.5)) + (n - 0.5) * 16.0 * (0.4 + 0.6 * smoothstep(1.0, 6.0, alt - gr));
       }
       if (an.r > 0.0) {                                                    // yunque: capa que se abre en el tope, arrastrada por el viento en altura
         float at = an.g + (n - 0.5) * 0.8;
-        float w = smoothstep(at - 3.2, at - 2.2, u_alt) * (1.0 - smoothstep(at - 0.7, at, u_alt));
+        float w = smoothstep(at - 3.2, at - 2.2, alt) * (1.0 - smoothstep(at - 0.7, at, alt));
         float da = an.r * w + (n - 0.5) * 12.0 * w;
         d = max(d, da);
       }
       if (d < 11.0) discard;
       vec3 c = texture(u_pal, vec2(clamp(d / 80.0, 0.0, 1.0), 0.5)).rgb;
       float k = clamp((d - 11.0) / 42.0, 0.0, 1.0);
-      float bajo = mix(0.0, 1.0, smoothstep(base - 0.7, base, u_alt));      // bajo la base de la nube solo queda la cortina de precipitación, tenue
+      float bajo = mix(0.0, 1.0, smoothstep(base - 0.7, base, alt));      // bajo la base de la nube solo queda la cortina de precipitación, tenue
       o = vec4(c, u_alpha * mix(1.0, 0.42, smoothstep(0.12, 0.9, k)) * bajo);  // la envoltura exterior es más opaca que el núcleo
     }`);
 } catch (e) { mostrarError('Error al preparar los gráficos', String(e.message || e).slice(0, 200)); return; }
@@ -1010,7 +1011,7 @@ function construirEstructura() {
     }
   });
   maxTop = Math.max(maxTop, ...cel.map(c => c.tope + 0.5));
-  const alt0 = Math.max(0.3, minGr), alt1 = maxTop, n = clamp(Math.ceil((alt1 - alt0) / 0.2), 10, 80);
+  const alt0 = Math.max(0.3, minGr), alt1 = maxTop, n = clamp(Math.ceil((alt1 - alt0) / 0.1), 10, 130);
   gl.activeTexture(gl.TEXTURE2); const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data);
