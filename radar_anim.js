@@ -332,7 +332,7 @@
       const h0 = activos()[0];
       if (!h0) ui.estado.textContent = lista.length ? 'Cargando imágenes…' : 'Encendé un radar para ver la animación.';
       else if (n < 1) ui.estado.textContent = 'El servidor recién empieza a guardar imágenes: la animación estará lista en unos minutos.';
-      else if (E.hist[h0].obs.length < 6) ui.estado.textContent = `Hay ${E.hist[h0].obs.length} de 6 imágenes guardadas (se suma una cada ~8 min).`;
+      else if (E.hist[h0].obs.length < 6) ui.estado.textContent = `Hay ${E.hist[h0].obs.length} de 6 imágenes guardadas (se suma una apenas WebMet la publica).`;
       mostrar();
       if (n >= 1 && E.hist[h0] && E.hist[h0].obs.length >= 2 && E.back === 0 && !E.playing) { /* queda en la última */ }
       dibujarSeguimiento();

@@ -463,7 +463,7 @@
     </main>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="radar_anim.js?v=4"></script>
+    <script src="radar_anim.js?v=5"></script>
     <script src="goes_live.js?v=1" defer></script>
     <script>
         // ==========================================
@@ -1089,7 +1089,7 @@
         // Respaldo por tu backend si el navegador no puede consultar WebMet directo (CORS).
         // Requiere desplegar modulos/radar_webmet.py (versión con soporte de ?campo=).
         const RADAR_PROXY = 'https://metricmoisture-backend.onrender.com/api/radar';
-        const RADAR_REFRESCO_MS = 5 * 60 * 1000;   // cada 5 min se busca una imagen nueva
+        const RADAR_REFRESCO_MS = 60 * 1000;       // cada 1 min se busca una imagen nueva (antes 5 min: la animación quedaba muy atrás de WebMet)
         const RADAR_ATRASO_MIN = 30;               // aviso si la imagen tiene más de 30 min
         const RADAR_MAX_NATIVE_ZOOM = 10;          // ajustar si los tiles se ven borrosos o faltan
         let radarOpacidad = 0.7;
@@ -1255,7 +1255,7 @@
 
         async function refrescarRadares() {
             // No gastar consultas si el usuario no está mirando la pantalla del radar.
-            if (document.getElementById('vista-radar').classList.contains('hidden')) return;
+            if (document.hidden || document.getElementById('vista-radar').classList.contains('hidden')) return;
             await Promise.all(Object.keys(RADARES)
                 .filter(code => RADARES[code].activo)
                 .map(code => cargarRadar(code)));
