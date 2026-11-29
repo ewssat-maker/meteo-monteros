@@ -1084,6 +1084,8 @@ async function cargarModelo(code, rg, trabajo) {
     const aviso = t => { mi.style.display = infoOn() ? 'block' : 'none'; mi.textContent = t; pedirDibujo(); };
     if (!rd) return aviso('Estructura estimada: el modelo no tiene datos de ' + code + ' en la última corrida.');
     if (edad === null) return aviso('Estructura estimada: la corrida del modelo no trae hora; no se puede saber si está vigente.');
+    const uf = rd.diagnostico && rd.diagnostico.ultimo_frame, edadImg = uf ? (Date.now() - new Date(uf).getTime()) / 60000 : null;
+    if (edadImg === null || !(edadImg <= 40)) return aviso('Estructura estimada: no se muestra porque el seguimiento del radar usa una imagen ' + (edadImg === null ? 'sin hora' : 'de hace ' + Math.round(edadImg) + ' min') + ' (desactualizada).');
     if (!(rd.celdas || []).length) return aviso('Estructura estimada: la última corrida (hace ' + Math.round(edad) + ' min) no encontró celdas de 40 dBZ o más en ' + code + '.');
     if (edad > MODELO_VENCE_MIN) { mi.style.display = 'block'; mi.textContent = `La estructura estimada está desactualizada (hace ${Math.round(edad)} min); no se muestra.`; pedirDibujo(); return; }
     const cs = rd.celdas.filter(c => c.capas && c.capas.length).sort((a, b) => b.max_dbz - a.max_dbz).slice(0, 12);
