@@ -131,12 +131,18 @@
       }
     };
 
-    Promise.all([
-      fetch(BACK + "/api/lluvia/rios").then(function (r) { return r.json(); }),
-      alertasRio().catch(function () { return {}; })
-    ]).then(function (res) {
-      var j = res[0], conUmbrales = res[1] || {};
-      var lista = (j && j.estaciones) || [], cambios = 0;
+    // Lista de estaciones del SNIH (Tucumán y Salta). Antes se pedía una sola vez: si el servidor estaba lento o
+    // reiniciándose, Salta quedaba solo con La Punilla hasta recargar la página. Ahora reintenta.
+    var intentoRios = 0;
+    function cargarListaRios() {
+      intentoRios++;
+      Promise.all([
+        fetch(BACK + "/api/lluvia/rios").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }),
+        alertasRio().catch(function () { return {}; })
+      ]).then(function (res) {
+        var j = res[0], conUmbrales = res[1] || {};
+        var lista = (j && j.estaciones) || [], cambios = 0;
+        if (!lista.length) throw new Error("lista vacía");
       lista.forEach(function (e) {
         var p = prov(e.provincia);
         if (EXCLUIR_RIO.indexOf(String(e.id)) > -1 || !p || !caucesData[p] || e.altura_m === null || e.altura_m === undefined) return;
@@ -149,8 +155,13 @@
         arr.push({ id: e.id, fuente: conUmbrales[String(e.id)] ? "SNIH" : "HIDRO", lat: e.lat, lon: e.lon, txt: nombre });
         cambios++;
       });
-      if (!cambios) return;
-      try { if (typeof cargarCauces === "function" && cauceActualVal === caucesINA[0]) cargarCauces(); } catch (e) {}   // redibuja si todavía no eligieron otro río
-    }).catch(function () {});
+        if (!cambios) return;
+        // redibuja si todavía no eligieron otro río (o si el mapa visible tenía una sola estación)
+        try { if (typeof cargarCauces === "function" && (!cauceActualVal || cauceActualVal === caucesINA[0] || caucesMarkers.length <= 1)) cargarCauces(); } catch (e) {}
+      }).catch(function () {
+        if (intentoRios < 6) setTimeout(cargarListaRios, [5, 15, 30, 60, 120][intentoRios - 1] * 1000);
+      });
+    }
+    cargarListaRios();
   }
 })();
