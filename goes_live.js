@@ -64,11 +64,11 @@
 
   function mostrar(i) {
     var m = mapa(), c = S.cuadros[i]; if (!m || !c) return;
-    S.i = i; var url = BACK + c.url, b = S.meta.bounds;
+    S.i = i; var url = BACK + c.url, b = c.bounds || S.meta.bounds;      // cada cuadro con sus propios límites
     if (!S.capa) {
       if (!m.getPane("goesPane")) { m.createPane("goesPane").style.zIndex = 240; m.getPane("goesPane").style.pointerEvents = "none"; }
       S.capa = L.imageOverlay(url, b, { pane: "goesPane", opacity: S.opac, interactive: false }).addTo(m);
-    } else S.capa.setUrl(url);
+    } else { S.capa.setBounds(L.latLngBounds(b)); S.capa.setUrl(url); }
     $("goes-sl").value = i; $("goes-hora").textContent = hora(c.epoch);
     var min = Math.round((Date.now() / 1000 - c.epoch) / 60);
     mensaje(i === S.cuadros.length - 1 && min > 45 ? "El último cuadro tiene " + min + " min de antigüedad." : "");
