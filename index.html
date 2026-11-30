@@ -272,7 +272,8 @@
             <!-- Mapa Selector Hidrológico -->
             <div class="relative w-full h-[40vh] min-h-[250px] rounded-2xl overflow-hidden border border-blue-500/40 shadow-lg glass-panel z-0">
                 <div id="mapaCauces" class="absolute inset-0 bg-[#0a0a0a]"></div>
-                <div class="absolute bottom-2 left-2 z-[400] bg-slate-900/80 border border-slate-700 p-1.5 rounded-lg backdrop-blur-sm flex flex-col gap-1 pointer-events-none">
+                <!-- Leyenda: color de cada estación según su estado de alerta (la completa cauces_estado.js) -->
+                <div id="cauces-leyenda" class="absolute bottom-2 left-2 z-[400] bg-slate-900/80 border border-slate-700 p-1.5 rounded-lg backdrop-blur-sm flex flex-col gap-1 pointer-events-none">
                     <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 border border-white"></span><span class="text-[9px] text-slate-300 font-bold">Sensores INA</span></div>
                 </div>
             </div>
@@ -323,6 +324,19 @@
             <button onclick="sincronizarCauce()" class="w-full bg-blue-600 hover:bg-blue-500 font-bold text-sm py-3.5 rounded-2xl shadow-xl flex items-center justify-center space-x-2 border border-blue-400/40 text-white mt-2 mb-4 cursor-pointer">
                 <i class="fa-solid fa-rotate-right"></i><span>Actualizar Cauce</span>
             </button>
+
+            <!-- Historial de cambios de estado de las alertas (Tucumán y Salta, últimos 7 días) -->
+            <div class="glass-panel p-4 rounded-3xl border-l-4 border-l-amber-400 shadow-lg mb-4">
+                <div class="flex justify-between items-center mb-1 gap-2">
+                    <span class="text-[10px] font-bold text-amber-300 tracking-wider uppercase"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Historial de alertas · 7 días</span>
+                    <div class="flex text-[10px] font-bold bg-slate-900/70 border border-slate-700 rounded-lg p-0.5">
+                        <button type="button" id="cauce-hist-todas" class="px-2 py-1 rounded-lg bg-sky-500 text-slate-900">Todas</button>
+                        <button type="button" id="cauce-hist-esta" class="px-2 py-1 rounded-lg text-slate-400">Esta estación</button>
+                    </div>
+                </div>
+                <div id="cauce-historial-lista"><p class="text-[11px] text-slate-400 py-2">Cargando historial…</p></div>
+                <p class="text-[9px] leading-snug text-slate-500 mt-1.5">Cada cambio de nivel de alerta de los cauces de Tucumán y Salta. Herramienta orientativa: no reemplaza a Defensa Civil ni a los organismos oficiales.</p>
+            </div>
         </div>
 
         <!-- MÓDULO 3: RADAR -->
@@ -1654,7 +1668,8 @@
     </script>
     <script src="lluvia_live.js" defer></script>
     <script src="eeaoc_live.js?v=2"></script>
-    <script src="snih_live.js?v=2"></script>
+    <script src="snih_live.js?v=4"></script>
+    <script src="cauces_estado.js?v=1"></script>
     <script src="panel_live.js?v=3" defer></script>
     <script src="riego_live.js?v=3" defer></script>
     <script src="pronostico_live.js?v=2" defer></script>
