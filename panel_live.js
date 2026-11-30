@@ -112,7 +112,9 @@
       });
       REDES.forEach(function (r) { var c = $("mpRedN_" + r[0]); if (c) c.textContent = cuenta[r[0]] || 0; });
     } catch (e) {}
+    try { if (window.MP_tel) window.MP_tel.ordenar(); } catch (e) {}      // telemetria_mapa.js: estaciones según el zoom
   }
+  window.__mpRedVisible = function (fu) { return S.redes[String(fu || "WU").toUpperCase()] !== false; };
   function pintarRedes() {
     var b = $("mpRedes"); if (!b) return;
     b.innerHTML = '<div class="mp-tit"><span>Redes en el mapa</span></div><div class="mp-redes">' + REDES.map(function (r) {

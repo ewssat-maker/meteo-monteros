@@ -38,9 +38,10 @@
     var m = mapa(); if (!m) return;
     if (!m.getPane('telEtqPane')) { m.createPane('telEtqPane').style.zIndex = 640; }
     var b = m.getBounds().pad(0.1), puestos = [], sel = seleccionada();
+    var redOk = typeof window.__mpRedVisible === 'function' ? window.__mpRedVisible : function () { return true; };
     ordenar(lista()).forEach(function (o) {
       var ll = o.it.marker.getLatLng(), pt = m.latLngToContainerPoint(ll);
-      var libre = b.contains(ll) && puestos.every(function (q) { return Math.abs(q.x - pt.x) > SEP_PX * 1.25 || Math.abs(q.y - pt.y) > SEP_PX * 0.55; });
+      var libre = redOk(o.p.fuente) && b.contains(ll) && puestos.every(function (q) { return Math.abs(q.x - pt.x) > SEP_PX * 1.25 || Math.abs(q.y - pt.y) > SEP_PX * 0.55; });
       var ver = o.p.id === sel || libre;
       if (ver) puestos.push(pt);
       // punto: visible si cabe; etiqueta: igual
