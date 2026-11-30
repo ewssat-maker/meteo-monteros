@@ -631,12 +631,81 @@
             if (!mapRadar) {
                 mapRadar = L.map('mapaRadar', { zoomControl: false, dragging: !L.Browser.mobile, tap: false }).setView([-26.83, -65.20], 7);
                 L.control.zoom({ position: 'bottomright' }).addTo(mapRadar);
-                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(mapRadar);
                 mapRadar.createPane('radarPane').style.zIndex = 250;
                 mapRadar.createPane('labelsPane').style.zIndex = 300;
                 mapRadar.getPane('labelsPane').style.pointerEvents = 'none';
-                L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, pane: 'labelsPane' }).addTo(mapRadar);
+                iniciarModosMapaRadar();
             }
+        }
+
+        // ==========================================
+        // MODOS DE MAPA DEL RADAR: oscuro (límites y localidades) · calles · satélite
+        // Los nombres y límites van en labelsPane, POR ENCIMA del radar, para que se lean con la tormenta encima.
+        // El modo elegido se recuerda en el navegador (mp_mapa_modo) y lo comparte la vista 3D.
+        // ==========================================
+        const ESRI_LIMITES = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+        const MODOS_MAPA = {
+            oscuro: { nombre: 'Oscuro', icono: 'fa-moon',
+                      base: ['https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19 }],
+                      sobre: [ESRI_LIMITES, { maxZoom: 18 }],
+                      credito: '© OpenStreetMap · © CARTO · Esri' },
+            calles: { nombre: 'Calles', icono: 'fa-road',
+                      base: ['https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19 }],
+                      sobre: ['https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19 }],
+                      credito: '© OpenStreetMap · © CARTO' },
+            satelite: { nombre: 'Satélite', icono: 'fa-earth-americas',
+                      base: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }],
+                      sobre: [ESRI_LIMITES, { maxZoom: 18 }],
+                      credito: 'Esri · Maxar' }
+        };
+        const MAPA_MODO = { actual: null, base: null, sobre: null, ctl: null };
+        function modoMapaGuardado() {
+            let m = null; try { m = localStorage.getItem('mp_mapa_modo'); } catch (e) {}
+            if (m === 'sat') m = 'satelite';
+            return MODOS_MAPA[m] ? m : 'oscuro';
+        }
+        function cambiarModoMapaRadar(modo) {
+            if (!mapRadar || !MODOS_MAPA[modo]) return;
+            const cfg = MODOS_MAPA[modo];
+            const base = L.tileLayer(cfg.base[0], cfg.base[1]).addTo(mapRadar);
+            base.bringToBack();
+            const sobre = L.tileLayer(cfg.sobre[0], Object.assign({ pane: 'labelsPane' }, cfg.sobre[1])).addTo(mapRadar);
+            if (MAPA_MODO.base) mapRadar.removeLayer(MAPA_MODO.base);
+            if (MAPA_MODO.sobre) mapRadar.removeLayer(MAPA_MODO.sobre);
+            Object.assign(MAPA_MODO, { actual: modo, base: base, sobre: sobre });
+            const cont = document.getElementById('mapaRadar');
+            if (cont) cont.style.background = modo === 'calles' ? '#e5e7eb' : '#0a0a0a';
+            try { localStorage.setItem('mp_mapa_modo', modo); } catch (e) {}
+            if (MAPA_MODO.ctl) {
+                MAPA_MODO.ctl.querySelectorAll('button').forEach(b => {
+                    const on = b.dataset.modo === modo;
+                    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                    b.style.background = on ? 'rgba(14,165,233,.9)' : 'transparent';
+                    b.style.color = on ? '#0b1220' : '#cbd5e1';
+                });
+                const cr = MAPA_MODO.ctl.querySelector('[data-credito]'); if (cr) cr.textContent = cfg.credito;
+            }
+        }
+        function iniciarModosMapaRadar() {
+            const Ctl = L.Control.extend({
+                options: { position: 'topright' },
+                onAdd: function () {
+                    const d = L.DomUtil.create('div');
+                    d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Fondo del mapa');
+                    d.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:3px';
+                    d.innerHTML = '<div style="display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.35);backdrop-filter:blur(6px)">' +
+                        Object.keys(MODOS_MAPA).map(k => '<button type="button" data-modo="' + k + '" title="Fondo: ' + MODOS_MAPA[k].nombre + '" ' +
+                            'style="font:700 10px Inter,system-ui,sans-serif;letter-spacing:.04em;padding:5px 8px;border-radius:7px;border:0;cursor:pointer;display:flex;align-items:center;gap:5px">' +
+                            '<i class="fa-solid ' + MODOS_MAPA[k].icono + '"></i>' + MODOS_MAPA[k].nombre + '</button>').join('') + '</div>' +
+                        '<span data-credito style="font:9px Inter,system-ui,sans-serif;color:#94a3b8;background:rgba(15,23,42,.7);padding:1px 6px;border-radius:6px"></span>';
+                    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+                    d.addEventListener('click', e => { const b = e.target.closest('button[data-modo]'); if (b) cambiarModoMapaRadar(b.dataset.modo); });
+                    MAPA_MODO.ctl = d;
+                    return d;
+                }
+            });
+            new Ctl().addTo(mapRadar);
+            cambiarModoMapaRadar(modoMapaGuardado());
         }
 
         // ==========================================

@@ -77,7 +77,7 @@
   <div class="fila"><span>Exageración del relieve</span><input id="rng-exag" type="range" min="1" max="8" step="0.5" value="4"><span id="v-exag" style="width:28px;text-align:right">4×</span></div>
   <div class="fila"><span>Opacidad radar</span><input id="rng-op" type="range" min="10" max="100" step="5" value="85"><span id="v-op" style="width:28px;text-align:right">85%</span></div>
   <div class="fila"><span>Fondo</span>
-    <select id="sel-base" style="flex:1"><option value="sat">Satélite</option><option value="rel">Relieve (colores)</option></select></div>
+    <select id="sel-base" style="flex:1"><option value="oscuro">Oscuro (límites y nombres)</option><option value="calles">Calles</option><option value="sat">Satélite</option><option value="rel">Relieve (colores)</option></select></div>
   <div class="fila"><span>Anillos</span><input id="chk-anillos" type="checkbox" checked style="accent-color:#38bdf8"></div>
   <div class="fila"><span>Nombres</span><input id="chk-etq" type="checkbox" checked style="accent-color:#38bdf8"></div>
   <div class="fila"><span>Límites provinciales</span><input id="chk-lim" type="checkbox" checked style="accent-color:#38bdf8"></div>
@@ -129,7 +129,16 @@
 const RADAR_WEBMET = 'https://webmet.ohmc.ar';
 const RADAR_PROXY  = 'https://metricmoisture-backend.onrender.com/api/radar';
 const DEM_URL  = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';   // relieve abierto (AWS Terrain Tiles)
-const BASE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+// Fondos del mapa (el mismo modo elegido en el radar del index se recuerda en este navegador: clave mp_mapa_modo)
+const BASES = {
+  sat:    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  oscuro: 'https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png',        // oscuro: nombres y límites los dibuja esta vista
+  calles: 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'   // mapa de calles (OpenStreetMap, estilo CARTO Voyager)
+};
+const leerModo = () => { try { return localStorage.getItem('mp_mapa_modo'); } catch (e) { return null; } };
+const guardarModo = m => { try { localStorage.setItem('mp_mapa_modo', m); } catch (e) {} };
+const MODO_INICIAL = (m => (m === 'satelite' ? 'sat' : (BASES[m] || m === 'rel') ? m : 'oscuro'))(leerModo());
+const baseUrl = () => BASES[S.fondo] || BASES.sat;
 const MODELO_API = 'https://metricmoisture-backend.onrender.com/api/modelo3d/ultimo';
 const MODELO_VENCE_MIN = 90;      // el modelo se actualiza cada ~15 min; pasada la hora y media deja de mostrarse
 const LLUVIA_API = 'https://metricmoisture-backend.onrender.com/api/lluvia';
@@ -327,7 +336,7 @@ const S = {
   trabajo: 0, reg: null, region: null,
   malla: null, lineas: null, texBase: null, texRadar: null, texUlt: null,
   frames: [], fi: 0, clas: false, filtro: 'todo', seguir: true, segData: null, segLineas: [], playing: false, timer: null,
-  exag: 4, hs: 1.4, op: 0.85, usaBase: true, anillos: true, etiquetas: true, limites: true, contornos: null, lineasLim: null,
+  exag: 4, hs: 1.4, op: 0.85, usaBase: MODO_INICIAL !== 'rel', fondo: MODO_INICIAL === 'rel' ? 'sat' : MODO_INICIAL, anillos: true, etiquetas: true, limites: true, contornos: null, lineasLim: null,
   lluvia: { horas: 0, tex: null, datos: null, img: null, aviso: '' },
   cam: { yaw: 0, pitch: 0.9, dist: 400, tx: 0, tz: 0 },
   vol: null, volOn: true, conosOn: false, supOn: false, modelo: null, est: null, celdasEst: null, radCnv: null, radCampo: null,
@@ -350,7 +359,7 @@ async function construirRegion(bbox, z, trabajo) {
 
   const [demImgs, baseImgs] = await Promise.all([
     Promise.all(coords.map(([x, y]) => loadImg(fill(DEM_URL, z, x, y)))),
-    Promise.all(coords.map(([x, y]) => loadImg(fill(BASE_URL, z, x, y))))
+    Promise.all(coords.map(([x, y]) => loadImg(fill(baseUrl(), z, x, y))))
   ]);
   if (trabajo !== S.trabajo) return null;
 
@@ -1167,7 +1176,30 @@ ubicarAjustes();
 $('rng-hs').addEventListener('input', e => { S.hs = +e.target.value; $('v-hs').textContent = S.hs.toFixed(1) + '×'; reubicarEtqAlt(); pedirDibujo(); });
 $('rng-exag').addEventListener('input', e => { S.exag = +e.target.value; $('v-exag').textContent = S.exag + '×'; pedirDibujo(); });
 $('rng-op').addEventListener('input', e => { S.op = e.target.value / 100; $('v-op').textContent = e.target.value + '%'; pedirDibujo(); });
-$('sel-base').addEventListener('change', e => { S.usaBase = e.target.value === 'sat'; pedirDibujo(); });
+// Fondo: oscuro / calles / satélite cambian solo la textura del suelo (el relieve no se vuelve a descargar)
+async function recargarBase() {
+  const rg = S.region; if (!rg) return;
+  const fondo = S.fondo, W = rg.nx * 256, H = rg.ny * 256;
+  $('estado').textContent = 'Cambiando el fondo…';
+  const imgs = await Promise.all(Array.from({ length: rg.nx * rg.ny }, (_, k) =>
+    loadImg(fill(baseUrl(), rg.z, rg.tx0 + (k % rg.nx), rg.ty0 + Math.floor(k / rg.nx)))));
+  if (S.region !== rg || S.fondo !== fondo) return;
+  const cb = document.createElement('canvas'); cb.width = W; cb.height = H;
+  const cbx = cb.getContext('2d'); cbx.fillStyle = '#0b1220'; cbx.fillRect(0, 0, W, H);
+  let ok = 0; imgs.forEach((im, k) => { if (im) { cbx.drawImage(im, (k % rg.nx) * 256, Math.floor(k / rg.nx) * 256); ok++; } });
+  rg.canvasBase = cb; rg.baseOk = ok;
+  S.texBase = subirTextura(0, cb, true, S.texBase);
+  $('estado').textContent = ok ? 'Fondo actualizado' : 'No se pudo descargar el fondo elegido';
+  pedirDibujo();
+}
+$('sel-base').value = S.usaBase ? S.fondo : 'rel';
+$('sel-base').addEventListener('change', e => {
+  const v = e.target.value;
+  S.usaBase = v !== 'rel';
+  guardarModo(v === 'sat' ? 'satelite' : v);
+  if (v !== 'rel' && v !== S.fondo) { S.fondo = v; recargarBase(); }
+  pedirDibujo();
+});
 $('chk-anillos').addEventListener('change', e => { S.anillos = e.target.checked; pedirDibujo(); });
 $('sel-lluvia').addEventListener('change', e => elegirLluvia(+e.target.value));
 $('chk-etq').addEventListener('change', e => { S.etiquetas = e.target.checked; pedirDibujo(); });
