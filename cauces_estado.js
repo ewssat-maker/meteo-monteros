@@ -14,45 +14,9 @@
   function actual() { return (typeof cauceActualVal !== 'undefined' && cauceActualVal) ? String(cauceActualVal.id) : null; }
 
   // ---------- ríos: trazado real de OpenStreetMap (Overpass) alrededor de cada estación, del color de su estado ----------
-  var RIO_KM = 6, rios = {}, riosCapa = null, pidiendo = false, CLAVE = 'mp_rios_v1';
-  try { rios = JSON.parse(localStorage.getItem(CLAVE) || '{}') || {}; } catch (e) { rios = {}; }
-  function sinTildes(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^rio\s+|^a(rroyo)?\.?\s+/, '').trim(); }
-  function nombreRio(txt) { return sinTildes(String(txt || '').split(' - ')[0]); }
-  function km(a, b) { var R = 6371, d = Math.PI / 180, x = (b[1] - a[1]) * d * Math.cos((a[0] + b[0]) / 2 * d), y = (b[0] - a[0]) * d; return R * Math.sqrt(x * x + y * y); }
-  function pedirRios() {
-    if (pidiendo || typeof caucesMarkers === 'undefined' || !caucesMarkers.length) return;
-    var falta = caucesMarkers.filter(function (it) { return !rios[it.id]; });
-    if (!falta.length) return;
-    pidiendo = true;
-    var q = '[out:json][timeout:40];(' + falta.map(function (it) { var p = it.marker.getLatLng();
-      return 'way(around:3000,' + p.lat.toFixed(4) + ',' + p.lng.toFixed(4) + ')[waterway~"^(river|stream|canal)$"];'; }).join('') + ');out geom;';
-    fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        var ways = (j.elements || []).filter(function (w) { return w.geometry; });
-        falta.forEach(function (it) {
-          var p = it.marker.getLatLng(), c = [p.lat, p.lng], nom = nombreRio(it.txt);
-          var cerca = ways.map(function (w) {
-            var pts = w.geometry.map(function (g) { return [g.lat, g.lon]; });
-            return { w: w, pts: pts, d: Math.min.apply(null, pts.map(function (q2) { return km(c, q2); })) };
-          }).filter(function (x) { return x.d <= 3; });
-          var mismos = cerca.filter(function (x) { var n = sinTildes((x.w.tags || {}).name); return nom && n && (n.indexOf(nom) >= 0 || nom.indexOf(n) >= 0); });
-          var elegidos = mismos.length ? mismos : cerca.filter(function (x) { return (x.w.tags || {}).waterway === 'river'; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 1);
-          // tramos dentro de RIO_KM km de la estación
-          var tramos = [];
-          elegidos.forEach(function (x) {
-            var t = [];
-            x.pts.forEach(function (q2) { if (km(c, q2) <= RIO_KM) t.push([+q2[0].toFixed(5), +q2[1].toFixed(5)]); else if (t.length) { if (t.length > 1) tramos.push(t); t = []; } });
-            if (t.length > 1) tramos.push(t);
-          });
-          rios[it.id] = { t: tramos, ts: Date.now() };
-        });
-        try { localStorage.setItem(CLAVE, JSON.stringify(rios)); } catch (e) { }
-        dibujarRios();
-      })
-      .catch(function () { })
-      .then(function () { pidiendo = false; });
-  }
+  // Trazados reales de los ríos (OpenStreetMap), 6 km alrededor de cada estación, precalculados en cauces_rios.json
+  var rios = {}, riosCapa = null;
+  fetch('cauces_rios.json?v=1').then(function (r) { return r.json(); }).then(function (j) { rios = j || {}; dibujarRios(); }).catch(function () { });
   function dibujarRios() {
     if (typeof mapCauces === 'undefined' || !mapCauces || typeof caucesMarkers === 'undefined') return;
     if (riosCapa) riosCapa.clearLayers(); else riosCapa = L.layerGroup().addTo(mapCauces);
@@ -66,14 +30,13 @@
         });
       } else {
         // sin trazado: halo del color del estado alrededor de la estación
-        L.circle(it.marker.getLatLng(), { pane: 'riosPane', radius: 2500, color: col, weight: 2, fillColor: col, fillOpacity: 0.12, interactive: false }).addTo(riosCapa);
+        L.circle(it.marker.getLatLng(), { pane: 'riosPane', radius: 4000, color: col, weight: 2, fillColor: col, fillOpacity: 0.12, interactive: false }).addTo(riosCapa);
       }
     });
-    if (caucesMarkers.some(function (it) { return !rios[it.id]; })) pedirRios();
   }
 
   // chip de la cabecera: cuántas estaciones están en cada estado
-  function chip() {
+  function chipEstado() {
     var c = $('cau-live'), t = $('cau-live-txt');
     if (!c || !t) return;
     var ORD = ['bordo', 'rojo', 'naranja', 'amarillo'], cuenta = {};
@@ -98,7 +61,7 @@
       try { it.marker.setTooltipContent(esc(it.txt) + (a ? ' · ' + (NOMBRE[a.estado] || a.etiqueta || '') : '')); } catch (e) { }
       if (elegida) { try { it.marker.bringToFront(); } catch (e) { } }
     });
-    dibujarRios(); chip();
+    dibujarRios(); chipEstado();
   }
 
   function leyenda() {
