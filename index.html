@@ -335,6 +335,7 @@
             </div>
             
             <div class="glass-panel p-3 rounded-2xl mb-3 flex flex-col gap-2 shrink-0 border-l-4 border-l-sky-500">
+                <div id="rad-aviso-externo" class="hidden" role="status" style="padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55);color:#fde68a;font-size:11px;line-height:1.45"></div>
                 <!-- Radares: lista desplegable (mismos ids que antes: chk-RMAxx y rad-estado-RMAxx) -->
                 <details id="rad-lista" class="group rounded-lg border border-sky-500/30 bg-slate-900/70">
                     <summary class="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer list-none select-none text-xs text-slate-200">
@@ -463,7 +464,7 @@
     </main>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="radar_anim.js?v=5"></script>
+    <script src="radar_anim.js?v=6"></script>
     <script src="goes_live.js?v=1" defer></script>
     <script>
         // ==========================================
@@ -1089,7 +1090,9 @@
         // Respaldo por tu backend si el navegador no puede consultar WebMet directo (CORS).
         // Requiere desplegar modulos/radar_webmet.py (versión con soporte de ?campo=).
         const RADAR_PROXY = 'https://metricmoisture-backend.onrender.com/api/radar';
+        const RADAR_SMN = 'https://metricmoisture-backend.onrender.com/api/radar_smn';   // respaldo: imagen oficial del SMN cuando WebMet no responde
         const RADAR_REFRESCO_MS = 60 * 1000;       // cada 1 min se busca una imagen nueva (antes 5 min: la animación quedaba muy atrás de WebMet)
+        const RADAR_CAIDA_MIN = 45;                // si TODOS los radares activos llevan más de 45 min sin imagen nueva (o fallan) se avisa que el servicio externo no responde
         const RADAR_ATRASO_MIN = 30;               // aviso si la imagen tiene más de 30 min
         const RADAR_MAX_NATIVE_ZOOM = 10;          // ajustar si los tiles se ven borrosos o faltan
         let radarOpacidad = 0.7;
@@ -1195,10 +1198,72 @@
             r.bounds = bounds;
         }
 
+        // ---- Respaldo SMN: mientras WebMet no responde se dibuja la imagen oficial del SMN (producto ZH MAX) en lugar de la última de WebMet ----
+        const RESPALDO = { activo: false, capas: {}, hora: {}, pidiendo: {} };
+        const respaldoActivo = () => RESPALDO.activo;
+        async function activarRespaldoSMN(codigos) {
+            for (const code of codigos) {
+                if (RESPALDO.pidiendo[code]) continue;
+                RESPALDO.pidiendo[code] = true;
+                try {
+                    const r = await fetch(`${RADAR_SMN}/${code}/ultima`);
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    const d = await r.json();
+                    if (!RADARES[code].activo) continue;
+                    if (RESPALDO.hora[code] === d.hora_epoch && RESPALDO.capas[code]) continue;      // misma imagen
+                    const capa = L.imageOverlay(`https://metricmoisture-backend.onrender.com${d.url}`, d.bounds, { pane: 'radarPane', opacity: radarOpacidad });
+                    capa.addTo(mapRadar);
+                    if (RESPALDO.capas[code]) mapRadar.removeLayer(RESPALDO.capas[code]);
+                    RESPALDO.capas[code] = capa; RESPALDO.hora[code] = d.hora_epoch; RESPALDO.activo = true;
+                    RESPALDO.meta = d;
+                } catch (e) { console.warn(`Respaldo SMN ${code}:`, e.message); }
+                finally { RESPALDO.pidiendo[code] = false; }
+            }
+            if (RESPALDO.activo) {
+                Object.values(RADARES).forEach(g => { if (g.capa) g.capa.setOpacity(0); });      // la imagen vieja de WebMet queda oculta
+                if (RA) RA.setOpacidad();
+                avisoExterno(true);
+            }
+        }
+        function desactivarRespaldoSMN() {
+            if (!RESPALDO.activo && !Object.keys(RESPALDO.capas).length) return;
+            Object.values(RESPALDO.capas).forEach(c => { try { mapRadar.removeLayer(c); } catch (e) {} });
+            RESPALDO.capas = {}; RESPALDO.hora = {}; RESPALDO.activo = false;
+            Object.values(RADARES).forEach(g => { if (g.capa && !g.oculto) g.capa.setOpacity(radarOpacidad); });
+            if (RA) RA.setOpacidad();
+        }
+
+        // Aviso cuando WebMet (fuente externa) no entrega imágenes nuevas: se sigue mostrando la última recibida.
+        function avisoExterno(desdeRespaldo) {
+            const el = document.getElementById('rad-aviso-externo');
+            if (!el) return;
+            const act = Object.keys(RADARES).filter(c => RADARES[c].activo);
+            const edad = c => { const g = RADARES[c].registro; return g ? (Date.now() - new Date(g.observation_time).getTime()) / 60000 : null; };
+            const caido = act.length > 0 && act.every(c => RADARES[c].fallo || (edad(c) !== null && edad(c) > RADAR_CAIDA_MIN));
+            if (!caido) { el.classList.add('hidden'); el.textContent = ''; desactivarRespaldoSMN(); return; }
+            const regs = act.map(c => RADARES[c].registro).filter(Boolean);
+            let ult = '';
+            if (regs.length) {
+                const t = new Date(Math.max(...regs.map(g => new Date(g.observation_time).getTime())));
+                const min = Math.round((Date.now() - t.getTime()) / 60000);
+                const dur = min >= 120 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
+                ult = ` Última imagen recibida: ${t.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })} (hace ${dur}).`;
+            }
+            if (RESPALDO.activo && RESPALDO.meta) {
+                const h = new Date(RESPALDO.meta.hora_epoch * 1000).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+                el.textContent = '⚠ WebMet no está respondiendo (problema externo). Mientras tanto se muestra la imagen oficial del SMN (reflectividad máxima de columna), actualizada ' + (RESPALDO.meta.hora_aprox ? 'aprox. ' : '') + 'a las ' + h + '. Es una imagen ya procesada: menos detalle que la de siempre. Se vuelve a la normal sola cuando WebMet responda.';
+            } else {
+                el.textContent = '⚠ Radar no disponible por problemas externos: el servicio de WebMet no está entregando imágenes nuevas. Se muestra la última imagen recibida.' + ult + ' Se actualiza solo cuando el servicio vuelva.';
+            }
+            el.classList.remove('hidden');
+            if (!desdeRespaldo) activarRespaldoSMN(act);
+        }
+
         async function cargarRadar(code) {
             iniciarAnimacion();
-            try { await actualizarRadar(code); }
-            catch (e) { console.error(`Radar ${code}:`, e); estadoRadar(code, 'No disponible', 'error'); }
+            try { await actualizarRadar(code); RADARES[code].fallo = false; }
+            catch (e) { console.error(`Radar ${code}:`, e); RADARES[code].fallo = true; estadoRadar(code, 'No disponible', 'error'); }
+            avisoExterno();
             if (RA) RA.sincronizar();
         }
 
@@ -1218,6 +1283,7 @@
                 if (r.capa) mapRadar.removeLayer(r.capa);
                 r.capa = null; r.registro = null; r.bounds = null; r.oculto = false;
                 estadoRadar(code, 'Inactivo');
+                avisoExterno();
                 if (RA) RA.sincronizar();
                 if (r.centrar) { try { mapRadar.setView(RADAR_VISTA_INICIAL.centro, RADAR_VISTA_INICIAL.zoom); } catch (e) {} }
                 return;
@@ -1229,7 +1295,8 @@
 
         function cambiarOpacidadRadar(valor) {
             radarOpacidad = valor / 100;
-            Object.values(RADARES).forEach(r => { if (r.capa && !r.oculto) r.capa.setOpacity(radarOpacidad); });
+            Object.values(RADARES).forEach(r => { if (r.capa && !r.oculto) r.capa.setOpacity(RESPALDO.activo ? 0 : radarOpacidad); });
+            Object.values(RESPALDO.capas).forEach(c => c.setOpacity(radarOpacidad));
             if (RA) RA.setOpacidad();
         }
 
@@ -1307,7 +1374,7 @@
                     map: mapRadar, pane: 'radarPane', contenedor: document.getElementById('radar-anim'),
                     backend: RADAR_PROXY, webmet: RADAR_WEBMET,
                     activos: () => Object.keys(RADARES).filter(c => RADARES[c].activo),
-                    campo: () => RADAR_CAMPO, opacidad: () => radarOpacidad, ocultarSimple
+                    campo: () => RADAR_CAMPO, opacidad: () => radarOpacidad, respaldoActivo, ocultarSimple
                 });
             } catch (e) {
                 console.warn('Animación del radar no disponible:', e.message);
@@ -1587,7 +1654,7 @@
     </script>
     <script src="lluvia_live.js" defer></script>
     <script src="eeaoc_live.js?v=2"></script>
-    <script src="snih_live.js?v=3"></script>
+    <script src="snih_live.js?v=2"></script>
     <script src="panel_live.js?v=3" defer></script>
     <script src="riego_live.js?v=3" defer></script>
     <script src="pronostico_live.js?v=2" defer></script>

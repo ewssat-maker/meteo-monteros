@@ -112,7 +112,7 @@
       });
     }
     function mostrar() {
-      const op = cfg.opacidad();
+      const op = (cfg.respaldoActivo && cfg.respaldoActivo()) ? 0 : cfg.opacidad();   // con el respaldo del SMN activo, las imágenes viejas de WebMet no se dibujan
       const hay = activos();
       Object.keys(E.capas).forEach(code => {
         const lista = E.capas[code] || [];
