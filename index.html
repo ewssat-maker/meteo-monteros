@@ -647,7 +647,7 @@
         const ESRI_LIMITES = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
         const MODOS_MAPA = {
             oscuro: { nombre: 'Oscuro', icono: 'fa-moon',
-                      base: ['https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }],
+                      base: ['https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 19 }],
                       sobre: [ESRI_LIMITES, { maxZoom: 18 }],
                       credito: 'Esri · HERE · Garmin' },
             calles: { nombre: 'Calles', icono: 'fa-road',
