@@ -17,18 +17,19 @@
   function ordenar(items) {
     var sel = seleccionada();
     return items.map(function (it, i) { var p = partes(it.val);
-      var pr = (p.id === sel ? 0 : 10) + (p.fuente === 'SNIH' ? 0 : 3) + (datos[p.id] && datos[p.id].max != null ? 0 : 2);
+      var pr = (p.id === sel ? 0 : 10) + (tieneDatos(p.id) ? 0 : 6) + (p.fuente === 'SNIH' ? 0 : 2);
       return { it: it, p: p, pr: pr, i: i }; })
       .sort(function (a, b) { return a.pr - b.pr || a.i - b.i; });
   }
 
+  function tieneDatos(id) { var d = datos[id]; return !!(d && (d.max != null || d.lluvia != null)); }
   function etiquetaHtml(p, d, nombre, elegida) {
     var v = d && (d.max != null || d.lluvia != null)
       ? '<b style="color:#fca5a5">' + (d.max != null ? Math.round(d.max) + '°' : '--') + '</b><span style="color:#64748b"> / </span>' +
         '<b style="color:#93c5fd">' + (d.min != null ? Math.round(d.min) + '°' : '--') + '</b>' +
         '<span style="color:' + (d.lluvia > 0 ? '#22d3ee' : '#64748b') + ';margin-left:6px">' + (d.lluvia != null ? (+d.lluvia).toFixed(1) + ' mm' : '-- mm') + '</span>'
       : '<span style="color:#64748b">sin datos de hoy</span>';
-    return '<div style="transform:translate(-50%,-100%);margin-top:-12px;white-space:nowrap;font:600 11px ui-monospace,SFMono-Regular,monospace;' +
+    return '<div style="position:absolute;left:0;top:0;width:max-content;transform:translate(-50%,calc(-100% - 12px));white-space:nowrap;font:600 11px ui-monospace,SFMono-Regular,monospace;' +
       'background:rgba(7,12,22,.9);border:1px solid ' + (elegida ? '#34d399' : '#1e3350') + ';border-radius:8px;padding:3px 7px;color:#e2e8f0;' +
       'box-shadow:0 4px 14px rgba(0,0,0,.4);line-height:1.25;pointer-events:auto;cursor:pointer">' +
       '<div style="font:700 9px Inter,system-ui,sans-serif;color:#94a3b8;letter-spacing:.03em;max-width:120px;overflow:hidden;text-overflow:ellipsis">' + esc(nombre) + '</div>' + v + '</div>';
@@ -48,7 +49,7 @@
       if (ver) { if (!m.hasLayer(o.it.marker)) o.it.marker.addTo(m); }
       else if (m.hasLayer(o.it.marker)) m.removeLayer(o.it.marker);
       var e = etiquetas[o.p.id];
-      if (ver) {
+      if (ver && (tieneDatos(o.p.id) || o.p.id === sel)) {
         var html = etiquetaHtml(o.p, datos[o.p.id], nombreCorto(o.it), o.p.id === sel);
         if (!e) {
           e = L.marker(ll, { pane: 'telEtqPane', icon: L.divIcon({ className: '', html: html, iconSize: [0, 0] }), keyboard: false });
@@ -81,7 +82,9 @@
 
   function cargar() {
     clearTimeout(timer);
-    var ids = lista().map(function (it) { var p = partes(it.val); return p.id + ':' + p.fuente; });
+    var ids = lista().map(function (it) { return partes(it.val); })
+      .filter(function (p) { return p.fuente === 'WU' || p.fuente === 'SNIH'; })
+      .map(function (p) { return p.id + ':' + p.fuente; });
     if (!ids.length) return;
     fetch(BACK + '/api/tiempo_real/resumen?ids=' + encodeURIComponent(ids.join(',')), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
