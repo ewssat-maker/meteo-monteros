@@ -37,7 +37,7 @@
     const r = grados * Math.PI / 180;
     return [p[0] + km * Math.cos(r) / 111.32, p[1] + km * Math.sin(r) / (111.32 * Math.cos(p[0] * Math.PI / 180))];
   }
-  const NOMBRES = { RMA11: 'Termas de Río Hondo', RMA20: 'Las Lajitas', RMA7: 'Neuquén' };
+  const NOMBRES = { RMA11: 'Termas de Río Hondo', RMA20: 'Las Lajitas', RMA15: 'Patquía' };
   const nom = code => NOMBRES[String(code).toUpperCase()] || code;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

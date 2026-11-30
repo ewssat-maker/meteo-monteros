@@ -50,7 +50,7 @@
     <select id="sel-radar">
       <option value="RMA11">RMA11 · Termas de Río Hondo</option>
       <option value="RMA20">RMA20 · Las Lajitas</option>
-      <option value="RMA7">RMA7 · Neuquén</option>
+      <option value="RMA15">RMA15 · Patquía (La Rioja)</option>
     </select>
   </label>
   <label>Producto
@@ -1178,7 +1178,7 @@ $('chk-conos').addEventListener('change', e => { S.conosOn = e.target.checked; r
 $('chk-lim').addEventListener('change', e => { S.limites = e.target.checked; pedirDibujo(); });
 const params = new URLSearchParams(location.search);
 if (RADAR_OK(params.get('radar'))) $('sel-radar').value = params.get('radar');
-function RADAR_OK(c) { return ['RMA11', 'RMA20', 'RMA7'].includes(c); }
+function RADAR_OK(c) { return ['RMA11', 'RMA20', 'RMA15'].includes(c); }
 if (params.get('zona') === 'aconquija') $('sel-zona').value = 'aconquija';
 
 setInterval(() => { if (!document.hidden) cargarTodo(false); }, 2 * REFRESCO_MS);     // renovación completa (modelo, lluvia) cada 10 min
