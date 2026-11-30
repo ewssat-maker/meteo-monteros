@@ -1617,7 +1617,17 @@
         const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
 
         let sonidoOn = ls.get('mp_sonido_alertas') === '1';
-        let ctx = null, ultimoSonido = {}, avisadas = {}, enterado = {}, timerRep = null, actuales = {};
+        let ctx = null, ultimoSonido = {}, avisadas = {}, timerRep = null, actuales = {};
+        // "Enterado" se recuerda entre recargas: el aviso no vuelve hasta que la estación cambie de nivel.
+        const cargarJSON = k => { try { return JSON.parse(ls.get(k) || '{}') || {}; } catch (e) { return {}; } };
+        let enterado = cargarJSON('mp_alertas_enterado');
+        let ultimoNivel = cargarJSON('mp_alertas_nivel');      // estación -> último nivel de alerta visto
+        let normalizadas = cargarJSON('mp_alertas_normal');    // estación -> aviso "volvió a normal" pendiente
+        const guardarEstado = () => {
+            ls.set('mp_alertas_enterado', JSON.stringify(enterado));
+            ls.set('mp_alertas_nivel', JSON.stringify(ultimoNivel));
+            ls.set('mp_alertas_normal', JSON.stringify(normalizadas));
+        };
 
         // ---------- Audio ----------
         function audio() {
@@ -1674,8 +1684,11 @@
         pintarBoton();
 
         // ---------- Banner ----------
-        function clave(a) { return `${a.estacion}|${a.estado}|${a.manual_id || ''}`; }
+        function clave(a) { return a.normalizada ? `normal|${a.estacion}` : `${a.estacion}|${a.estado}|${a.manual_id || ''}`; }
         function pintarBanner(lista) {
+            // Sólo se muestran los avisos que el usuario todavía no marcó como "Enterado";
+            // el color sigue en el mapa y en el historial.
+            lista = lista.filter(a => !enterado[clave(a)]);
             if (!lista.length) { banner.classList.add('hidden'); banner.innerHTML = ''; document.body.style.paddingTop = ''; return; }
             const top = lista[0];
             const sim = lista.some(a => a.simulacro);
@@ -1698,7 +1711,10 @@
                 `<p class="text-[9px] text-center bg-black/30 py-0.5">Alerta no oficial de MetricPoint · no reemplaza a Defensa Civil ni a los organismos oficiales</p>`;
             document.body.style.paddingTop = banner.offsetHeight + 'px';
             banner.querySelectorAll('[data-ack]').forEach(b => b.addEventListener('click', () => {
-                enterado[b.dataset.ack] = true; pintarBanner(lista);
+                const k = b.dataset.ack;
+                if (k.startsWith('normal|')) delete normalizadas[k.slice(7)]; else enterado[k] = true;
+                guardarEstado();
+                pintarBanner(lista.filter(a => clave(a) !== k));
             }));
         }
 
@@ -1721,10 +1737,27 @@
                     } catch (e) { }
                 }
             });
-            // Si el nivel bajó o se canceló, olvida claves viejas (si vuelve a subir, vuelve a sonar)
+            // Si el nivel cambió o se canceló, olvida claves viejas: un nuevo cruce de umbral vuelve a avisar
             const vivas = new Set(activas.map(clave));
-            Object.keys(avisadas).forEach(k => { if (!vivas.has(k)) { delete avisadas[k]; delete ultimoSonido[k]; delete enterado[k]; } });
-            pintarBanner(activas);
+            Object.keys(avisadas).forEach(k => { if (!vivas.has(k)) { delete avisadas[k]; delete ultimoSonido[k]; } });
+            Object.keys(enterado).forEach(k => { if (!vivas.has(k)) delete enterado[k]; });
+            // Estaciones que estaban en alerta y bajaron a normal: un aviso verde hasta que se marque "Enterado"
+            const enAlerta = {};
+            activas.forEach(a => { enAlerta[a.estacion] = a.estado; delete normalizadas[a.estacion]; });
+            Object.keys(ultimoNivel).forEach(est => {
+                if (!enAlerta[est]) {
+                    const a = alertas[est] || Object.values(alertas).find(x => x && String(x.estacion) === String(est));
+                    if (a && a.estado === 'verde') normalizadas[est] = { estacion: a.estacion, nombre: a.nombre, desde: ultimoNivel[est] };
+                    delete ultimoNivel[est];
+                }
+            });
+            Object.assign(ultimoNivel, enAlerta);
+            guardarEstado();
+            const avisosNormal = Object.values(normalizadas).map(n => ({
+                normalizada: true, estacion: n.estacion, nombre: n.nombre, estado: 'verde', color: '#16a34a',
+                etiqueta: 'Normal', mensaje: 'Bajó de umbral: el nivel volvió a la normalidad.'
+            }));
+            pintarBanner(activas.concat(avisosNormal));
             // Repetición para rojo/bordo hasta marcar "Enterado"
             clearInterval(timerRep);
             if (activas.some(a => REPETIR_S[a.estado])) {
