@@ -132,8 +132,8 @@ const DEM_URL  = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x
 // Fondos del mapa (el mismo modo elegido en el radar del index se recuerda en este navegador: clave mp_mapa_modo)
 const BASES = {
   sat:    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-  oscuro: 'https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png',        // oscuro: nombres y límites los dibuja esta vista
-  calles: 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'   // mapa de calles (OpenStreetMap, estilo CARTO Voyager)
+  oscuro: 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',  // oscuro: nombres y límites los dibuja esta vista
+  calles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'                         // mapa de calles (OpenStreetMap)
 };
 const leerModo = () => { try { return localStorage.getItem('mp_mapa_modo'); } catch (e) { return null; } };
 const guardarModo = m => { try { localStorage.setItem('mp_mapa_modo', m); } catch (e) {} };

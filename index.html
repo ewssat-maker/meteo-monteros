@@ -640,19 +640,20 @@
 
         // ==========================================
         // MODOS DE MAPA DEL RADAR: oscuro (límites y localidades) · calles · satélite
+        // (Sin CARTO: desde 2026 sus mosaicos piden clave y salen con la marca "API KEY REQUIRED".)
         // Los nombres y límites van en labelsPane, POR ENCIMA del radar, para que se lean con la tormenta encima.
         // El modo elegido se recuerda en el navegador (mp_mapa_modo) y lo comparte la vista 3D.
         // ==========================================
         const ESRI_LIMITES = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
         const MODOS_MAPA = {
             oscuro: { nombre: 'Oscuro', icono: 'fa-moon',
-                      base: ['https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19 }],
+                      base: ['https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }],
                       sobre: [ESRI_LIMITES, { maxZoom: 18 }],
-                      credito: '© OpenStreetMap · © CARTO · Esri' },
+                      credito: 'Esri · HERE · Garmin' },
             calles: { nombre: 'Calles', icono: 'fa-road',
-                      base: ['https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19 }],
-                      sobre: ['https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19 }],
-                      credito: '© OpenStreetMap · © CARTO' },
+                      base: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }],
+                      sobre: null,                         // OpenStreetMap ya trae calles y nombres
+                      credito: '© colaboradores de OpenStreetMap' },
             satelite: { nombre: 'Satélite', icono: 'fa-earth-americas',
                       base: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }],
                       sobre: [ESRI_LIMITES, { maxZoom: 18 }],
@@ -669,7 +670,7 @@
             const cfg = MODOS_MAPA[modo];
             const base = L.tileLayer(cfg.base[0], cfg.base[1]).addTo(mapRadar);
             base.bringToBack();
-            const sobre = L.tileLayer(cfg.sobre[0], Object.assign({ pane: 'labelsPane' }, cfg.sobre[1])).addTo(mapRadar);
+            const sobre = cfg.sobre ? L.tileLayer(cfg.sobre[0], Object.assign({ pane: 'labelsPane' }, cfg.sobre[1])).addTo(mapRadar) : null;
             if (MAPA_MODO.base) mapRadar.removeLayer(MAPA_MODO.base);
             if (MAPA_MODO.sobre) mapRadar.removeLayer(MAPA_MODO.sobre);
             Object.assign(MAPA_MODO, { actual: modo, base: base, sobre: sobre });
