@@ -124,7 +124,10 @@
         #rad-leyenda{position:absolute;left:10px;bottom:10px;z-index:500;width:min(360px,calc(100% - 70px));background:rgba(7,12,22,.88);border:1px solid #1e3350;border-radius:12px;backdrop-filter:blur(8px);pointer-events:none}
         @media (max-width:1023px){#rad-leyenda{top:10px;bottom:auto;width:min(300px,calc(100% - 150px))}}
         /* Cauces: mismo diseño (mapa grande a la derecha en escritorio) */
-        body.modo-cauces main{max-width:none!important;padding-left:12px!important;padding-right:12px!important}
+        body.modo-cauces main,body.modo-tel main{max-width:none!important;padding-left:12px!important;padding-right:12px!important}
+        #vista-telemetria .glass-panel{background:rgba(7,12,22,.92)!important;border:1px solid #13233a!important;border-left:3px solid #34d399!important;border-radius:14px!important;box-shadow:none!important}
+        #tel-mapa-caja{height:62vh;min-height:380px;border:1px solid #1e3350;border-radius:16px;background:#05080f;box-shadow:0 0 0 1px rgba(52,211,153,.08),0 12px 40px rgba(0,0,0,.45);margin-bottom:14px;order:-1}
+        @media (min-width:1024px){#tel-mapa-caja{grid-column:2;grid-row:1;order:0;position:sticky;top:12px;height:calc(100vh - 150px);min-height:560px;margin:0}}
         #vista-cauces .glass-panel{background:rgba(7,12,22,.92)!important;border:1px solid #13233a!important;border-left:3px solid #22d3ee!important;border-radius:14px!important;box-shadow:none!important}
         #cau-mapa-caja{height:62vh;min-height:380px;border:1px solid #1e3350;border-radius:16px;background:#05080f;box-shadow:0 0 0 1px rgba(34,211,238,.08),0 12px 40px rgba(0,0,0,.45);margin-bottom:14px;order:-1}
         #cau-live{transition:none}
@@ -244,25 +247,29 @@
         </div>
 
         <!-- MÓDULO 1: TELEMETRÍA (Sin Cambios) -->
-        <div id="vista-telemetria" class="hidden flex-col space-y-3.5 fade-in">
-            <button onclick="volverMenu()" class="text-[11px] font-bold text-emerald-400 uppercase tracking-widest flex items-center self-start bg-emerald-900/30 px-3 py-1.5 rounded-lg border border-emerald-500/30 mb-1 mt-2 hover:bg-emerald-800/50">
+        <div id="vista-telemetria" class="hidden flex-col fade-in">
+            <div class="cau-cabecera flex items-center gap-2 mb-3">
+            <button onclick="volverMenu()" class="text-[11px] font-bold text-emerald-400 uppercase tracking-widest flex items-center bg-emerald-900/30 px-3 py-1.5 rounded-lg border border-emerald-500/30 mb-1 mt-2 hover:bg-emerald-800/50">
                 <i class="fa-solid fa-chevron-left mr-2"></i> Volver al panel
             </button>
-
-            <div class="flex bg-slate-800/90 p-1.5 rounded-xl border border-emerald-500/30 shadow-lg">
-                <button id="tab-tucuman" onclick="cambiarProvincia('tucuman')" class="flex-1 py-2 text-xs font-black uppercase tracking-wider rounded-lg bg-emerald-500 text-slate-900 shadow transition-all">Tucumán</button>
-                <button id="tab-salta" onclick="cambiarProvincia('salta')" class="flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg text-slate-400 hover:text-white transition-all">Salta</button>
-                <button id="tab-catamarca" onclick="cambiarProvincia('catamarca')" class="flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg text-slate-400 hover:text-white transition-all">Catamarca</button>
-            </div>
-
-            <div class="relative w-full h-[40vh] min-h-[250px] rounded-2xl overflow-hidden border border-emerald-500/40 shadow-lg glass-panel z-0">
-                <div id="mapaTelemetria" class="absolute inset-0 bg-[#0a0a0a]"></div>
-                <div class="absolute bottom-2 left-2 z-[400] bg-slate-900/80 border border-slate-700 p-1.5 rounded-lg backdrop-blur-sm flex flex-col gap-1 pointer-events-none">
-                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white"></span><span class="text-[9px] text-slate-300 font-bold">Estándar (WU)</span></div>
-                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 border border-white"></span><span class="text-[9px] text-slate-300 font-bold">Oficial (SNIH)</span></div>
+                <div class="rad-titulo hidden sm:flex flex-col leading-tight ml-1">
+                    <span>TIEMPO REAL · NOA</span>
+                    <small>Estaciones WU y SNIH · máx / mín / lluvia del día</small>
                 </div>
+                <span class="flex-1"></span>
+                <span id="tel-live" class="rad-chip rad-chip-off" role="status"><span class="rad-dot"></span><span id="tel-live-txt">Cargando…</span></span>
             </div>
-
+            <div class="cau-layout">
+            <div class="cau-col space-y-3.5">
+            <div class="glass-panel p-3 rounded-2xl">
+                <label for="sel-prov-tel" class="text-[10px] uppercase tracking-wider block mb-1.5" style="font-family:'JetBrains Mono',ui-monospace,monospace;letter-spacing:.14em;color:#34d399">Provincia</label>
+                <select id="sel-prov-tel" onchange="cambiarProvincia(this.value)" class="w-full bg-slate-900 text-slate-100 text-sm font-bold rounded-lg border border-emerald-500/40 px-3 py-2.5 focus:outline-none focus:border-emerald-400">
+                    <option value="tucuman" selected>Tucumán</option>
+                    <option value="salta">Salta</option>
+                    <option value="catamarca">Catamarca</option>
+                </select>
+                <p class="text-[10px] leading-snug text-slate-400 mt-1.5">En el mapa: máxima / mínima y lluvia acumulada desde las 00 h. Acercá el mapa para ver más estaciones.</p>
+            </div>
             <div id="status-box" class="text-xs text-center text-emerald-300 bg-emerald-950/80 border border-emerald-500/30 py-2 px-3 rounded-xl shadow-lg backdrop-blur-md">
                 <i class="fa-solid fa-hand-pointer animate-bounce mr-1"></i> Selecciona un punto en el mapa
             </div>
@@ -301,6 +308,15 @@
             <button onclick="sincronizarTelemetria()" class="w-full bg-emerald-600 hover:bg-emerald-500 font-bold text-sm py-3.5 rounded-2xl shadow-xl flex items-center justify-center space-x-2 border border-emerald-400/40 text-white mt-2 mb-4 cursor-pointer">
                 <i class="fa-solid fa-rotate-right"></i><span>Actualizar Telemetría</span>
             </button>
+            </div>
+            <div id="tel-mapa-caja" class="relative w-full overflow-hidden z-0">
+                <div id="mapaTelemetria" class="absolute inset-0 bg-[#0a0a0a]"></div>
+                <div id="tel-leyenda" class="absolute bottom-2 left-2 z-[400] bg-slate-900/80 border border-slate-700 p-1.5 rounded-lg backdrop-blur-sm flex flex-col gap-1 pointer-events-none">
+                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white"></span><span class="text-[9px] text-slate-300 font-bold">Estándar (WU)</span></div>
+                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 border border-white"></span><span class="text-[9px] text-slate-300 font-bold">Oficial (SNIH)</span></div>
+                </div>
+            </div>
+            </div>
         </div>
 
         <!-- NUEVO MÓDULO 2: CAUCES DE RÍOS -->
@@ -673,10 +689,10 @@
             if (!mapTelemetria) {
                 mapTelemetria = L.map('mapaTelemetria', { zoomControl: false, attributionControl: false, dragging: !L.Browser.mobile, tap: false }).setView([-26.83, -65.20], 8);
                 L.control.zoom({ position: 'bottomright' }).addTo(mapTelemetria);
-                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(mapTelemetria);
                 mapTelemetria.createPane('labelsPane').style.zIndex = 300;
                 mapTelemetria.getPane('labelsPane').style.pointerEvents = 'none';
-                L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, pane: 'labelsPane' }).addTo(mapTelemetria);
+                agregarModosMapa(mapTelemetria, 'mapaTelemetria');
+
             }
             
             // Mapa 2: Cauces de Ríos
@@ -829,6 +845,7 @@
                 const b = document.getElementById('tab-' + p);
                 if (b) b.className = (p === prov) ? on : off;
             });
+            const selProv = document.getElementById('sel-prov-tel'); if (selProv && selProv.value !== prov) selProv.value = prov;
 
             telemetriaMarkers.forEach(item => mapTelemetria.removeLayer(item.marker));
             telemetriaMarkers = [];
@@ -1237,6 +1254,7 @@
             document.getElementById(idVista).classList.add('flex');
             document.body.classList.toggle('modo-radar', idVista === 'vista-radar');   // el radar usa todo el ancho
             document.body.classList.toggle('modo-cauces', idVista === 'vista-cauces');
+            document.body.classList.toggle('modo-tel', idVista === 'vista-telemetria');
             
             const titulos = { 
                 'vista-telemetria': 'Módulo: Tiempo Real', 
@@ -1277,7 +1295,7 @@
             document.getElementById('vista-menu').classList.remove('hidden');
             document.getElementById('vista-menu').classList.add('flex');
             document.getElementById('header-subtitle').innerText = 'Terminal Central';
-            document.body.classList.remove('modo-radar', 'modo-cauces');
+            document.body.classList.remove('modo-radar', 'modo-cauces', 'modo-tel');
         }
 
         // ==========================================
@@ -1853,6 +1871,7 @@
     <script src="eeaoc_live.js?v=2"></script>
     <script src="snih_live.js?v=4"></script>
     <script src="cauces_estado.js?v=3"></script>
+    <script src="telemetria_mapa.js?v=1"></script>
     <script src="panel_live.js?v=3" defer></script>
     <script src="riego_live.js?v=3" defer></script>
     <script src="pronostico_live.js?v=2" defer></script>
