@@ -122,6 +122,7 @@
         .rad-3d{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#c4b5fd;padding:7px 12px;border-radius:10px;border:1px solid rgba(167,139,250,.5);background:rgba(139,92,246,.12);text-decoration:none;min-height:34px}
         #rad-mapa-caja{height:68vh;min-height:420px;border:1px solid #1e3350;border-radius:16px;background:#05080f;box-shadow:0 0 0 1px rgba(34,211,238,.08),0 12px 40px rgba(0,0,0,.45)}
         #rad-leyenda{position:absolute;left:10px;bottom:10px;z-index:500;width:min(360px,calc(100% - 70px));background:rgba(7,12,22,.88);border:1px solid #1e3350;border-radius:12px;backdrop-filter:blur(8px);pointer-events:none}
+        @media (max-width:1023px){#rad-leyenda{top:10px;bottom:auto;width:min(300px,calc(100% - 150px))}}
         /* celular: primero el mapa, después los controles */
         #vista-radar > .rad-cabecera{order:-2}
         #rad-mapa-caja{order:-1;margin-bottom:12px}
