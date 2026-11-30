@@ -123,6 +123,19 @@
         #rad-mapa-caja{height:68vh;min-height:420px;border:1px solid #1e3350;border-radius:16px;background:#05080f;box-shadow:0 0 0 1px rgba(34,211,238,.08),0 12px 40px rgba(0,0,0,.45)}
         #rad-leyenda{position:absolute;left:10px;bottom:10px;z-index:500;width:min(360px,calc(100% - 70px));background:rgba(7,12,22,.88);border:1px solid #1e3350;border-radius:12px;backdrop-filter:blur(8px);pointer-events:none}
         @media (max-width:1023px){#rad-leyenda{top:10px;bottom:auto;width:min(300px,calc(100% - 150px))}}
+        /* Cauces: mismo diseño (mapa grande a la derecha en escritorio) */
+        body.modo-cauces main{max-width:none!important;padding-left:12px!important;padding-right:12px!important}
+        #vista-cauces .glass-panel{background:rgba(7,12,22,.92)!important;border:1px solid #13233a!important;border-left:3px solid #22d3ee!important;border-radius:14px!important;box-shadow:none!important}
+        #cau-mapa-caja{height:62vh;min-height:380px;border:1px solid #1e3350;border-radius:16px;background:#05080f;box-shadow:0 0 0 1px rgba(34,211,238,.08),0 12px 40px rgba(0,0,0,.45);margin-bottom:14px;order:-1}
+        .cau-layout{display:flex;flex-direction:column}
+        .cau-col{display:contents}
+        .cau-col > :nth-child(1),.cau-col > :nth-child(2){order:-2}
+        .cau-col > *{margin-top:0!important;margin-bottom:14px}
+        @media (min-width:1024px){
+            .cau-layout{display:grid;grid-template-columns:380px minmax(0,1fr);column-gap:16px;align-items:start}
+            .cau-col{display:block}
+            #cau-mapa-caja{position:sticky;top:12px;height:calc(100vh - 150px);min-height:560px;margin:0}
+        }
         /* celular: primero el mapa, después los controles */
         #vista-radar > .rad-cabecera{order:-2}
         #rad-mapa-caja{order:-1;margin-bottom:12px}
@@ -289,25 +302,26 @@
         </div>
 
         <!-- NUEVO MÓDULO 2: CAUCES DE RÍOS -->
-        <div id="vista-cauces" class="hidden flex-col space-y-3.5 fade-in">
-            <button onclick="volverMenu()" class="text-[11px] font-bold text-blue-400 uppercase tracking-widest flex items-center self-start bg-blue-900/30 px-3 py-1.5 rounded-lg border border-blue-500/30 mb-1 mt-2 hover:bg-blue-800/50">
+        <div id="vista-cauces" class="hidden flex-col fade-in">
+            <div class="cau-cabecera flex items-center gap-2 mb-3">
+            <button onclick="volverMenu()" class="text-[11px] font-bold text-blue-400 uppercase tracking-widest flex items-center bg-blue-900/30 px-3 py-2 rounded-lg border border-blue-500/30 mb-1 mt-2 hover:bg-blue-800/50">
                 <i class="fa-solid fa-chevron-left mr-2"></i> Volver al panel
             </button>
+                <div class="rad-titulo hidden sm:flex flex-col leading-tight ml-1">
+                    <span>CAUCES · NOA</span>
+                    <small>SNIH / INA · Tucumán y Salta</small>
+                </div>
+                <span class="flex-1"></span>
+                <span id="cau-live" class="rad-chip rad-chip-off" role="status"><span class="rad-dot"></span><span id="cau-live-txt">Cargando estados…</span></span>
+            </div>
+            <div class="cau-layout">
+            <div class="cau-col space-y-3.5">
 
             <div class="flex bg-slate-800/90 p-1.5 rounded-xl border border-blue-500/30 shadow-lg">
                 <button id="ctab-tucuman" onclick="cambiarProvinciaCauces('tucuman')" class="flex-1 py-2 text-xs font-black uppercase tracking-wider rounded-lg bg-blue-500 text-slate-900 shadow transition-all">Tucumán</button>
                 <button id="ctab-salta" onclick="cambiarProvinciaCauces('salta')" class="flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg text-slate-400 hover:text-white transition-all">Salta</button>
             </div>
             <p class="text-[9px] text-slate-500 text-center -mt-1.5">Cauces · versión 5-nov (Tucumán y Salta)</p>
-
-            <!-- Mapa Selector Hidrológico -->
-            <div class="relative w-full h-[40vh] min-h-[250px] rounded-2xl overflow-hidden border border-blue-500/40 shadow-lg glass-panel z-0">
-                <div id="mapaCauces" class="absolute inset-0 bg-[#0a0a0a]"></div>
-                <!-- Leyenda: color de cada estación según su estado de alerta (la completa cauces_estado.js) -->
-                <div id="cauces-leyenda" class="absolute bottom-2 left-2 z-[400] bg-slate-900/80 border border-slate-700 p-1.5 rounded-lg backdrop-blur-sm flex flex-col gap-1 pointer-events-none">
-                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 border border-white"></span><span class="text-[9px] text-slate-300 font-bold">Sensores INA</span></div>
-                </div>
-            </div>
 
             <div id="status-cauces" class="text-xs text-center text-blue-300 bg-blue-950/80 border border-blue-500/30 py-2 px-3 rounded-xl shadow-lg backdrop-blur-md">
                 <i class="fa-solid fa-hand-pointer animate-bounce mr-1"></i> Selecciona un cauce en el mapa
@@ -367,6 +381,16 @@
                 </div>
                 <div id="cauce-historial-lista"><p class="text-[11px] text-slate-400 py-2">Cargando historial…</p></div>
                 <p class="text-[9px] leading-snug text-slate-500 mt-1.5">Cada cambio de nivel de alerta de los cauces de Tucumán y Salta. Herramienta orientativa: no reemplaza a Defensa Civil ni a los organismos oficiales.</p>
+            </div>
+            </div>
+            <!-- Mapa Selector Hidrológico -->
+            <div id="cau-mapa-caja" class="relative w-full overflow-hidden z-0">
+                <div id="mapaCauces" class="absolute inset-0 bg-[#0a0a0a]"></div>
+                <!-- Leyenda: color de cada estación según su estado de alerta (la completa cauces_estado.js) -->
+                <div id="cauces-leyenda" class="absolute bottom-2 left-2 z-[400] bg-slate-900/80 border border-slate-700 p-1.5 rounded-lg backdrop-blur-sm flex flex-col gap-1 pointer-events-none">
+                    <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 border border-white"></span><span class="text-[9px] text-slate-300 font-bold">Sensores INA</span></div>
+                </div>
+            </div>
             </div>
         </div>
 
@@ -657,10 +681,11 @@
             if (!mapCauces) {
                 mapCauces = L.map('mapaCauces', { zoomControl: false, attributionControl: false, dragging: !L.Browser.mobile, tap: false }).setView([-26.83, -65.20], 8);
                 L.control.zoom({ position: 'bottomright' }).addTo(mapCauces);
-                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(mapCauces);
+                mapCauces.createPane('riosPane').style.zIndex = 380;        // ríos coloreados por estado (cauces_estado.js)
+                mapCauces.getPane('riosPane').style.pointerEvents = 'none';
                 mapCauces.createPane('labelsPane').style.zIndex = 300;
                 mapCauces.getPane('labelsPane').style.pointerEvents = 'none';
-                L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, pane: 'labelsPane' }).addTo(mapCauces);
+                agregarModosMapa(mapCauces, 'mapaCauces');
             }
 
             // Mapa 3: Radar
@@ -722,6 +747,36 @@
                 });
                 const cr = MAPA_MODO.ctl.querySelector('[data-credito]'); if (cr) cr.textContent = cfg.credito;
             }
+        }
+        // Mismos tres fondos para cualquier otro mapa (Cauces). Comparte la preferencia mp_mapa_modo.
+        function agregarModosMapa(mapa, idCont) {
+            const est = { base: null, sobre: null, ctl: null };
+            function poner(modo) {
+                const cfg = MODOS_MAPA[modo] || MODOS_MAPA.oscuro;
+                const base = L.tileLayer(cfg.base[0], cfg.base[1]).addTo(mapa); base.bringToBack();
+                const sobre = cfg.sobre ? L.tileLayer(cfg.sobre[0], Object.assign({ pane: 'labelsPane' }, cfg.sobre[1])).addTo(mapa) : null;
+                if (est.base) mapa.removeLayer(est.base);
+                if (est.sobre) mapa.removeLayer(est.sobre);
+                est.base = base; est.sobre = sobre;
+                const c = document.getElementById(idCont); if (c) c.style.background = modo === 'calles' ? '#e5e7eb' : '#0a0a0a';
+                try { localStorage.setItem('mp_mapa_modo', modo); } catch (e) {}
+                est.ctl.querySelectorAll('button').forEach(b => { const on = b.dataset.modo === modo;
+                    b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.style.background = on ? 'rgba(14,165,233,.9)' : 'transparent'; b.style.color = on ? '#0b1220' : '#cbd5e1'; });
+                const cr = est.ctl.querySelector('[data-credito]'); if (cr) cr.textContent = cfg.credito;
+            }
+            const Ctl = L.Control.extend({ options: { position: 'topright' }, onAdd: function () {
+                const d = L.DomUtil.create('div'); d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Fondo del mapa');
+                d.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:3px';
+                d.innerHTML = '<div style="display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.35);backdrop-filter:blur(6px)">' +
+                    Object.keys(MODOS_MAPA).map(k => '<button type="button" data-modo="' + k + '" title="Fondo: ' + MODOS_MAPA[k].nombre + '" ' +
+                        'style="font:700 10px Inter,system-ui,sans-serif;letter-spacing:.04em;padding:5px 8px;border-radius:7px;border:0;cursor:pointer;display:flex;align-items:center;gap:5px">' +
+                        '<i class="fa-solid ' + MODOS_MAPA[k].icono + '"></i>' + MODOS_MAPA[k].nombre + '</button>').join('') + '</div>' +
+                    '<span data-credito style="font:9px Inter,system-ui,sans-serif;color:#94a3b8;background:rgba(15,23,42,.7);padding:1px 6px;border-radius:6px"></span>';
+                L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+                d.addEventListener('click', e => { const b = e.target.closest('button[data-modo]'); if (b) poner(b.dataset.modo); });
+                est.ctl = d; return d; } });
+            new Ctl().addTo(mapa);
+            poner(modoMapaGuardado());
         }
         function iniciarModosMapaRadar() {
             const Ctl = L.Control.extend({
@@ -1179,6 +1234,7 @@
             document.getElementById(idVista).classList.remove('hidden');
             document.getElementById(idVista).classList.add('flex');
             document.body.classList.toggle('modo-radar', idVista === 'vista-radar');   // el radar usa todo el ancho
+            document.body.classList.toggle('modo-cauces', idVista === 'vista-cauces');
             
             const titulos = { 
                 'vista-telemetria': 'Módulo: Tiempo Real', 
@@ -1219,7 +1275,7 @@
             document.getElementById('vista-menu').classList.remove('hidden');
             document.getElementById('vista-menu').classList.add('flex');
             document.getElementById('header-subtitle').innerText = 'Terminal Central';
-            document.body.classList.remove('modo-radar');
+            document.body.classList.remove('modo-radar', 'modo-cauces');
         }
 
         // ==========================================
@@ -1794,7 +1850,7 @@
     <script src="lluvia_live.js" defer></script>
     <script src="eeaoc_live.js?v=2"></script>
     <script src="snih_live.js?v=4"></script>
-    <script src="cauces_estado.js?v=1"></script>
+    <script src="cauces_estado.js?v=2"></script>
     <script src="panel_live.js?v=3" defer></script>
     <script src="riego_live.js?v=3" defer></script>
     <script src="pronostico_live.js?v=2" defer></script>
