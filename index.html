@@ -104,6 +104,36 @@
             .menu-card:hover { transform: none; }
         }
     </style>
+    <!-- Módulo Radar: diseño "tech" con mapa grande (solo estilos: ids y lógica sin cambios) -->
+    <style>
+        body.modo-radar main{max-width:none!important;padding-left:12px!important;padding-right:12px!important}
+        #vista-radar{font-feature-settings:"tnum"}
+        #vista-radar .glass-panel,#vista-radar .mp-pan{background:rgba(7,12,22,.92)!important;border:1px solid #13233a!important;border-radius:14px!important;box-shadow:none!important;backdrop-filter:blur(8px)}
+        #vista-radar .glass-panel{border-left:3px solid #22d3ee!important}
+        #vista-radar label[for="sel-campo"],#vista-radar .tracking-wider{font-family:'JetBrains Mono',ui-monospace,monospace;letter-spacing:.14em;color:#22d3ee!important}
+        #vista-radar select,#vista-radar input[type=date]{background:#0b1424!important;border-color:#1e3350!important}
+        .rad-titulo span{font-weight:800;font-size:15px;letter-spacing:.06em;color:#f1f5f9}
+        .rad-titulo small{font:10px ui-monospace,monospace;letter-spacing:.1em;color:#64748b;text-transform:uppercase}
+        .rad-chip{display:inline-flex;align-items:center;gap:7px;font:600 11px ui-monospace,monospace;padding:7px 11px;border-radius:999px;white-space:nowrap;max-width:52vw;overflow:hidden;text-overflow:ellipsis}
+        .rad-chip .rad-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+        .rad-chip-ok{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);color:#6ee7b7}.rad-chip-ok .rad-dot{background:#10b981;box-shadow:0 0 8px #10b981}
+        .rad-chip-atraso{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.5);color:#fcd34d}.rad-chip-atraso .rad-dot{background:#f59e0b}
+        .rad-chip-off{background:rgba(100,116,139,.12);border:1px solid #334155;color:#94a3b8}.rad-chip-off .rad-dot{background:#64748b}
+        .rad-3d{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#c4b5fd;padding:7px 12px;border-radius:10px;border:1px solid rgba(167,139,250,.5);background:rgba(139,92,246,.12);text-decoration:none;min-height:34px}
+        #rad-mapa-caja{height:68vh;min-height:420px;border:1px solid #1e3350;border-radius:16px;background:#05080f;box-shadow:0 0 0 1px rgba(34,211,238,.08),0 12px 40px rgba(0,0,0,.45)}
+        #rad-leyenda{position:absolute;left:10px;bottom:10px;z-index:500;width:min(360px,calc(100% - 70px));background:rgba(7,12,22,.88);border:1px solid #1e3350;border-radius:12px;backdrop-filter:blur(8px);pointer-events:none}
+        /* celular: primero el mapa, después los controles */
+        #vista-radar > .rad-cabecera{order:-2}
+        #rad-mapa-caja{order:-1;margin-bottom:12px}
+        @media (min-width:1024px){
+            body.modo-radar main{padding-bottom:12px!important}
+            #vista-radar:not(.hidden){display:grid!important;grid-template-columns:340px minmax(0,1fr);grid-template-rows:auto repeat(12,auto) 1fr;column-gap:16px;align-items:start}
+            #vista-radar > *{grid-column:1;min-width:0}
+            #vista-radar > .rad-cabecera{grid-column:1 / -1;grid-row:1}
+            #rad-mapa-caja{grid-column:2;grid-row:2 / -1;order:0;margin:0;height:calc(100vh - 190px);min-height:560px;position:sticky;top:12px}
+            .rad-chip{max-width:none}
+        }
+    </style>
 </head>
 <body class="text-slate-100 font-sans antialiased flex flex-col min-h-screen">
 
@@ -341,11 +371,17 @@
 
         <!-- MÓDULO 3: RADAR -->
         <div id="vista-radar" class="hidden flex-col flex-1 pb-2 fade-in mt-2">
-            <div class="flex justify-between items-center mb-3">
-                <button onclick="volverMenu()" class="text-[11px] font-bold text-sky-400 uppercase tracking-widest flex items-center bg-sky-900/30 px-3 py-1.5 rounded-lg border border-sky-500/30 hover:bg-sky-800/50 transition">
+            <div class="rad-cabecera flex items-center gap-2 mb-3">
+                <button onclick="volverMenu()" class="text-[11px] font-bold text-sky-400 uppercase tracking-widest flex items-center bg-sky-900/30 px-3 py-2 rounded-lg border border-sky-500/30 hover:bg-sky-800/50 transition">
                     <i class="fa-solid fa-chevron-left mr-2"></i> Volver
                 </button>
-                <span class="text-[10px] font-mono text-sky-400 uppercase tracking-widest"><i class="fa-solid fa-satellite mr-1"></i> Satélite Activo</span>
+                <div class="rad-titulo hidden sm:flex flex-col leading-tight ml-1">
+                    <span>RADAR · NOA</span>
+                    <small>SMN / SINARAME · vía WebMet (OHMC)</small>
+                </div>
+                <span class="flex-1"></span>
+                <span id="rad-live" class="rad-chip rad-chip-off" role="status"><span class="rad-dot"></span><span id="rad-live-txt">Sin radar activo</span></span>
+                <a href="radar3d.html" class="rad-3d"><i class="fa-solid fa-mountain-sun"></i><span>3D</span></a>
             </div>
             
             <div class="glass-panel p-3 rounded-2xl mb-3 flex flex-col gap-2 shrink-0 border-l-4 border-l-sky-500">
@@ -417,19 +453,18 @@
                 </div>
             </div>
 
-            <div class="flex-1 min-h-[50vh] relative border-2 border-sky-500/40 rounded-2xl overflow-hidden glass-panel shadow-[0_0_20px_rgba(2,132,199,0.15)] z-0">
+            <div id="rad-mapa-caja" class="relative overflow-hidden z-0">
                 <div id="mapaRadar" class="absolute inset-0 bg-[#0a0a0a]"></div>
-            </div>
-
-            <!-- Leyenda del radar (visible solo con algún radar activo) -->
-            <div id="rad-leyenda" class="hidden glass-panel mt-3 px-3 py-2.5 rounded-2xl border-l-4 border-l-sky-500">
-                <div class="flex items-baseline justify-between mb-1.5">
-                    <span id="rad-leyenda-titulo" class="text-[10px] font-black tracking-widest text-sky-400 uppercase">Reflectividad · dBZ</span>
-                    <span class="text-[9px] text-slate-500">escala WebMet</span>
+                <!-- Leyenda del radar (visible solo con algún radar activo) -->
+                <div id="rad-leyenda" class="hidden px-3 py-2.5">
+                    <div class="flex items-baseline justify-between mb-1.5">
+                        <span id="rad-leyenda-titulo" class="text-[10px] font-black tracking-widest text-sky-400 uppercase">Reflectividad · dBZ</span>
+                        <span class="text-[9px] text-slate-500">escala WebMet</span>
+                    </div>
+                    <p id="rad-leyenda-nota" class="hidden text-[10px] leading-snug text-slate-300"></p>
+                    <div id="rad-leyenda-barra" class="h-3 rounded-sm border border-slate-600"></div>
+                    <div id="rad-leyenda-marcas" class="relative h-4 mt-0.5 text-[9px] font-mono text-slate-300"></div>
                 </div>
-                <p id="rad-leyenda-nota" class="hidden text-[10px] leading-snug text-slate-300"></p>
-                <div id="rad-leyenda-barra" class="h-3 rounded-sm border border-slate-600"></div>
-                <div id="rad-leyenda-marcas" class="relative h-4 mt-0.5 text-[9px] font-mono text-slate-300"></div>
             </div>
             <p class="text-[9px] leading-snug text-slate-500 mt-3 px-1">
                 Fuente: SMN / SINARAME, vía WebMet (OHMC Córdoba).<br>
@@ -708,6 +743,23 @@
             new Ctl().addTo(mapRadar);
             cambiarModoMapaRadar(modoMapaGuardado());
         }
+
+        // Chip de estado del módulo Radar: resume los textos rad-estado-RMAxx que ya actualiza la lógica del radar
+        (function () {
+            const NOM = { RMA11: 'Termas', RMA20: 'Las Lajitas', RMA15: 'Patquía' };
+            function actualizar() {
+                const chip = document.getElementById('rad-live'), txt = document.getElementById('rad-live-txt');
+                if (!chip || !txt) return;
+                const act = Object.keys(NOM).filter(c => { const e = document.getElementById('chk-' + c); return e && e.checked; });
+                if (!act.length) { chip.className = 'rad-chip rad-chip-off'; txt.textContent = 'Sin radar activo'; return; }
+                const partes = act.map(c => NOM[c] + ' ' + ((document.getElementById('rad-estado-' + c) || {}).textContent || '').trim());
+                const atraso = act.some(c => /atras|sin |error|fuera|inactiv/i.test(((document.getElementById('rad-estado-' + c) || {}).textContent || '')));
+                chip.className = 'rad-chip ' + (atraso ? 'rad-chip-atraso' : 'rad-chip-ok');
+                txt.textContent = (atraso ? '' : 'EN VIVO · ') + partes.join(' · ');
+            }
+            setInterval(actualizar, 3000);
+            document.addEventListener('change', e => { if (e.target && /^chk-RMA/.test(e.target.id || '')) setTimeout(actualizar, 50); });
+        })();
 
         // ==========================================
         // LÓGICA DE TELEMETRÍA (Sin Cambios)
@@ -1125,6 +1177,7 @@
             
             document.getElementById(idVista).classList.remove('hidden');
             document.getElementById(idVista).classList.add('flex');
+            document.body.classList.toggle('modo-radar', idVista === 'vista-radar');   // el radar usa todo el ancho
             
             const titulos = { 
                 'vista-telemetria': 'Módulo: Tiempo Real', 
@@ -1165,6 +1218,7 @@
             document.getElementById('vista-menu').classList.remove('hidden');
             document.getElementById('vista-menu').classList.add('flex');
             document.getElementById('header-subtitle').innerText = 'Terminal Central';
+            document.body.classList.remove('modo-radar');
         }
 
         // ==========================================
