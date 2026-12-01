@@ -220,6 +220,13 @@
           .bindTooltip(`Eco fijo · ${e.max_dbz} dBZ<br>${esc(e.nota)}`).addTo(E.overlay));
         (s.otras_celdas || []).forEach(c => L.circleMarker([c.lat, c.lon], { radius: 5, color: COLOR_CLASE[c.clase] || '#f59e0b', weight: 2, fillOpacity: .2 })
           .bindTooltip(`Otra celda · ${c.max_dbz} dBZ`).addTo(E.overlay));
+        ((s.rotacion && s.rotacion.firmas) || []).forEach(f => {
+          const col = { fuerte: '#e879f9', moderada: '#fb923c', 'débil': '#facc15' }[f.intensidad] || '#fb923c';
+          L.polyline([[f.acerca.lat, f.acerca.lon], [f.aleja.lat, f.aleja.lon]], { color: '#60a5fa', weight: 3, opacity: .9, interactive: false }).addTo(E.overlay);
+          L.marker([f.lat, f.lon], { icon: L.divIcon({ className: '', iconSize: [0, 0],
+            html: `<span style="position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;border:3px dashed ${col};display:flex;align-items:center;justify-content:center;font:900 16px system-ui;color:${col};text-shadow:0 0 4px #000;background:#0f172a99">${f.ciclonica ? '↻' : '↺'}</span>` }) })
+            .bindTooltip(`Giro ${esc(f.intensidad)} · Vrot ${f.vrot_ms} m/s · ${esc(f.sentido)}<br>Ø ${f.diametro_km} km · celda ${f.max_dbz_celda} dBZ<br><span style="color:#94a3b8">Velocidad Doppler 0,5°: firma orientativa</span>`).addTo(E.overlay);
+        });
         if (s.celda && (!mejor || s.celda.max_dbz > mejor.celda.max_dbz)) mejor = { code, celda: s.celda, s };
         if (!s.celda) return;
         const c = s.celda, col = COLOR_CLASE[c.clase] || '#f59e0b';
@@ -277,6 +284,8 @@
         filas.push(`Desplazamiento: <b>${c.velocidad_kmh} km/h</b>, ${esc(c.rumbo_texto)}${c.tendencia ? ' · ' + esc(c.tendencia) : ''}`);
         filas.push(`<span style="color:#94a3b8">Calculado con ${c.puntos_usados} imágenes · confianza ${esc(c.confianza)}</span>`);
       }
+      if (c.rotacion) filas.push(`<b style="color:#e879f9">↻ Giro ${esc(c.rotacion.intensidad)} en la celda</b> · Vrot ${c.rotacion.vrot_ms} m/s, ${esc(c.rotacion.sentido)} (velocidad Doppler)`);
+      else { const fr = activos().flatMap(k => (E.seg[k] && E.seg[k].rotacion && E.seg[k].rotacion.firmas) || []); if (fr.length) filas.push(`<span style="color:#fb923c">↻ ${fr.length} firma${fr.length > 1 ? 's' : ''} de giro en otras celdas</span>`); }
       if (c.area_km2) filas.push(`Núcleo de la celda: ≈ <b>${Math.round(c.area_km2)} km²</b>. La franja punteada marca por dónde podría pasar (se ensancha con la incertidumbre).`);
       if ((c.podria_alcanzar || []).length) filas.push('Podría alcanzar: ' + c.podria_alcanzar.map(l => `<b>${esc(l.localidad)}</b> (~${l.en_min} min)`).join(', '));
       else if ((c.pronostico || []).length) filas.push('En la próxima hora no se prevé que alcance una localidad de la lista.');

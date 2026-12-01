@@ -59,6 +59,8 @@
       <option value="DBZH">Z @ 0,5°</option>
       <option value="ZDR">ZDR @ 0,5° (forma de gotas)</option>
       <option value="KDP">KDP @ 0,5° (agua líquida)</option>
+      <option value="VRAD">Velocidad Doppler @ 0,5°</option>
+      <option value="RHOHV">RHOHV @ 0,5° (tipo de eco)</option>
     </select>
   </label>
   <label>Zona
@@ -173,13 +175,17 @@ const LEYENDA = {
   COLMAX: 'Máx. de columna · dBZ',
   DBZH: 'Z @ 0,5° · dBZ',
   ZDR: 'ZDR @ 0,5° · dB',
-  KDP: 'KDP @ 0,5° · °/km'
+  KDP: 'KDP @ 0,5° · °/km',
+  VRAD: 'Velocidad Doppler @ 0,5° · m/s',
+  RHOHV: 'RHOHV @ 0,5° · correlación'
 };
-const NOMBRE_CAMPO = { COLMAX: 'Máx. columna', DBZH: 'Z @ 0,5°', ZDR: 'ZDR @ 0,5°', KDP: 'KDP @ 0,5°' };
+const NOMBRE_CAMPO = { COLMAX: 'Máx. columna', DBZH: 'Z @ 0,5°', ZDR: 'ZDR @ 0,5°', KDP: 'KDP @ 0,5°', VRAD: 'Velocidad Doppler', RHOHV: 'RHOHV @ 0,5°' };
 // ZDR y KDP no están en dBZ: se dibujan con los colores de WebMet (sin escala propia, clasificación ni seguimiento de celdas).
 const NOTA_CAMPO = {
   ZDR: 'Colores según la escala de WebMet (dB). Alto: gotas grandes (lluvia intensa); cerca de 0 con eco fuerte: posible granizo.',
-  KDP: 'Colores según la escala de WebMet (°/km). Valores altos: mucha agua líquida (lluvia muy intensa).'
+  KDP: 'Colores según la escala de WebMet (°/km). Valores altos: mucha agua líquida (lluvia muy intensa).',
+  VRAD: 'Verdes/azules: viento que se acerca al radar · amarillos/rojos: se aleja · blanco: transversal. Un par azul–rojo pegado, cruzado al haz, es una firma de giro (alcance ~117 km).',
+  RHOHV: 'Cerca de 1: lluvia; 0,85–0,95 con eco fuerte: granizo o banda brillante; menos de 0,8: ecos no meteorológicos (relieve, insectos).'
 };
 const esDbz = campo => campo === 'COLMAX' || campo === 'DBZH';
 // Misma escala que el módulo de radar del index (10–70 dBZ)
@@ -864,7 +870,13 @@ function construirSeguimiento() {
   limpiarSeg();
   const info = $('a-info'); info.style.display = 'none';
   const rg = S.region, sd = S.segData; if (!rg || !sd) return;
-  const c = sd.celda; if (!c) { if (sd.mensaje) { info.style.display = 'block'; info.textContent = sd.mensaje; } return; }
+  const firmas = (sd.rotacion && sd.rotacion.firmas) || [];
+  dibujarRotacion(rg, firmas);
+  const c = sd.celda; if (!c) {
+    if (firmas.length) { info.style.display = 'block'; info.innerHTML = textoRotacion(firmas); }
+    else if (sd.mensaje) { info.style.display = 'block'; info.textContent = sd.mensaje; }
+    return;
+  }
   const pt = (lat, lon, dh) => { const p = aKm(rg, lat, lon); const h = altura(rg, p.px, p.py); return h === null ? null : [p.x, h / 1000 + dh, p.z]; };
   const col = COL_CLASE[c.clase] || COL_CLASE.tormenta;
   const unir = (pts, cerrar) => { const v = []; for (let i = 0; i + 1 < pts.length; i++) if (pts[i] && pts[i + 1]) v.push(...pts[i], ...pts[i + 1]); return v; };
@@ -886,7 +898,33 @@ function construirSeguimiento() {
   info.style.display = 'block';
   info.innerHTML = `<b style="color:rgb(${col.map(v => Math.round(v * 255))})">${nombre} · ${c.max_dbz} dBZ</b>${c.granizo_posible ? ' · granizo posible' : ''}<br>` +
     (c.velocidad_kmh == null ? 'Movimiento: se necesitan al menos 2 imágenes seguidas.<br>' : `${c.velocidad_kmh} km/h, ${c.rumbo_texto}${c.tendencia ? ' · ' + c.tendencia : ''} · confianza ${c.confianza}<br>`) +
-    (lleg ? `Podría alcanzar: ${lleg}<br>` : '') + `<span style="color:#94a3b8;font-size:11px">Estimación orientativa por extrapolación; no reemplaza los avisos oficiales.</span>`;
+    (lleg ? `Podría alcanzar: ${lleg}<br>` : '') + (firmas.length ? textoRotacion(firmas) + '<br>' : '') +
+    `<span style="color:#94a3b8;font-size:11px">Estimación orientativa por extrapolación; no reemplaza los avisos oficiales.</span>`;
+}
+/* Firmas de giro detectadas con la velocidad Doppler: una columna en espiral (de ~1 a ~7 km) sobre el par acercamiento/alejamiento */
+const COL_ROT = { fuerte: [0.91, 0.36, 0.97], moderada: [0.98, 0.55, 0.13], 'débil': [0.98, 0.88, 0.25] };
+function dibujarRotacion(rg, firmas) {
+  firmas.forEach(f => {
+    const k = aKm(rg, f.lat, f.lon), h0 = altura(rg, k.px, k.py); if (h0 === null) return;
+    const r = Math.max(1.5, (f.diametro_km || 4) / 2), suelo = h0 / 1000, v = [];
+    const sentido = f.ciclonica ? 1 : -1;      // horario visto desde arriba = ciclónico en el hemisferio sur
+    let prev = null;
+    for (let a = 0; a <= 360 * 4; a += 12) {
+      const t = a / (360 * 4), ang = sentido * a * D2R, rr = r * (1 - 0.35 * t);
+      const q = [k.x + rr * Math.sin(ang), suelo + 1 + 6 * t, k.z - rr * Math.cos(ang)];
+      if (prev) v.push(...prev, ...q); prev = q;
+    }
+    const col = COL_ROT[f.intensidad] || COL_ROT.moderada;
+    S.segLineas.push({ ...crearLineas(v), c: col });
+    const pa = aKm(rg, f.acerca.lat, f.acerca.lon), pb = aKm(rg, f.aleja.lat, f.aleja.lon);     // eje acercamiento → alejamiento
+    S.segLineas.push({ ...crearLineas([pa.x, suelo + 0.5, pa.z, pb.x, suelo + 0.5, pb.z]), c: [0.4, 0.68, 0.98] });
+  });
+}
+function textoRotacion(firmas) {
+  const f = firmas[0], col = COL_ROT[f.intensidad] || COL_ROT.moderada;
+  return `<b style="color:rgb(${col.map(v => Math.round(v * 255))})">↻ Giro ${f.intensidad} · Vrot ${f.vrot_ms} m/s</b> · ${f.sentido}, Ø ${f.diametro_km} km, a ${f.distancia_radar_km} km del radar` +
+    (firmas.length > 1 ? ` (+${firmas.length - 1} firma${firmas.length > 2 ? 's' : ''} más)` : '') +
+    `<br><span style="color:#94a3b8;font-size:11px">Velocidad Doppler 0,5°: firma orientativa, no confirma mesociclón ni tornado.</span>`;
 }
 /* ================= Estructura 3D estimada de las celdas (modelo calculado fuera del servidor) ================= */
 let infoPleg = false, piePleg = false;

@@ -482,6 +482,8 @@
                         <option value="DBZH">Z @ 0,5°</option>
                         <option value="ZDR">ZDR @ 0,5°</option>
                         <option value="KDP">KDP @ 0,5°</option>
+                        <option value="VRAD">Velocidad Doppler @ 0,5°</option>
+                        <option value="RHOHV">RHOHV @ 0,5°</option>
                     </select>
                     <p id="radar-campo-desc" class="text-[10px] leading-snug text-slate-400 mt-1.5"></p>
                 </div>
@@ -556,7 +558,7 @@
     </main>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="radar_anim.js?v=7"></script>
+    <script src="radar_anim.js?v=7b"></script>
     <script src="goes_live.js?v=2" defer></script>
     <script>
         // ==========================================
@@ -1331,6 +1333,16 @@
                 dbz: false, leyenda: 'KDP @ 0,5° · °/km',
                 descripcion: 'Fase diferencial específica (KDP): cantidad de agua líquida en el camino del haz. Sirve para estimar lluvia intensa y no se atenúa tanto con el granizo.',
                 nota: 'Los colores siguen la escala de WebMet para KDP (°/km). Valores altos: mucha agua líquida (lluvia muy intensa).'
+            },
+            VRAD: {
+                dbz: false, leyenda: 'Velocidad Doppler @ 0,5° · m/s',
+                descripcion: 'Velocidad radial (Doppler): cuánto se acerca o se aleja del radar el viento con lluvia. Un par acercamiento/alejamiento pegado y cruzado al haz indica giro (posible mesociclón). Alcance ~117 km.',
+                nota: 'Verdes y azules: se acerca al radar · amarillos y rojos: se aleja · blanco: viento transversal al haz (−2 a 2 m/s).'
+            },
+            RHOHV: {
+                dbz: false, leyenda: 'RHOHV @ 0,5° · correlación',
+                descripcion: 'Coeficiente de correlación (RHOHV): qué tan parecidos son los blancos. Ayuda a separar lluvia, granizo y ecos no meteorológicos.',
+                nota: 'Cerca de 1: lluvia · 0,85–0,95 con eco fuerte: granizo o banda brillante · menos de 0,8: relieve, insectos, ruido.'
             }
         };
         let RADAR_CAMPO = 'COLMAX';
