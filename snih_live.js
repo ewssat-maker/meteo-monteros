@@ -95,6 +95,19 @@
         var d = await r.json();
         if (typeof cauceActualVal === "undefined" || !cauceActualVal || String(cauceActualVal.id) !== String(id)) return;
         if (!r.ok || !d.serie || !d.serie.length) throw new Error("sin datos recientes");
+        // Estaciones con lecturas esporádicas (p. ej. Potrero de las Tablas, lectura manual): si el registro propio tiene
+        // pocos puntos se completa con la serie oficial del SNIH de los últimos 120 días, para ver si sube o baja.
+        if (d.serie.length < 4) {
+          try {
+            var desde = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+            var h = await (await fetch(BACK + "/api/snih/historico/" + encodeURIComponent(id) + "?formato=json&desde=" + desde)).json();
+            var vistos = {};
+            d.serie.forEach(function (p) { vistos[new Date(p.ts).getTime()] = 1; });
+            (h.serie || []).forEach(function (q) { var t = new Date(q[0]).getTime(); if (!vistos[t] && q[1] !== null) { vistos[t] = 1; d.serie.push({ ts: q[0], altura_m: q[1] }); } });
+            d.serie.sort(function (x, y) { return new Date(x.ts) - new Date(y.ts); });
+          } catch (e) { /* queda la serie propia */ }
+          if (typeof cauceActualVal === "undefined" || !cauceActualVal || String(cauceActualVal.id) !== String(id)) return;
+        }
         var f = ficha[id] || {}, s = d.serie, ult = s[s.length - 1];
         var alt = ult.altura_m, fecha = new Date(ult.ts);
         var hace = (Date.now() - fecha.getTime()) / 3600000;
@@ -110,8 +123,16 @@
         else if (f.var_24h_m !== null && f.var_24h_m !== undefined) var24 = f.var_24h_m;
         var precede = mejor ? mejor.altura_m : (var24 === null ? null : alt - var24);
         $("val-cauce-nivel").innerText = alt.toFixed(2);
+        var previa = null;                                         // lecturas esporádicas: cambio respecto de la lectura anterior
+        for (var k = s.length - 2; k >= 0; k--) if (s[k].altura_m !== null && s[k].altura_m !== undefined) { previa = s[k]; break; }
+        if ((var24 === null || var24 === undefined) && previa) {
+          var dif = alt - previa.altura_m, fp = new Date(previa.ts).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
+          $("val-cauce-tendencia").innerText = (dif > 0.05 ? "▲ Subió " : (dif < -0.05 ? "▼ Bajó " : "■ Sin cambio ")) + (Math.abs(dif) > 0.05 ? Math.abs(dif).toFixed(2) + " m " : "") + "desde la lectura del " + fp;
+          $("val-cauce-precedente").innerText = previa.altura_m.toFixed(2);
+        } else
         $("val-cauce-tendencia").innerText = var24 === null || var24 === undefined ? "--" :
           (var24 > 0.05 ? "▲ Creciente" : (var24 < -0.05 ? "▼ Descendente" : "■ Estable")) + " (" + (var24 > 0 ? "+" : "") + var24.toFixed(2) + " m/24 h" + (Math.abs(hRef - 24) > 3 ? ", medido en " + Math.round(hRef) + " h" : "") + ")";
+        if (!((var24 === null || var24 === undefined) && previa))
         $("val-cauce-precedente").innerText = precede === null || precede === undefined ? "--" : precede.toFixed(2);
         $("cauce-fecha").innerText = fecha.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
         renderGraficoCauce(s.map(function (p) { return [p.ts, p.altura_m]; }), null, null);
