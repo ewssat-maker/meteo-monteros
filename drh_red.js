@@ -23,7 +23,7 @@
     p.innerHTML =
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
         '<div><div class="text-[10px] uppercase" style="font-family:\'JetBrains Mono\',ui-monospace,monospace;letter-spacing:.14em;color:#38bdf8">Red DRH Tucumán</div>' +
-        '<div class="text-[10px] text-slate-400 leading-snug">Recursos Hídricos · solo usuarios registrados</div></div>' +
+        '<div class="text-[10px] text-slate-400 leading-snug">Recursos Hídricos · acceso restringido</div></div>' +
         '<button id="drh-btn" type="button" class="text-[11px] font-bold rounded-lg px-3 py-2 border border-sky-500/50 text-sky-200 bg-slate-900" style="white-space:nowrap">' +
         '<i class="fa-solid fa-lock mr-1"></i>Mostrar</button></div>' +
       '<div id="drh-info" class="text-[10px] text-slate-400 mt-1.5" style="display:none"></div>';
@@ -77,7 +77,8 @@
     var tk = token();
     if (!tk) return false;
     var r = await fetch(BACK + '/api/drh/estaciones', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' });
-    if (r.status === 401 || r.status === 403) { ls.del('metric_token'); return false; }
+    if (r.status === 403) throw new Error('tu cuenta no tiene habilitada la red DRH. Pedile el acceso al administrador de MetricPoint.');
+    if (r.status === 401) { ls.del('metric_token'); return false; }
     var j = await r.json();
     if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
     estaciones = j.estaciones || [];
@@ -126,7 +127,7 @@
         if (!(await pedirIngreso())) return;
         if (!(await cargar())) { info('<span style="color:#fca5a5">No se pudo validar la sesión.</span>'); return; }
       }
-    } catch (e) { info('<span style="color:#fca5a5">Red DRH no disponible: ' + esc(e.message) + '</span>'); return; }
+    } catch (e) { info('<span style="color:#fca5a5">' + (/habilitada/.test(e.message) ? 'Sin acceso: ' : 'Red DRH no disponible: ') + esc(e.message) + '</span>'); return; }
     activa = true; pintarBoton();
     clearInterval(timer);
     timer = setInterval(function () { cargar().catch(function () { }); }, REFRESCO_MS);
