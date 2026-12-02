@@ -40,6 +40,12 @@
     await esperar(function () { return typeof cambiarVista === 'function'; });
     var map = { radar: 'vista-radar', telemetria: 'vista-telemetria', cauces: 'vista-cauces' }[vista] || 'vista-radar';
     try { cambiarVista(map); } catch (e) { }
+    // El mapa se saca de su columna y pasa a ocupar toda la ventana; el resto de la página queda oculto
+    var caja = document.getElementById(CAJA);
+    if (caja && caja.parentNode !== document.body) document.body.appendChild(caja);
+    var ocultar = document.createElement('style');
+    ocultar.textContent = 'main{display:none!important}';
+    document.head.appendChild(ocultar);
     var refrescar = function (m) { setTimeout(function () { try { m && m.invalidateSize(); } catch (e) { } }, 400); };
 
     if (vista === 'radar') {
