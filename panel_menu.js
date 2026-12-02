@@ -41,6 +41,7 @@
     '@media(min-width:900px){.mp-g-clima .mp-tiles{grid-template-columns:1fr 1fr 1fr}}',
     '@media(max-width:380px){.mp-tiles{grid-template-columns:1fr}}',
     '@media(max-width:899px){.mp-tiles>.mp-tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0}}',
+    '@media(min-width:900px){.mp-col .mp-tiles>.mp-tile:last-child:nth-child(odd){grid-column:1/-1}}',
     '.mp-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;padding:14px 12px;border-radius:16px;cursor:pointer;',
     'background:linear-gradient(160deg,rgba(30,41,59,.65),rgba(15,23,42,.65));border:1px solid rgba(148,163,184,.14);transition:transform .15s,border-color .15s,background .15s;min-height:118px;color:inherit;font:inherit;position:relative;overflow:hidden;transform-style:preserve-3d;will-change:transform}',
     '.mp-tile:hover{transform:translateY(-2px);border-color:var(--t);background:linear-gradient(160deg,rgba(30,41,59,.9),rgba(15,23,42,.9))}',
