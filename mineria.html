@@ -672,7 +672,14 @@
     if (E.capaGee) { E.mapa.removeLayer(E.capaGee); E.capaGee = null; }
     if (E.geeSel === c && !refrescar) { E.geeSel = null; } else {
       var url = E.sat && E.sat.capas && E.sat.capas[c];
-      if (!url) { E.geeSel = null; if (!refrescar) alert(E.sat ? 'Esta capa no está disponible para el sitio.' : 'Las capas satelitales todavía se están procesando.'); }
+      if (!url) {
+        E.geeSel = null;
+        if (!refrescar) {
+          var err = E.sat && E.sat.capas_error && E.sat.capas_error[c];
+          alert(!E.sat ? 'Las capas satelitales todavía se están procesando (1-3 min).' : err ? 'No se pudo generar esta capa: ' + err : 'Esta capa no está disponible para el sitio.');
+        }
+      }
+      else if (typeof url === 'object' && url.png) { E.geeSel = c; E.capaGee = L.imageOverlay(url.png, url.bounds, { opacity: c === 'color' ? 1 : .85, attribution: 'Google Earth Engine' }).addTo(E.mapa); }
       else { E.geeSel = c; E.capaGee = L.tileLayer(url, { opacity: c === 'color' ? 1 : .85, maxZoom: 18, attribution: 'Google Earth Engine' }).addTo(E.mapa); }
     }
     [].forEach.call(document.querySelectorAll('#capas button[data-c]:not([data-c="rayos"])'), function (b) { b.classList.toggle('on', b.dataset.c === E.geeSel); });
