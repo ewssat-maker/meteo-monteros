@@ -76,6 +76,15 @@
         .forEach(function (m) { try { m && m.invalidateSize(); } catch (e) { } });
     });
     if (q.get('etiqueta')) avisar(q.get('etiqueta'));
+    // botones flotantes del panel (Pronóstico/Riego, sonido, instalar): fuera del monitor
+    var limpiar = function () {
+      var caja = document.getElementById(CAJA);
+      [].forEach.call(document.body.querySelectorAll('body > *'), function (el) {
+        if (el === caja || el.contains(caja) || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
+        if (getComputedStyle(el).position === 'fixed') el.style.setProperty('display', 'none', 'important');
+      });
+    };
+    limpiar(); [1500, 4000, 10000].forEach(function (t) { setTimeout(limpiar, t); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
