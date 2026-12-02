@@ -28,7 +28,7 @@
         '<i class="fa-solid fa-lock mr-1"></i>Mostrar</button></div>' +
       '<div id="drh-info" class="text-[10px] text-slate-400 mt-1.5" style="display:none"></div>';
     sel.parentNode.parentNode.insertBefore(p, sel.parentNode.nextSibling);
-    $('drh-btn').addEventListener('click', function () { activa ? apagar() : encender(); });
+    $('drh-btn').addEventListener('click', function () { activa ? apagar() : encender(false); });
   }
   function pintarBoton() {
     var b = $('drh-btn'); if (!b) return;
@@ -118,16 +118,17 @@
     });
   }
 
-  async function encender() {
+  async function encender(silencioso) {
     info('<i class="fa-solid fa-spinner animate-spin mr-1"></i> Cargando la red DRH…');
     try {
       var ok = await cargar();
       if (!ok) {                                           // sesión vencida: se pide ingresar de nuevo
         info('');
+        if (silencioso) return;                            // al abrir la página no se pide ingresar
         if (!(await pedirIngreso())) return;
         if (!(await cargar())) { info('<span style="color:#fca5a5">No se pudo validar la sesión.</span>'); return; }
       }
-    } catch (e) { info('<span style="color:#fca5a5">' + (/habilitada/.test(e.message) ? 'Sin acceso: ' : 'Red DRH no disponible: ') + esc(e.message) + '</span>'); return; }
+    } catch (e) { if (silencioso) { info(''); return; } info('<span style="color:#fca5a5">' + (/habilitada/.test(e.message) ? 'Sin acceso: ' : 'Red DRH no disponible: ') + esc(e.message) + '</span>'); return; }
     activa = true; pintarBoton();
     clearInterval(timer);
     timer = setInterval(function () { cargar().catch(function () { }); }, REFRESCO_MS);
@@ -138,7 +139,7 @@
     info(''); pintarBoton();
   }
 
-  function iniciar() { crearPanel(); pintarBoton(); setTimeout(function () { if (!activa) encender(); }, 2500); }   // se muestra sola, como el resto de las redes
+  function iniciar() { crearPanel(); pintarBoton(); setTimeout(function () { if (!activa) encender(true); }, 2500); }   // se muestra sola, como el resto de las redes
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
   window.MP_drh = { encender: encender, apagar: apagar };
 })();
