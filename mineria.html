@@ -89,6 +89,7 @@
   .aviso { margin-top:10px; padding:10px 12px; border-radius:12px; font-size:13px; border:1px solid; }
   /* semáforos */
   .sems { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); }
+  @media (max-width:520px) { .sems { grid-template-columns:1fr 1fr; gap:8px; } .sm { padding:10px 8px; } .sm .m { display:none; } .sm .v { font-size:16px; } .sm .n { font-size:12.5px; } }
   .sm { border-radius:14px; padding:12px; border:1px solid var(--borde); background:rgba(15,23,42,.65); position:relative; overflow:hidden; text-align:center; }
   .sm::after { content:""; position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--c); }
   .sm .luz { display:flex; gap:5px; justify-content:center; margin-bottom:8px; }
@@ -268,6 +269,8 @@
   var COL = { verde: '#22c55e', amarillo: '#facc15', naranja: '#f97316', rojo: '#ef4444' };
   var NIV = ['verde', 'amarillo', 'naranja', 'rojo'];
   var NIVTXT = ['Normal', 'Precaución', 'Alerta', 'Peligro'];
+  var ORDEN = ['rayos', 'viento', 'nieve', 'frio', 'lluvia', 'polvo', 'visibilidad', 'uv'];
+  var claves = function (o) { return ORDEN.filter(function (k) { return o && o[k]; }); };
   var VENT = { voladura: ['Voladura', 'fa-explosion'], izaje: ['Izaje · grúas', 'fa-person-digging'], transito: ['Tránsito en caminos', 'fa-truck-moving'], exterior: ['Trabajo a la intemperie', 'fa-person-hiking'] };
   var E = { sitios: [], tablero: null, sel: null, det: null, sat: null, mapa: null, capaRayos: null, capaSitios: null, anillos: null, capaGee: null, geeSel: null, gvar: 'rafaga', acceso: null, tipos: {} };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -378,7 +381,7 @@
       chipGlm(j.glm);
       var html = (j.sitios || []).map(function (r, i) {
         var s = r.sitio, n = r.estado || 'verde', c = r.error ? '#475569' : COL[n];
-        var mini = r.riesgos ? Object.keys(r.riesgos).map(function (k) {
+        var mini = r.riesgos ? claves(r.riesgos).map(function (k) {
           var x = r.riesgos[k]; var cc = x.nivel ? COL[x.color] : null;
           return '<i class="fa-solid ' + x.icono + '" title="' + esc(x.nombre) + ': ' + NIVTXT[x.nivel] + '" style="' + (cc ? 'background:' + cc + '26;color:' + cc : '') + '"></i>';
         }).join('') : '';
@@ -502,7 +505,7 @@
     $('sm-nota').textContent = d.sitio.nombre + (d.pronostico_viejo ? ' · pronóstico demorado' : '');
     $('sm-act').innerHTML = '<i class="fa-regular fa-clock"></i>Actualizado <b>' + hm(d.actualizado) + '</b>';
     $('resumen').innerHTML = '<div class="resumen" style="background:' + c + '1f;border:1px solid ' + c + '66"><span class="pill" style="background:' + c + '">' + NIVTXT[n] + '</span>' + esc(d.resumen) + '</div>';
-    $('sems').innerHTML = Object.keys(d.riesgos).map(function (k, i) {
+    $('sems').innerHTML = claves(d.riesgos).map(function (k, i) {
       var r = d.riesgos[k], cc = COL[r.color], c2 = COL[r.color72];
       return '<div class="sm entra' + (r.en_global ? '' : ' info') + '" style="--c:' + cc + ';--c2:' + c2 + ';animation-delay:' + (i * 50) + 'ms" title="' + esc(r.motivo) + '">' +
         '<div class="luz">' + [1, 2, 3].map(function (q) { return '<i class="' + (r.nivel >= q ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
