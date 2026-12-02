@@ -40,7 +40,23 @@
     if (!m.getPane('telEtqPane')) { m.createPane('telEtqPane').style.zIndex = 640; }
     var b = m.getBounds().pad(0.1), puestos = [], sel = seleccionada();
     var redOk = typeof window.__mpRedVisible === 'function' ? window.__mpRedVisible : function () { return true; };
-    ordenar(lista()).forEach(function (o) {
+    var cabe = function (pt) { return puestos.every(function (q) { return Math.abs(q.x - pt.x) > SEP_PX * 1.25 || Math.abs(q.y - pt.y) > SEP_PX * 0.55; }); };
+    // Todas las redes compiten en igualdad: primero la elegida, después SNIH (ríos), después el resto (WU, DRH…) por lluvia del día
+    var extra = typeof window.__mpTelExtraItems === 'function' ? (window.__mpTelExtraItems() || []) : [];
+    var cola = ordenar(lista()).map(function (o) {
+      var d = datos[o.p.id], ll = (d && d.lluvia) || 0;
+      var nivel = o.p.id === sel ? 0 : !tieneDatos(o.p.id) ? 3 : o.p.fuente === 'SNIH' ? 1 : 2;
+      return { tel: o, nivel: nivel, lluvia: ll, i: o.i };
+    }).concat(extra.map(function (x, k) { return { drh: x, nivel: x.apta ? 2 : 9, lluvia: x.lluvia || 0, i: 1000 + k }; }));
+    cola.sort(function (a, c) { return a.nivel - c.nivel || (a.nivel === 2 ? c.lluvia - a.lluvia : 0) || a.i - c.i; });
+    cola.forEach(function (q) {
+      if (q.drh) {
+        var pd = m.latLngToContainerPoint(q.drh.ll), vd = q.drh.apta && b.contains(q.drh.ll) && cabe(pd);
+        if (vd) puestos.push(pd);
+        q.drh.mostrar(vd);
+        return;
+      }
+      var o = q.tel;
       var ll = o.it.marker.getLatLng(), pt = m.latLngToContainerPoint(ll);
       var libre = redOk(o.p.fuente) && b.contains(ll) && puestos.every(function (q) { return Math.abs(q.x - pt.x) > SEP_PX * 1.25 || Math.abs(q.y - pt.y) > SEP_PX * 0.55; });
       var ver = o.p.id === sel || libre;
@@ -60,8 +76,8 @@
         if (!m.hasLayer(e)) e.addTo(m);
       } else if (e && m.hasLayer(e)) m.removeLayer(e);
     });
-    // otras capas (red DRH) se acomodan en los lugares libres que quedan, con la misma separación
-    if (typeof window.__mpTelExtra === 'function') { try { window.__mpTelExtra(puestos, SEP_PX); } catch (er) { } }
+    // compatibilidad: si una capa extra no ofrece candidatos, se acomoda en los lugares libres que quedan
+    if (!extra.length && typeof window.__mpTelExtra === 'function') { try { window.__mpTelExtra(puestos, SEP_PX); } catch (er) { } }
     chip();
   }
 

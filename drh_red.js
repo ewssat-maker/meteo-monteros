@@ -136,6 +136,14 @@
     });
   }
   window.__mpTelExtra = function (puestos, sep) { if (capa) acomodar(puestos, sep || 74); };
+  // Candidatos DRH para que el mapa de Tiempo Real los ordene junto con WU/SNIH (por lluvia del día, sin prioridad de red)
+  window.__mpTelExtraItems = function () {
+    if (!capa) return null;
+    return items.map(function (it) {
+      return { ll: it.punto.getLatLng(), lluvia: it.e.lluvia_dia, apta: it.e.estado === 'enlinea',
+        mostrar: function (ver) { [it.punto, it.etq].forEach(function (l) { if (ver) { if (!capa.hasLayer(l)) capa.addLayer(l); } else if (capa.hasLayer(l)) capa.removeLayer(l); }); } };
+    });
+  };
 
   async function encender(silencioso) {
     info('<i class="fa-solid fa-spinner animate-spin mr-1"></i> Cargando la red DRH…');
