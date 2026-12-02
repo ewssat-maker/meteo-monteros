@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minería Inteligente · Clivanta360</title>
+<link rel="icon" href="logo.png">
+<meta name="theme-color" content="#05080f">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg:#05080f; --panel:rgba(11,18,32,.86); --borde:rgba(148,163,184,.16); --txt:#e2e8f0; --sub:#94a3b8; --ac:#f59e0b;
+          --verde:#22c55e; --amarillo:#facc15; --naranja:#f97316; --rojo:#ef4444; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 Inter,system-ui,sans-serif; }
+  body { background:radial-gradient(1200px 600px at 80% -10%,rgba(245,158,11,.12),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(34,211,238,.08),transparent 60%),var(--bg); min-height:100vh; }
+  a { color:#fbbf24; }
+  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; }
+  /* barra */
+  .barra { position:sticky; top:0; z-index:500; display:flex; align-items:center; gap:10px; padding:10px 16px; background:rgba(5,8,15,.86); backdrop-filter:blur(12px); border-bottom:1px solid var(--borde); }
+  .barra .marca { display:flex; align-items:center; gap:10px; min-width:0; }
+  .barra .logo { width:36px; height:36px; border-radius:11px; display:grid; place-items:center; background:linear-gradient(135deg,#f59e0b,#b45309); color:#111; font-size:17px; flex-shrink:0; position:relative; }
+  .barra .logo::after { content:""; position:absolute; inset:-4px; border-radius:14px; border:1.5px dashed rgba(245,158,11,.7); animation:gira 9s linear infinite; }
+  @keyframes gira { to { transform:rotate(360deg); } }
+  .barra h1 { margin:0; font:900 17px Inter,sans-serif; letter-spacing:.01em; white-space:nowrap; }
+  .barra h1 small { display:block; font:700 10px 'JetBrains Mono',monospace; letter-spacing:.18em; color:var(--ac); text-transform:uppercase; }
+  .barra .esp { flex:1; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; background:rgba(15,23,42,.8); border:1px solid var(--borde); font:600 12px Inter,sans-serif; color:#cbd5e1; white-space:nowrap; }
+  .chip b { color:#fff; font-family:'JetBrains Mono',monospace; }
+  .pto { width:8px; height:8px; border-radius:50%; background:var(--verde); box-shadow:0 0 0 0 rgba(34,197,94,.7); animation:lat 2s infinite; }
+  @keyframes lat { 70% { box-shadow:0 0 0 8px rgba(34,197,94,0); } 100% { box-shadow:0 0 0 0 rgba(34,197,94,0); } }
+  .btn { display:inline-flex; align-items:center; gap:6px; background:transparent; border:1px solid var(--borde); color:var(--sub); border-radius:9px; padding:6px 11px; font:600 12px Inter,sans-serif; cursor:pointer; text-decoration:none; white-space:nowrap; }
+  .btn:hover { color:#fff; border-color:var(--ac); }
+  .btn.pri { background:var(--ac); color:#111; border-color:var(--ac); font-weight:800; }
+  @media (max-width:700px) { .barra .ocultar-cel { display:none; } .barra h1 { font-size:15px; } }
+  /* estructura */
+  main { max-width:1440px; margin:0 auto; padding:14px; display:grid; gap:14px; }
+  .caja { background:var(--panel); border:1px solid var(--borde); border-radius:20px; padding:16px; backdrop-filter:blur(10px); position:relative; overflow:hidden; }
+  .tit { display:flex; align-items:center; gap:10px; margin:0 0 12px; flex-wrap:wrap; }
+  .tit h2 { margin:0; font:900 15px Inter,sans-serif; text-transform:uppercase; letter-spacing:.07em; }
+  .tit .ico { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; background:rgba(245,158,11,.15); color:var(--ac); }
+  .tit .nota { color:var(--sub); font-size:12px; }
+  .tit .der { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  .dos { display:grid; gap:14px; grid-template-columns:1fr; }
+  @media (min-width:1050px) { .dos { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); } }
+  /* tablero */
+  .sitios { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); }
+  @media (max-width:700px) { .sitios { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:6px; } .sitios .st { flex:0 0 82%; scroll-snap-align:center; } }
+  .st { position:relative; border-radius:16px; padding:13px; cursor:pointer; background:linear-gradient(160deg,rgba(30,41,59,.7),rgba(15,23,42,.7)); border:1px solid var(--borde); transition:transform .15s,border-color .15s; overflow:hidden; text-align:left; color:inherit; font:inherit; }
+  .st:hover { transform:translateY(-2px); border-color:var(--c,var(--ac)); }
+  .st.sel { border-color:var(--c,var(--ac)); box-shadow:0 0 0 1px var(--c,var(--ac)) inset, 0 10px 30px -12px var(--c,var(--ac)); }
+  .st::before { content:""; position:absolute; inset:0 0 auto 0; height:3px; background:var(--c,#334155); }
+  .st .cab { display:flex; gap:10px; align-items:flex-start; }
+  .st .sem { width:40px; height:40px; border-radius:50%; flex-shrink:0; background:var(--c,#334155); box-shadow:0 0 18px -2px var(--c,transparent); position:relative; }
+  .st .sem.rojo::after, .st .sem.naranja::after { content:""; position:absolute; inset:-5px; border-radius:50%; border:2px solid var(--c); animation:onda 1.6s infinite; }
+  @keyframes onda { from { transform:scale(.9); opacity:1; } to { transform:scale(1.35); opacity:0; } }
+  .st .nm { font:800 15px Inter,sans-serif; color:#fff; line-height:1.2; }
+  .st .sb { font-size:11.5px; color:var(--sub); }
+  .st .est { font:800 11px 'JetBrains Mono',monospace; letter-spacing:.1em; text-transform:uppercase; color:var(--c); margin-top:2px; }
+  .st .mini { display:flex; gap:5px; margin-top:10px; flex-wrap:wrap; }
+  .st .mini i { width:24px; height:24px; border-radius:7px; display:grid; place-items:center; font-size:11px; background:rgba(148,163,184,.1); color:#64748b; }
+  .st .rs { margin-top:8px; font-size:11.5px; color:#cbd5e1; }
+  .st .propio { position:absolute; top:8px; right:8px; font:700 9px Inter; text-transform:uppercase; letter-spacing:.08em; color:#22d3ee; border:1px solid rgba(34,211,238,.4); border-radius:99px; padding:1px 7px; }
+  /* mapa */
+  #mapa { height:460px; border-radius:14px; border:1px solid var(--borde); background:#0b1220; }
+  @media (max-width:700px) { #mapa { height:340px; } }
+  .leyenda { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; font-size:11.5px; color:var(--sub); align-items:center; }
+  .leyenda span { display:inline-flex; align-items:center; gap:5px; }
+  .leyenda i.p { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .capas { display:flex; gap:6px; flex-wrap:wrap; }
+  .capas button.on { background:rgba(245,158,11,.18); color:#fff; border-color:var(--ac); }
+  .leaflet-container { font:12px Inter,sans-serif; }
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip { background:#0f172a; color:#e2e8f0; }
+  /* rayos */
+  .rayo { display:grid; grid-template-columns:150px 1fr; gap:14px; align-items:center; }
+  @media (max-width:520px) { .rayo { grid-template-columns:1fr; justify-items:center; text-align:center; } }
+  .radar { width:150px; height:150px; border-radius:50%; position:relative; background:radial-gradient(circle,rgba(239,68,68,.25) 0 22%,rgba(249,115,22,.16) 22% 44%,rgba(250,204,21,.1) 44% 88%,transparent 88%); border:1px solid var(--borde); overflow:hidden; }
+  .radar::before { content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(from 0deg,rgba(245,158,11,.45),transparent 70deg); animation:gira 3s linear infinite; }
+  .radar .anillo { position:absolute; border-radius:50%; border:1px dashed rgba(148,163,184,.35); left:50%; top:50%; transform:translate(-50%,-50%); }
+  .radar .yo { position:absolute; left:50%; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:#fff; box-shadow:0 0 10px #fff; }
+  .radar .fl { position:absolute; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; }
+  .grande { font:900 30px Inter,sans-serif; line-height:1; }
+  .cuenta { font:800 22px 'JetBrains Mono',monospace; }
+  .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+  .kpi { border:1px solid var(--borde); border-radius:12px; padding:8px; text-align:center; background:rgba(15,23,42,.6); }
+  .kpi b { display:block; font:800 20px 'JetBrains Mono',monospace; }
+  .kpi span { font-size:11px; color:var(--sub); }
+  .aviso { margin-top:10px; padding:10px 12px; border-radius:12px; font-size:13px; border:1px solid; }
+  /* semáforos */
+  .sems { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); }
+  .sm { border-radius:14px; padding:12px; border:1px solid var(--borde); background:rgba(15,23,42,.65); position:relative; overflow:hidden; text-align:center; }
+  .sm::after { content:""; position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--c); }
+  .sm .luz { display:flex; gap:5px; justify-content:center; margin-bottom:8px; }
+  .sm .luz i { width:12px; height:12px; border-radius:50%; background:rgba(148,163,184,.15); }
+  .sm .luz i.on { background:var(--c); box-shadow:0 0 10px var(--c); }
+  .sm .ic { font-size:20px; color:var(--c); }
+  .sm .n { font:800 14px Inter,sans-serif; margin-top:4px; }
+  .sm .v { font:700 18px 'JetBrains Mono',monospace; color:#fff; margin-top:4px; }
+  .sm .m { font-size:11px; color:var(--sub); margin-top:4px; min-height:30px; }
+  .sm .p { font-size:11px; margin-top:6px; color:#cbd5e1; }
+  .sm .p b { color:var(--c2); }
+  .sm.info { opacity:.9; }
+  .resumen { padding:12px 14px; border-radius:14px; margin-bottom:12px; font-weight:600; display:flex; gap:10px; align-items:center; }
+  /* ventanas */
+  .vent { overflow-x:auto; padding-bottom:4px; }
+  .vent table { border-collapse:separate; border-spacing:2px; min-width:100%; }
+  .vent th { font:700 11px Inter; color:var(--sub); text-align:left; white-space:nowrap; padding-right:8px; position:sticky; left:0; background:rgba(11,18,32,.98); z-index:1; }
+  .vent td { width:14px; min-width:14px; height:26px; border-radius:4px; cursor:pointer; }
+  .vent td.si { background:#16a34a; } .vent td.cond { background:#ca8a04; } .vent td.no { background:#991b1b; }
+  .vent td.dsep { border-left:2px solid #f8fafc; }
+  .vent tr.horas td { height:auto; background:none; font:600 9px 'JetBrains Mono'; color:#64748b; text-align:center; cursor:default; }
+  .vent tr.dias td { height:auto; background:none; font:700 10px Inter; color:#cbd5e1; cursor:default; white-space:nowrap; }
+  .proxv { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); margin-top:12px; }
+  .proxv div { border:1px solid var(--borde); border-radius:12px; padding:9px 11px; background:rgba(15,23,42,.6); font-size:12.5px; }
+  .proxv b { display:block; font-size:13px; color:#fff; }
+  .tip { position:fixed; z-index:2000; pointer-events:none; background:#0f172a; border:1px solid var(--ac); border-radius:10px; padding:8px 10px; font-size:12px; max-width:260px; display:none; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+  /* gráficos */
+  .graf { width:100%; overflow-x:auto; }
+  .graf svg { display:block; min-width:680px; }
+  .tabla { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .tabla th { text-align:left; color:var(--sub); font-weight:600; padding:6px; border-bottom:1px solid var(--borde); white-space:nowrap; }
+  .tabla td { padding:7px 6px; border-bottom:1px solid rgba(148,163,184,.08); white-space:nowrap; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font:800 10px Inter; text-transform:uppercase; letter-spacing:.06em; color:#111; }
+  /* satélite */
+  .sats { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); }
+  .sat { border:1px solid var(--borde); border-radius:14px; padding:12px; background:rgba(15,23,42,.65); }
+  .sat h3 { margin:0 0 6px; font:800 12px Inter; text-transform:uppercase; letter-spacing:.06em; color:#cbd5e1; display:flex; gap:7px; align-items:center; }
+  .sat .val { font:800 24px 'JetBrains Mono',monospace; color:#fff; }
+  .sat .d { font-size:11.5px; color:var(--sub); margin-top:4px; }
+  .sat .f { font-size:10.5px; color:#64748b; margin-top:6px; }
+  .cargando { display:flex; gap:10px; align-items:center; color:var(--sub); padding:14px; }
+  .spin { width:18px; height:18px; border-radius:50%; border:2px solid rgba(245,158,11,.25); border-top-color:var(--ac); animation:gira 1s linear infinite; }
+  /* formularios */
+  .form { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+  .form input,.form select { width:100%; padding:9px 10px; border-radius:9px; border:1px solid #334155; background:#0f172a; color:var(--txt); font:500 13px Inter; }
+  .lista-s { margin-top:10px; display:grid; gap:6px; }
+  .lista-s div { display:flex; justify-content:space-between; align-items:center; gap:8px; border:1px solid var(--borde); border-radius:10px; padding:7px 10px; font-size:12.5px; }
+  .ev { display:grid; gap:6px; max-height:320px; overflow:auto; }
+  .ev div { display:grid; grid-template-columns:10px 1fr auto; gap:9px; align-items:center; border:1px solid var(--borde); border-radius:10px; padding:7px 10px; font-size:12.5px; }
+  .ev i.p { width:10px; height:10px; border-radius:50%; }
+  .vacio { color:var(--sub); font-size:13px; padding:10px; }
+  /* velo de acceso */
+  .velo { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:3000; padding:20px; text-align:center; }
+  .velo .cj { max-width:400px; width:100%; background:#0b1220; border:1px solid var(--borde); border-radius:18px; padding:24px; }
+  .velo h2 { margin:0 0 6px; font-size:18px; }
+  .velo p { color:var(--sub); font-size:13px; margin:0 0 14px; }
+  .velo input { width:100%; margin-bottom:8px; padding:11px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:var(--txt); font-size:14px; }
+  .velo button { width:100%; padding:11px; border-radius:10px; border:0; background:var(--ac); color:#111; font-weight:800; cursor:pointer; }
+  .velo .err { color:#fca5a5; font-size:12px; min-height:16px; margin-bottom:6px; }
+  .entra { animation:entra .6s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes entra { from { opacity:0; transform:perspective(900px) rotateX(-12deg) translateY(14px); } to { opacity:1; transform:none; } }
+  .pie { color:#64748b; font-size:11.5px; text-align:center; padding:10px 0 30px; }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; } }
+</style>
+</head>
+<body>
+<div id="velo" class="velo"><div class="cj" id="velo-cj"><div class="cargando" style="justify-content:center"><span class="spin"></span>Verificando acceso…</div></div></div>
+<div class="tip" id="tip"></div>
+
+<div class="barra">
+  <div class="marca"><div class="logo"><i class="fa-solid fa-helmet-safety"></i></div>
+    <h1>Minería Inteligente<small>Clivanta360 · MetricPoint</small></h1></div>
+  <div class="esp"></div>
+  <span class="chip ocultar-cel" id="c-glm" title="Detección satelital de rayos GOES-19 GLM"><span class="pto"></span>Rayos GLM <b>…</b></span>
+  <span class="chip ocultar-cel"><i class="fa-regular fa-clock"></i><b id="reloj">--:--</b></span>
+  <button class="btn" id="b-salir" title="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i><span class="ocultar-cel">Salir</span></button>
+  <a class="btn" href="index.html"><i class="fa-solid fa-chevron-left"></i>Panel</a>
+</div>
+
+<main id="app" style="display:none">
+  <section class="caja entra" id="s-tablero">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-traffic-light"></i></span><h2>Tablero de sitios</h2>
+      <span class="nota" id="t-nota">Semáforo actual (próximas 3 h + rayos en vivo)</span>
+      <div class="der"><button class="btn" id="b-nuevo"><i class="fa-solid fa-location-dot"></i>Agregar sitio</button></div></div>
+    <div class="sitios" id="sitios"><div class="cargando"><span class="spin"></span>Calculando semáforos…</div></div>
+  </section>
+
+  <div class="dos">
+    <section class="caja entra" id="s-mapa">
+      <div class="tit"><span class="ico"><i class="fa-solid fa-map-location-dot"></i></span><h2>Mapa operativo</h2>
+        <div class="der capas" id="capas">
+          <button class="btn on" data-c="rayos"><i class="fa-solid fa-bolt"></i>Rayos</button>
+          <button class="btn" data-c="color">Color real</button>
+          <button class="btn" data-c="nieve">Nieve</button>
+          <button class="btn" data-c="agua">Agua/salmuera</button>
+          <button class="btn" data-c="vegas">Vegas</button>
+          <button class="btn" data-c="cambios">Cambios</button>
+        </div></div>
+      <div id="mapa"></div>
+      <div class="leyenda">
+        <span><i class="p" style="background:#fff"></i>rayo &lt; 5 min</span><span><i class="p" style="background:#facc15"></i>&lt; 15 min</span>
+        <span><i class="p" style="background:#f97316"></i>&lt; 30 min</span><span><i class="p" style="background:#991b1b"></i>&lt; 60 min</span>
+        <span style="margin-left:auto">Anillos del sitio: 10 · 20 · 40 km</span>
+      </div>
+    </section>
+
+    <section class="caja entra" id="rayos">
+      <div class="tit"><span class="ico"><i class="fa-solid fa-bolt"></i></span><h2>Alerta de rayos</h2><span class="nota" id="ry-sitio"></span></div>
+      <div id="ry"><div class="cargando"><span class="spin"></span>Esperando datos…</div></div>
+    </section>
+  </div>
+
+  <section class="caja entra" id="s-sems">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-gauge-high"></i></span><h2>Semáforos del sitio</h2><span class="nota" id="sm-nota"></span>
+      <div class="der"><span class="chip" id="sm-act"></span></div></div>
+    <div id="resumen"></div>
+    <div class="sems" id="sems"></div>
+  </section>
+
+  <section class="caja entra" id="ventanas">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-calendar-check"></i></span><h2>Ventanas operativas · 72 h</h2>
+      <span class="nota"><span class="pill" style="background:#16a34a">apta</span> <span class="pill" style="background:#ca8a04">condicionada</span> <span class="pill" style="background:#b91c1c;color:#fff">no apta</span></span></div>
+    <div class="vent" id="vent"></div>
+    <div class="proxv" id="proxv"></div>
+  </section>
+
+  <section class="caja entra" id="pronostico">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-chart-line"></i></span><h2>Pronóstico MetricPoint · consenso de modelos</h2>
+      <span class="nota">Promedio entre Open-Meteo y la mediana de ECMWF, GFS e ICON. La franja muestra el rango entre modelos.</span>
+      <div class="der capas" id="g-var">
+        <button class="btn on" data-v="rafaga">Ráfagas</button><button class="btn" data-v="temp">Temperatura</button>
+        <button class="btn" data-v="pp">Lluvia / nieve</button><button class="btn" data-v="pot">Tormenta</button></div></div>
+    <div class="graf" id="graf"></div>
+    <div style="overflow-x:auto;margin-top:12px"><table class="tabla" id="dias"></table></div>
+  </section>
+
+  <section class="caja entra" id="satelite">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-satellite"></i></span><h2>Satélite y ambiente</h2>
+      <span class="nota">Google Earth Engine · se actualiza cada 6 h. Tocá un indicador para verlo en el mapa.</span></div>
+    <div id="sat"></div>
+  </section>
+
+  <div class="dos">
+    <section class="caja entra" id="s-hist">
+      <div class="tit"><span class="ico"><i class="fa-solid fa-clock-rotate-left"></i></span><h2>Historial de alertas · 30 días</h2></div>
+      <div class="ev" id="hist"></div>
+    </section>
+    <section class="caja entra" id="s-mis">
+      <div class="tit"><span class="ico"><i class="fa-solid fa-location-dot"></i></span><h2>Mis sitios</h2>
+        <span class="nota">Tocá el mapa para ubicar el punto.</span></div>
+      <form class="form" id="f-sitio">
+        <input id="fs-nombre" placeholder="Nombre (ej.: Rajo Norte)" required maxlength="80">
+        <select id="fs-tipo"></select>
+        <input id="fs-lat" placeholder="Latitud (-25.123)" required>
+        <input id="fs-lon" placeholder="Longitud (-67.123)" required>
+        <input id="fs-radio" placeholder="Radio km (10)" type="number" min="2" max="50" step="1">
+        <input id="fs-mineral" placeholder="Mineral / actividad" maxlength="80">
+        <button class="btn pri" type="submit"><i class="fa-solid fa-plus"></i>Guardar sitio</button>
+      </form>
+      <div class="vacio" id="fs-msg"></div>
+      <div class="lista-s" id="mis"></div>
+    </section>
+  </div>
+  <div class="pie">Herramienta de apoyo a la decisión. Los semáforos son orientativos y no reemplazan los protocolos internos de seguridad de cada operación,
+    ni los avisos del SMN o de Defensa Civil. Rayos: GOES-19 GLM (NOAA). Pronóstico: Open-Meteo / ECMWF / GFS / ICON. Polvo: CAMS. Satélite: Google Earth Engine.</div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  'use strict';
+  var BACK = 'https://metricmoisture-backend.onrender.com';
+  var $ = function (id) { return document.getElementById(id); };
+  var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+             set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
+             del: function (k) { try { localStorage.removeItem(k); } catch (e) { } } };
+  var COL = { verde: '#22c55e', amarillo: '#facc15', naranja: '#f97316', rojo: '#ef4444' };
+  var NIV = ['verde', 'amarillo', 'naranja', 'rojo'];
+  var NIVTXT = ['Normal', 'Precaución', 'Alerta', 'Peligro'];
+  var VENT = { voladura: ['Voladura', 'fa-explosion'], izaje: ['Izaje · grúas', 'fa-person-digging'], transito: ['Tránsito en caminos', 'fa-truck-moving'], exterior: ['Trabajo a la intemperie', 'fa-person-hiking'] };
+  var E = { sitios: [], tablero: null, sel: null, det: null, sat: null, mapa: null, capaRayos: null, capaSitios: null, anillos: null, capaGee: null, geeSel: null, gvar: 'rafaga', acceso: null, tipos: {} };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var hm = function (iso) { try { return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }); } catch (e) { return ''; } };
+  var dh = function (t) { var d = new Date(t + '-03:00'); return d.toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) + ' ' + t.slice(11, 16); };
+  var r0 = function (v, d) { return v == null ? '—' : (+v).toFixed(d || 0); };
+
+  async function api(ruta, op) {
+    op = op || {};
+    var h = op.headers || {}; var tk = ls.get('metric_token'); if (tk) h.Authorization = 'Bearer ' + tk;
+    if (op.body) h['Content-Type'] = 'application/json';
+    var r = await fetch(BACK + ruta, { method: op.method || 'GET', headers: h, body: op.body ? JSON.stringify(op.body) : undefined, cache: 'no-store' });
+    var j = await r.json().catch(function () { return {}; });
+    if (r.status === 401) { ls.del('metric_token'); pedirIngreso('Tu sesión venció. Ingresá de nuevo.'); throw new Error('sesión'); }
+    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    return j;
+  }
+
+  // ---------------------------------------------------------------- acceso
+  function velo(html) { $('velo').style.display = 'flex'; $('velo-cj').innerHTML = html; }
+  function pedirIngreso(msj) {
+    velo('<h2>⛏️ Minería Inteligente</h2><p>' + (msj || 'Acceso restringido. Ingresá con tu usuario de MetricPoint.') + '</p>' +
+      '<form id="f"><input id="em" type="email" placeholder="Correo" autocomplete="username" required>' +
+      '<input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required>' +
+      '<div class="err" id="err"></div><button type="submit" id="ok">Ingresar</button></form>' +
+      '<p style="margin:12px 0 0"><a href="index.html">‹ Volver al panel</a></p>');
+    $('em').value = ls.get('metric_email') || '';
+    $('f').onsubmit = async function (e) {
+      e.preventDefault(); $('err').textContent = ''; $('ok').disabled = true; $('ok').textContent = 'Ingresando…';
+      try {
+        var r = await fetch(BACK + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('em').value.trim(), password: $('pw').value }) });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.token) throw new Error(j.error || 'No se pudo ingresar');
+        if (j.debe_cambiar_clave) throw new Error('Tenés que cambiar la clave temporal antes de ingresar (desde Pronóstico o Riego inteligente).');
+        ls.set('metric_token', j.token); ls.set('metric_email', $('em').value.trim());
+        verificar();
+      } catch (er) { $('err').textContent = er.message; $('ok').disabled = false; $('ok').textContent = 'Ingresar'; }
+    };
+  }
+  async function verificar() {
+    var tk = ls.get('metric_token');
+    velo('<div class="cargando" style="justify-content:center"><span class="spin"></span>Verificando acceso…</div>');
+    try {
+      var r = await fetch(BACK + '/api/mineria/acceso', { headers: tk ? { Authorization: 'Bearer ' + tk } : {}, cache: 'no-store' });
+      if (r.status === 401) { ls.del('metric_token'); pedirIngreso(tk ? 'Tu sesión venció. Ingresá de nuevo.' : null); return; }
+      if (r.status === 403) {
+        velo('<h2>Sin acceso a Minería Inteligente</h2><p>Tu cuenta no tiene habilitado este módulo. Pedile el acceso al administrador de MetricPoint.</p>' +
+          '<button id="otra">Ingresar con otra cuenta</button><p style="margin:12px 0 0"><a href="index.html">‹ Volver al panel</a></p>');
+        $('otra').onclick = function () { ls.del('metric_token'); pedirIngreso(); };
+        return;
+      }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      E.acceso = await r.json();
+      $('velo').style.display = 'none'; $('app').style.display = '';
+      if (!E.mapa) arrancar();
+    } catch (e) {
+      velo('<h2>No se pudo verificar el acceso</h2><p>' + esc(e.message) + '. El servidor puede estar iniciando: probá de nuevo en un minuto.</p><button id="rei">Reintentar</button>');
+      $('rei').onclick = verificar;
+    }
+  }
+  $('b-salir').onclick = function () { ls.del('metric_token'); location.reload(); };
+
+  // ---------------------------------------------------------------- arranque
+  function arrancar() {
+    E.mapa = L.map('mapa', { zoomControl: true, attributionControl: true }).setView([-25.3, -66.8], 7);
+    var oscuro = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 18, attribution: '© OpenStreetMap · © CARTO' }).addTo(E.mapa);
+    var sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Esri World Imagery' });
+    L.control.layers({ 'Oscuro': oscuro, 'Satélite (Esri)': sat }, null, { position: 'topright' }).addTo(E.mapa);
+    E.capaSitios = L.layerGroup().addTo(E.mapa); E.anillos = L.layerGroup().addTo(E.mapa); E.capaRayos = L.layerGroup().addTo(E.mapa);
+    E.mapa.on('click', function (e) { $('fs-lat').value = e.latlng.lat.toFixed(4); $('fs-lon').value = e.latlng.lng.toFixed(4); });
+    [].forEach.call(document.querySelectorAll('#capas button'), function (b) { b.onclick = function () { capa(b.dataset.c); }; });
+    [].forEach.call(document.querySelectorAll('#g-var button'), function (b) {
+      b.onclick = function () { E.gvar = b.dataset.v; [].forEach.call(document.querySelectorAll('#g-var button'), function (x) { x.classList.toggle('on', x === b); }); grafico(); };
+    });
+    $('b-nuevo').onclick = function () { $('s-mis').scrollIntoView({ behavior: 'smooth' }); $('fs-nombre').focus(); };
+    $('f-sitio').onsubmit = guardarSitio;
+    if (E.acceso && E.acceso.demo) { $('s-mis').style.display = 'none'; $('b-nuevo').style.display = 'none'; }
+    cargarSitios().then(function () { tablero(); });
+    rayos();
+    setInterval(tablero, 60000); setInterval(rayos, 60000);
+    setInterval(function () { if (E.sel) detalle(E.sel, true); }, 5 * 60000);
+    setInterval(relojes, 1000); relojes();
+    window.addEventListener('resize', function () { grafico(); });
+    document.addEventListener('touchstart', function (e) { if (!e.target.closest('#vent')) $('tip').style.display = 'none'; }, { passive: true });
+  }
+
+  function relojes() {
+    $('reloj').textContent = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+    var c = $('ry-cuenta'); if (c && c.dataset.hasta) {
+      var falta = (new Date(c.dataset.hasta) - new Date()) / 1000;
+      c.textContent = falta > 0 ? (Math.floor(falta / 60) + ':' + String(Math.floor(falta % 60)).padStart(2, '0')) : 'ya';
+    }
+  }
+
+  async function cargarSitios() {
+    var j = await api('/api/mineria/sitios');
+    E.sitios = j.sitios || []; E.tipos = j.tipos || {};
+    $('fs-tipo').innerHTML = Object.keys(E.tipos).map(function (k) { return '<option value="' + k + '">' + esc(E.tipos[k]) + '</option>'; }).join('');
+    misSitios();
+  }
+
+  // ---------------------------------------------------------------- tablero
+  async function tablero() {
+    try {
+      var j = await api('/api/mineria/tablero');
+      E.tablero = j;
+      chipGlm(j.glm);
+      var html = (j.sitios || []).map(function (r, i) {
+        var s = r.sitio, n = r.estado || 'verde', c = r.error ? '#475569' : COL[n];
+        var mini = r.riesgos ? Object.keys(r.riesgos).map(function (k) {
+          var x = r.riesgos[k]; var cc = x.nivel ? COL[x.color] : null;
+          return '<i class="fa-solid ' + x.icono + '" title="' + esc(x.nombre) + ': ' + NIVTXT[x.nivel] + '" style="' + (cc ? 'background:' + cc + '26;color:' + cc : '') + '"></i>';
+        }).join('') : '';
+        var ry = r.rayos || {};
+        return '<button class="st entra" style="--c:' + c + ';animation-delay:' + (i * 60) + 'ms" data-id="' + s.id + '">' + (s.propio ? '<span class="propio">propio</span>' : '') +
+          '<div class="cab"><div class="sem ' + n + '"></div><div><div class="nm">' + esc(s.nombre) + '</div><div class="sb">' + esc([s.empresa, s.mineral].filter(Boolean).join(' · ')) + '</div>' +
+          '<div class="est">' + (r.error ? 'sin datos' : NIVTXT[r.nivel] + (r.nivel72 > r.nivel ? ' · 72 h: ' + NIVTXT[r.nivel72] : '')) + '</div></div></div>' +
+          '<div class="mini">' + mini + '</div>' +
+          '<div class="rs"><i class="fa-solid fa-bolt" style="color:#facc15"></i> ' + (ry.n40_30 ? ry.n40_30 + ' rayos a &lt; 40 km (30 min)' : (ry.n60_60 ? ry.n60_60 + ' rayos a &lt; 60 km en la última hora' : 'sin rayos cerca')) + '</div></button>';
+      }).join('');
+      $('sitios').innerHTML = html || '<div class="vacio">Sin sitios.</div>';
+      [].forEach.call($('sitios').querySelectorAll('.st'), function (b) { b.onclick = function () { elegir(b.dataset.id); }; });
+      marcarSel(); dibujarSitios();
+      if (!E.sel && j.sitios && j.sitios.length) {
+        var q = (location.hash.match(/sitio=([\w-]+)/) || [])[1];
+        var peor = j.sitios.slice().sort(function (a, b) { return (b.nivel || 0) - (a.nivel || 0); })[0];
+        elegir(q && j.sitios.some(function (x) { return x.sitio.id === q; }) ? q : (ls.get('mp_mineria_sel') && j.sitios.some(function (x) { return x.sitio.id === ls.get('mp_mineria_sel'); }) ? ls.get('mp_mineria_sel') : peor.sitio.id), true);
+      }
+    } catch (e) { if (e.message !== 'sesión') $('sitios').innerHTML = '<div class="vacio">No se pudo cargar el tablero: ' + esc(e.message) + '</div>'; }
+  }
+  function marcarSel() { [].forEach.call($('sitios').querySelectorAll('.st'), function (b) { b.classList.toggle('sel', b.dataset.id === E.sel); }); }
+  function chipGlm(g) {
+    if (!g) return;
+    var ok = g.ok && g.atraso_min != null && g.atraso_min < 15;
+    $('c-glm').innerHTML = '<span class="pto" style="background:' + (ok ? '#22c55e' : '#f97316') + '"></span>Rayos GLM <b>' + (g.atraso_min != null ? 'hace ' + Math.round(g.atraso_min) + ' min' : 'iniciando') + '</b>';
+    $('c-glm').title = (g.fuente || '') + (g.error ? ' · último error: ' + g.error : '');
+  }
+
+  function dibujarSitios() {
+    E.capaSitios.clearLayers();
+    (E.tablero && E.tablero.sitios || []).forEach(function (r) {
+      var s = r.sitio, c = r.error ? '#64748b' : COL[r.estado || 'verde'];
+      L.circle([s.lat, s.lon], { radius: (s.radio_km || 10) * 1000, color: c, weight: 1.5, fillOpacity: .08, dashArray: '4 4' }).addTo(E.capaSitios);
+      var m = L.circleMarker([s.lat, s.lon], { radius: s.id === E.sel ? 10 : 7, color: '#fff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(E.capaSitios);
+      m.bindTooltip(esc(s.nombre) + ' · ' + NIVTXT[r.nivel || 0]);
+      m.on('click', function () { elegir(s.id); });
+    });
+  }
+  function anillos(s) {
+    E.anillos.clearLayers();
+    [10, 20, 40].forEach(function (km, i) {
+      L.circle([s.lat, s.lon], { radius: km * 1000, color: ['#ef4444', '#f97316', '#facc15'][i], weight: 1.2, fill: false, opacity: .8 }).addTo(E.anillos)
+        .bindTooltip(km + ' km', { permanent: false });
+    });
+  }
+
+  // ---------------------------------------------------------------- rayos (mapa)
+  async function rayos() {
+    try {
+      var j = await api('/api/mineria/rayos?minutos=60');
+      chipGlm(j.glm);
+      E.capaRayos.clearLayers();
+      (j.rayos || []).forEach(function (r) {
+        var a = r[0], c = a < 5 ? '#ffffff' : a < 15 ? '#facc15' : a < 30 ? '#f97316' : '#991b1b';
+        L.circleMarker([r[1], r[2]], { radius: a < 5 ? 4 : 3, stroke: false, fillColor: c, fillOpacity: a < 30 ? .95 : .7, interactive: false }).addTo(E.capaRayos);
+      });
+    } catch (e) { }
+  }
+
+  // ---------------------------------------------------------------- detalle del sitio
+  function elegir(id, sinScroll) {
+    E.sel = id; ls.set('mp_mineria_sel', id); marcarSel(); dibujarSitios();
+    var s = E.sitios.find(function (x) { return x.id === id; }) || (E.tablero.sitios.find(function (x) { return x.sitio.id === id; }) || {}).sitio;
+    if (s) { anillos(s); E.mapa.setView([s.lat, s.lon], 9); }
+    E.det = null; E.sat = null;
+    $('ry-sitio').textContent = s ? s.nombre : '';
+    $('sems').innerHTML = '<div class="cargando"><span class="spin"></span>Calculando pronóstico y semáforos…</div>';
+    $('resumen').innerHTML = ''; $('vent').innerHTML = ''; $('proxv').innerHTML = ''; $('graf').innerHTML = ''; $('dias').innerHTML = '';
+    detalle(id); satelite(id); historial(id);
+  }
+
+  async function detalle(id, silencioso) {
+    try {
+      var d = await api('/api/mineria/sitio/' + encodeURIComponent(id));
+      if (E.sel !== id) return;
+      E.det = d;
+      pintarRayos(d); pintarSems(d); pintarVentanas(d); grafico(); pintarDias(d);
+      if (!silencioso && location.hash && /rayos|satelite|ventanas|pronostico/.test(location.hash)) {
+        var el = document.getElementById(location.hash.replace('#', '').split('&')[0]); if (el) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth' }); }, 300);
+      }
+    } catch (e) { if (e.message !== 'sesión') $('sems').innerHTML = '<div class="vacio">No se pudo calcular: ' + esc(e.message) + '</div>'; }
+  }
+
+  function pintarRayos(d) {
+    var r = d.rayos || {}, R = d.riesgos.rayos, n = R.nivel, c = COL[NIV[n]];
+    var esc40 = 75 / 40;
+    var pts = (r.lista || []).filter(function (x) { return x.km <= 40; }).slice(0, 150).map(function (x) {
+      var b = rumboRad(d.sitio, x), px = Math.min(x.km, 40) * esc40;
+      var age = (Date.now() - new Date(x.t)) / 60000;
+      var col = age < 5 ? '#fff' : age < 15 ? '#facc15' : age < 30 ? '#f97316' : '#7f1d1d';
+      return '<i class="fl" style="left:' + (75 + px * Math.sin(b)) + 'px;top:' + (75 - px * Math.cos(b)) + 'px;background:' + col + '"></i>';
+    }).join('');
+    var rd = d.radar;
+    var txt = n >= 3 ? 'PELIGRO · rayos sobre el sitio' : n === 2 ? 'ALERTA · tormenta eléctrica cercana' : n === 1 ? 'PRECAUCIÓN · actividad eléctrica en la zona' : 'Sin actividad eléctrica cercana';
+    var acc = n >= 2 ? 'Suspender voladuras, izajes, perforación y trabajo a la intemperie. Personal a refugio o vehículo cerrado.' :
+      n === 1 ? 'Preparar la suspensión de tareas expuestas. Vigilar la evolución minuto a minuto.' : 'Operación normal.';
+    $('ry').innerHTML =
+      '<div class="rayo"><div class="radar">' + ['22%', '44%', '88%'].map(function (w) { return '<i class="anillo" style="width:' + w + ';height:' + w + '"></i>'; }).join('') + pts + '<i class="yo"></i></div>' +
+      '<div><div class="grande" style="color:' + c + '">' + (r.mas_cercano ? r0(r.mas_cercano.km, 1) + ' km' : '—') + '</div>' +
+      '<div style="color:var(--sub);font-size:12px">' + (r.mas_cercano ? 'rayo más cercano, hace ' + r0(r.mas_cercano.hace_min) + ' min, al ' + r.mas_cercano.rumbo : 'ningún rayo a menos de 60 km en la última hora') + '</div>' +
+      '<div style="margin-top:8px;font:800 13px Inter;color:' + c + '">' + txt + '</div>' +
+      (r.tendencia ? '<div style="font-size:12px;color:#cbd5e1">Tendencia: ' + ({ acercandose: '⚠ se acerca', alejandose: 'se aleja', estacionaria: 'estacionaria' })[r.tendencia] + '</div>' : '') +
+      (r.reanudar_desde ? '<div style="margin-top:8px">Reanudar (regla 30 min) en <span class="cuenta" id="ry-cuenta" data-hasta="' + r.reanudar_desde + '">…</span> · ' + hm(r.reanudar_desde) + '</div>' : '') +
+      '</div></div>' +
+      '<div class="kpis"><div class="kpi"><b style="color:#ef4444">' + (r.n10_30 || 0) + '</b><span>&lt; 10 km · 30 min</span></div>' +
+      '<div class="kpi"><b style="color:#f97316">' + (r.n20_30 || 0) + '</b><span>&lt; 20 km · 30 min</span></div>' +
+      '<div class="kpi"><b style="color:#facc15">' + (r.n40_30 || 0) + '</b><span>&lt; 40 km · 30 min</span></div></div>' +
+      '<div class="aviso" style="border-color:' + c + '66;background:' + c + '14">' + acc + '</div>' +
+      '<div style="margin-top:8px;font-size:11.5px;color:var(--sub)">' + (rd ? 'Radar ' + rd.radar + ': ' + (rd.celda_km != null ? 'celda de ' + rd.max_dbz + ' dBZ a ' + rd.celda_km + ' km' + (rd.llegada_min != null ? ', llegaría en ~' + rd.llegada_min + ' min' : '') + (rd.granizo_posible ? ' · posible granizo' : '') : 'sin celdas ≥ 40 dBZ') + '.' :
+        'El sitio está fuera de la cobertura útil de los radares RMA: la vigilancia de tormentas usa el satélite GOES-19 (GLM).') +
+      (r.glm_ok === false ? ' <b style="color:#f97316">Atención: los datos GLM están demorados.</b>' : '') + '</div>';
+    relojes();
+  }
+  function rumboRad(s, p) {
+    var la1 = s.lat * Math.PI / 180, la2 = p.lat * Math.PI / 180, dl = (p.lon - s.lon) * Math.PI / 180;
+    return Math.atan2(Math.sin(dl) * Math.cos(la2), Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dl));
+  }
+
+  function pintarSems(d) {
+    var n = d.nivel, c = COL[NIV[n]];
+    $('sm-nota').textContent = d.sitio.nombre + (d.pronostico_viejo ? ' · pronóstico demorado' : '');
+    $('sm-act').innerHTML = '<i class="fa-regular fa-clock"></i>Actualizado <b>' + hm(d.actualizado) + '</b>';
+    $('resumen').innerHTML = '<div class="resumen" style="background:' + c + '1f;border:1px solid ' + c + '66"><span class="pill" style="background:' + c + '">' + NIVTXT[n] + '</span>' + esc(d.resumen) + '</div>';
+    $('sems').innerHTML = Object.keys(d.riesgos).map(function (k, i) {
+      var r = d.riesgos[k], cc = COL[r.color], c2 = COL[r.color72];
+      return '<div class="sm entra' + (r.en_global ? '' : ' info') + '" style="--c:' + cc + ';--c2:' + c2 + ';animation-delay:' + (i * 50) + 'ms" title="' + esc(r.motivo) + '">' +
+        '<div class="luz">' + [1, 2, 3].map(function (q) { return '<i class="' + (r.nivel >= q ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+        '<i class="fa-solid ' + r.icono + ' ic"></i><div class="n">' + esc(r.nombre) + '</div>' +
+        '<div class="v">' + (r.valor != null ? (typeof r.valor === 'number' ? (+r.valor).toFixed(Math.abs(r.valor) < 10 && r.valor % 1 ? 1 : 0) : esc(r.valor)) + ' <small style="font-size:11px;color:var(--sub)">' + esc(r.unidad || '') + '</small>' : '—') + '</div>' +
+        '<div class="m">' + esc(r.motivo) + '</div>' +
+        '<div class="p">72 h: <b>' + NIVTXT[r.pico72] + '</b>' + (r.pico72 && r.pico_hora ? ' · ' + dh(r.pico_hora) : '') + (r.en_global ? '' : ' · informativo') + '</div></div>';
+    }).join('');
+  }
+
+  function pintarVentanas(d) {
+    var hs = d.horas || [];
+    var dias = '', horas = '', prev = '';
+    hs.forEach(function (h, i) {
+      var dd = h.t.slice(0, 10);
+      if (dd !== prev) { var cuantas = hs.filter(function (x) { return x.t.slice(0, 10) === dd; }).length; dias += '<td colspan="' + cuantas + '">' + dh(h.t).split(' ').slice(0, 2).join(' ') + '</td>'; prev = dd; }
+      horas += '<td>' + (+h.t.slice(11, 13) % 3 === 0 ? h.t.slice(11, 13) : '') + '</td>';
+    });
+    var filas = Object.keys(VENT).map(function (k) {
+      var pd = '';
+      return '<tr><th><i class="fa-solid ' + VENT[k][1] + '" style="color:var(--ac);width:16px"></i> ' + VENT[k][0] + '</th>' + hs.map(function (h, i) {
+        var dd = h.t.slice(0, 10), sep = i && dd !== pd ? ' dsep' : ''; pd = dd;
+        return '<td class="' + h.ventanas[k] + sep + '" data-i="' + i + '" data-k="' + k + '"></td>';
+      }).join('') + '</tr>';
+    }).join('');
+    $('vent').innerHTML = '<table><tr class="dias"><th></th>' + dias + '</tr>' + filas + '<tr class="horas"><th></th>' + horas + '</tr></table>';
+    [].forEach.call($('vent').querySelectorAll('td[data-i]'), function (td) {
+      var mostrar = function (ev) {
+        var h = hs[+td.dataset.i], k = td.dataset.k, v = h.ventanas[k];
+        var t = $('tip');
+        t.innerHTML = '<b>' + VENT[k][0] + ' · ' + dh(h.t) + '</b><br>' + ({ si: '✅ Apta', cond: '⚠️ Condicionada', no: '⛔ No apta' })[v] +
+          (k === 'voladura' && h.ventanas.motivo_voladura ? ' (' + esc(h.ventanas.motivo_voladura) + ')' : '') +
+          '<br>Ráfaga ' + r0(h.rafaga) + ' km/h · viento ' + r0(h.viento) + ' km/h del ' + dirTxt(h.dir) +
+          '<br>Tormenta ' + h.pot_rayos + '/100 · lluvia ' + r0(h.pp, 1) + ' mm · nieve ' + r0(h.nieve, 1) + ' cm' +
+          '<br>Temp ' + r0(h.temp) + ' °C (sens. ' + r0(h.st) + ' °C) · vis ' + (h.vis != null ? r0(h.vis / 1000, 1) + ' km' : '—') +
+          (k === 'voladura' ? '<br>Polvo y gases hacia el ' + dirTxt((h.dir || 0) + 180) : '');
+        t.style.display = 'block';
+        var x = (ev.touches ? ev.touches[0].clientX : ev.clientX), y = (ev.touches ? ev.touches[0].clientY : ev.clientY);
+        t.style.left = Math.min(window.innerWidth - 270, x + 12) + 'px'; t.style.top = Math.max(8, y - 120) + 'px';
+      };
+      td.onmousemove = mostrar; td.ontouchstart = mostrar; td.onmouseleave = function () { $('tip').style.display = 'none'; };
+    });
+    var V = d.ventanas || {};
+    $('proxv').innerHTML = Object.keys(VENT).map(function (k) {
+      var v = V[k] || {}, p = v.proxima;
+      return '<div><b><i class="fa-solid ' + VENT[k][1] + '" style="color:var(--ac)"></i> ' + VENT[k][0] + '</b>' +
+        (p ? 'Próxima ventana apta: <b style="display:inline;color:#4ade80">' + dh(p.desde) + '</b> por ' + p.horas + ' h' : '<span style="color:#fca5a5">Sin ventana apta en 72 h</span>') +
+        '<br><span style="color:var(--sub)">' + (v.horas_aptas || 0) + ' h aptas de 72</span></div>';
+    }).join('');
+  }
+  function dirTxt(g) { if (g == null) return '—'; return ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round((((g % 360) + 360) % 360) / 45) % 8]; }
+
+  // ---------------------------------------------------------------- gráfico (SVG propio)
+  function grafico() {
+    var d = E.det; if (!d) return;
+    var hs = d.horas || []; if (!hs.length) return;
+    var W = Math.max(680, $('graf').clientWidth || 900), Hh = 260, ml = 44, mr = 14, mt = 14, mb = 34;
+    var pw = W - ml - mr, ph = Hh - mt - mb, n = hs.length;
+    var X = function (i) { return ml + (i + .5) * pw / n; };
+    var v = E.gvar, serie, banda = null, unidad, umb = [], barras = null, barras2 = null;
+    if (v === 'rafaga') { serie = hs.map(function (h) { return h.rafaga; }); banda = hs.map(function (h) { var m = h.modelos && h.modelos.rafaga; return m ? [m.min, m.max] : null; }); unidad = 'km/h'; umb = d.umbrales.viento; }
+    else if (v === 'temp') { serie = hs.map(function (h) { return h.temp; }); banda = hs.map(function (h) { var m = h.modelos && h.modelos.temp; return m ? [m.min, m.max] : null; }); unidad = '°C'; }
+    else if (v === 'pp') { serie = null; barras = hs.map(function (h) { return h.pp || 0; }); barras2 = hs.map(function (h) { return h.nieve || 0; }); unidad = 'mm · cm'; }
+    else { serie = hs.map(function (h) { return h.pot_rayos; }); unidad = '/100'; umb = [20, 45, 70]; }
+    var vals = [].concat(serie || [], barras || [], barras2 || [], umb, (banda || []).reduce(function (a, b) { return a.concat(b || []); }, [])).filter(function (x) { return x != null; });
+    var lo = Math.min.apply(null, vals.concat([v === 'temp' ? Infinity : 0])), hi = Math.max.apply(null, vals.concat([v === 'pp' ? 2 : 1]));
+    if (v === 'pot') { lo = 0; hi = 100; }
+    if (v === 'temp') { lo = Math.floor(lo - 2); hi = Math.ceil(hi + 2); } else { hi = hi * 1.12; }
+    var Y = function (y) { return mt + ph - (y - lo) / (hi - lo || 1) * ph; };
+    var o = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" width="' + W + '" height="' + Hh + '" xmlns="http://www.w3.org/2000/svg" font-family="Inter" font-size="10">';
+    // noche sombreada y separadores de día
+    hs.forEach(function (h, i) { if (!h.dia) o += '<rect x="' + (ml + i * pw / n) + '" y="' + mt + '" width="' + (pw / n + .5) + '" height="' + ph + '" fill="rgba(148,163,184,.06)"/>'; });
+    for (var k = 0; k <= 4; k++) { var yv = lo + (hi - lo) * k / 4; o += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(yv) + '" y2="' + Y(yv) + '" stroke="rgba(148,163,184,.12)"/><text x="' + (ml - 6) + '" y="' + (Y(yv) + 3) + '" fill="#64748b" text-anchor="end">' + (Math.abs(yv) < 10 && yv % 1 ? yv.toFixed(1) : Math.round(yv)) + '</text>'; }
+    hs.forEach(function (h, i) {
+      if (h.t.slice(11, 13) === '00') o += '<line x1="' + (ml + i * pw / n) + '" x2="' + (ml + i * pw / n) + '" y1="' + mt + '" y2="' + (mt + ph) + '" stroke="rgba(248,250,252,.35)"/><text x="' + (ml + i * pw / n + 4) + '" y="' + (mt + 10) + '" fill="#cbd5e1" font-weight="700">' + dh(h.t).split(' ').slice(0, 2).join(' ') + '</text>';
+      if (+h.t.slice(11, 13) % 6 === 0) o += '<text x="' + X(i) + '" y="' + (Hh - 18) + '" fill="#64748b" text-anchor="middle">' + h.t.slice(11, 13) + 'h</text>';
+    });
+    umb.forEach(function (u, q) { if (u >= lo && u <= hi) o += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(u) + '" y2="' + Y(u) + '" stroke="' + ['#facc15', '#f97316', '#ef4444'][q] + '" stroke-dasharray="5 4" opacity=".8"/>'; });
+    if (banda) {
+      var top = [], bot = [];
+      banda.forEach(function (b, i) { if (b) { top.push(X(i) + ',' + Y(b[1])); bot.unshift(X(i) + ',' + Y(b[0])); } });
+      if (top.length) o += '<polygon points="' + top.concat(bot).join(' ') + '" fill="rgba(245,158,11,.18)" stroke="none"/>';
+    }
+    if (barras) {
+      var bw = Math.max(2, pw / n - 2);
+      barras.forEach(function (b, i) { if (b > 0) o += '<rect x="' + (X(i) - bw / 2) + '" y="' + Y(b) + '" width="' + bw + '" height="' + (Y(0) - Y(b)) + '" fill="#38bdf8" rx="1"/>'; });
+      barras2.forEach(function (b, i) { if (b > 0) o += '<rect x="' + (X(i) - bw / 4) + '" y="' + Y(b) + '" width="' + (bw / 2) + '" height="' + (Y(0) - Y(b)) + '" fill="#f8fafc" rx="1"/>'; });
+    }
+    if (serie) {
+      var col = v === 'pot' ? '#facc15' : v === 'temp' ? '#fb7185' : '#f59e0b';
+      var pts = serie.map(function (y, i) { return y == null ? null : X(i) + ',' + Y(y); }).filter(Boolean);
+      if (v === 'pot') o += '<polygon points="' + X(0) + ',' + Y(0) + ' ' + pts.join(' ') + ' ' + X(n - 1) + ',' + Y(0) + '" fill="rgba(250,204,21,.18)"/>';
+      o += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>';
+    }
+    o += '<text x="' + ml + '" y="' + (Hh - 4) + '" fill="#94a3b8">' + unidad + (banda ? ' · franja: mínimo y máximo entre ECMWF, GFS e ICON' : '') + (v === 'pp' ? ' · celeste: lluvia (mm) · blanco: nieve (cm)' : '') + (v === 'pot' ? ' · índice propio de tormenta eléctrica (CAPE, LI y modelo)' : '') + '</text>';
+    o += '</svg>';
+    $('graf').innerHTML = o;
+  }
+
+  function pintarDias(d) {
+    var ds = (d.dias || []).filter(function (x) { return !x.pasado; });
+    $('dias').innerHTML = '<tr><th>Día</th><th>Estado</th><th>Máx / mín</th><th>Sens. mín</th><th>Lluvia</th><th>Nieve</th><th>Ráfaga</th><th>Tormenta</th><th>UV</th><th>Sol</th></tr>' +
+      ds.map(function (x) {
+        var c = COL[NIV[x.nivel || 0]];
+        return '<tr><td><b>' + new Date(x.dia + 'T12:00:00-03:00').toLocaleDateString('es-AR', { weekday: 'long', day: '2-digit', month: '2-digit' }) + '</b></td>' +
+          '<td><span class="pill" style="background:' + c + '">' + NIVTXT[x.nivel || 0] + '</span></td>' +
+          '<td>' + r0(x.tmax) + '° / ' + r0(x.tmin) + '°</td><td>' + r0(x.stmin) + '°</td><td>' + r0(x.pp, 1) + ' mm' + (x.prob != null ? ' <small style="color:var(--sub)">(' + x.prob + '%)</small>' : '') + '</td>' +
+          '<td>' + r0(x.nieve, 1) + ' cm</td><td>' + r0(x.rafaga) + ' km/h ' + dirTxt(x.dir) + '</td><td>' + (x.pot_rayos ? x.pot_rayos + '/100' : '—') + '</td><td>' + r0(x.uv) + '</td>' +
+          '<td>' + (x.sale ? x.sale.slice(11, 16) + '–' + (x.pone || '').slice(11, 16) : '') + '</td></tr>';
+      }).join('');
+  }
+
+  // ---------------------------------------------------------------- satélite (GEE)
+  async function satelite(id, reintento) {
+    if (!reintento) $('sat').innerHTML = '<div class="cargando"><span class="spin"></span>Consultando Google Earth Engine…</div>';
+    try {
+      var s = await api('/api/mineria/satelite/' + encodeURIComponent(id));
+      if (E.sel !== id) return;
+      if (s.estado === 'calculando') {
+        $('sat').innerHTML = '<div class="cargando"><span class="spin"></span>' + esc(s.mensaje || 'Procesando…') + '</div>';
+        setTimeout(function () { if (E.sel === id) satelite(id, true); }, 20000); return;
+      }
+      if (s.estado === 'error') { $('sat').innerHTML = '<div class="vacio">No se pudieron procesar las imágenes: ' + esc(s.error) + '</div>'; return; }
+      E.sat = s;
+      if (s.estado === 'actualizando') setTimeout(function () { if (E.sel === id) satelite(id, true); }, 60000);
+      pintarSat(s);
+      if (E.geeSel) capa(E.geeSel, true);
+    } catch (e) { if (e.message !== 'sesión') $('sat').innerHTML = '<div class="vacio">' + esc(e.message) + '</div>'; }
+  }
+  function spark(serie) {
+    var v = serie.map(function (x) { return x.km2; }), ok = v.filter(function (x) { return x != null; });
+    if (ok.length < 2) return '';
+    var mx = Math.max.apply(null, ok) || 1, W = 180, H = 36;
+    var pts = v.map(function (y, i) { return y == null ? null : (i * W / (v.length - 1)).toFixed(1) + ',' + (H - y / mx * (H - 4) - 2).toFixed(1); }).filter(Boolean);
+    return '<svg width="100%" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="margin-top:6px;height:36px"><polyline points="' + pts.join(' ') + '" fill="none" stroke="#22d3ee" stroke-width="2"/></svg>';
+  }
+  function pintarSat(s) {
+    var tarj = [];
+    var ni = s.nieve || {};
+    tarj.push(['nieve', 'fa-snowflake', 'Cobertura de nieve', ni.error ? '—' : r0(ni.pct, 1) + ' %', ni.error || ('Dato del ' + (ni.fecha || '—') + ' · ' + (ni.pixeles_validos_pct != null ? ni.pixeles_validos_pct + ' % del área sin nubes' : '') + '. Afecta accesos, campamentos y caminos de altura.'), ni.fuente]);
+    var ag = s.agua || {};
+    tarj.push(['agua', 'fa-water', 'Agua y salmuera', ag.error ? '—' : r0(ag.actual_km2, 2) + ' km²', ag.error || ('Promedio 12 meses: ' + r0(ag.media_km2, 2) + ' km². Piletas de evaporación y lagunas dentro del radio.' + (ag.serie ? spark(ag.serie) : '')), ag.fuente]);
+    var ve = s.vegas || {};
+    var an = ve.anomalia_ndvi;
+    tarj.push(['vegas', 'fa-leaf', 'Vegas y vegetación', ve.error ? '—' : (an == null ? '—' : (an > 0 ? '+' : '') + an.toFixed(2)), ve.error || ('Anomalía de NDVI vs. 2019-2023. Superficie verde: ' + r0(ve.ha_actual) + ' ha (referencia ' + r0(ve.ha_referencia) + ' ha). ' + (an != null && an < -0.05 ? '⚠ Vegas más secas que lo normal.' : 'Dentro de lo esperable.')), ve.fuente]);
+    var ca = s.cambios || {};
+    tarj.push(['cambios', 'fa-mountain', 'Cambios de superficie', ca.error ? '—' : (ca.pct == null ? '—' : r0(ca.pct, 1) + ' %'), ca.error || ('Área con cambio marcado en las últimas 2 semanas (radar, atraviesa nubes). Movimiento de material, pilas, obras o anegamientos. Último paso: ' + (ca.fecha || '—') + '.'), ca.fuente]);
+    var ae = s.aerosoles || {};
+    tarj.push([null, 'fa-smog', 'Aerosoles (polvo/humo)', ae.error ? '—' : r0(ae.ai_7d, 2), ae.error || ('Índice de aerosoles absorbentes 7 días (90 días: ' + r0(ae.ai_90d, 2) + '). Valores > 1 indican polvo o humo en la columna.'), ae.fuente]);
+    var re = s.relieve || {};
+    tarj.push([null, 'fa-mountain-sun', 'Relieve', re.error ? '—' : r0(re.elevacion_m) + ' m', re.error || ('Desnivel en el radio: ' + r0(re.desnivel_m) + ' m · pendiente fuerte (p95): ' + r0(re.pendiente_p95_grados, 1) + '°. Quebradas empinadas concentran aluviones.'), re.fuente]);
+    $('sat').innerHTML = '<div class="sats">' + tarj.map(function (t, i) {
+      return '<div class="sat entra" style="animation-delay:' + (i * 60) + 'ms;' + (t[0] ? 'cursor:pointer' : '') + '"' + (t[0] ? ' data-c="' + t[0] + '"' : '') + '><h3><i class="fa-solid ' + t[1] + '" style="color:var(--ac)"></i>' + t[2] + (t[0] && s.capas && s.capas[t[0]] ? ' <i class="fa-solid fa-map" style="margin-left:auto;color:#64748b" title="Ver en el mapa"></i>' : '') + '</h3><div class="val">' + t[3] + '</div><div class="d">' + t[4] + '</div>' + (t[5] ? '<div class="f">' + esc(t[5]) + '</div>' : '') + '</div>';
+    }).join('') + '</div><div style="margin-top:8px;font-size:11.5px;color:var(--sub)">Procesado ' + (s.calculado ? new Date(s.calculado).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) : '') +
+      (s.color_fecha ? ' · imagen color real más reciente: ' + s.color_fecha : '') + (s.estado === 'actualizando' ? ' · actualizando…' : '') + '</div>';
+    [].forEach.call($('sat').querySelectorAll('.sat[data-c]'), function (el) { el.onclick = function () { capa(el.dataset.c); $('s-mapa').scrollIntoView({ behavior: 'smooth' }); }; });
+  }
+  function capa(c, refrescar) {
+    if (c === 'rayos') {
+      var on = E.mapa.hasLayer(E.capaRayos);
+      if (on) E.mapa.removeLayer(E.capaRayos); else E.capaRayos.addTo(E.mapa);
+      document.querySelector('#capas [data-c="rayos"]').classList.toggle('on', !on); return;
+    }
+    if (E.capaGee) { E.mapa.removeLayer(E.capaGee); E.capaGee = null; }
+    if (E.geeSel === c && !refrescar) { E.geeSel = null; } else {
+      var url = E.sat && E.sat.capas && E.sat.capas[c];
+      if (!url) { E.geeSel = null; if (!refrescar) alert(E.sat ? 'Esta capa no está disponible para el sitio.' : 'Las capas satelitales todavía se están procesando.'); }
+      else { E.geeSel = c; E.capaGee = L.tileLayer(url, { opacity: c === 'color' ? 1 : .85, maxZoom: 18, attribution: 'Google Earth Engine' }).addTo(E.mapa); }
+    }
+    [].forEach.call(document.querySelectorAll('#capas button[data-c]:not([data-c="rayos"])'), function (b) { b.classList.toggle('on', b.dataset.c === E.geeSel); });
+  }
+
+  // ---------------------------------------------------------------- historial y sitios propios
+  async function historial(id) {
+    try {
+      var j = await api('/api/mineria/historial/' + encodeURIComponent(id));
+      var ev = j.eventos || [];
+      $('hist').innerHTML = ev.length ? ev.map(function (e) {
+        var dur = e.hasta ? Math.round((new Date(e.hasta) - new Date(e.desde)) / 60000) : null;
+        return '<div><i class="p" style="background:' + COL[e.color] + '"></i><span><b>' + esc(e.nombre) + '</b> · ' + NIVTXT[e.nivel] + (e.valor ? ' · ' + esc(e.valor) : '') +
+          '<br><span style="color:var(--sub);font-size:11.5px">' + esc(e.motivo || '') + '</span></span><span style="text-align:right;font-size:11.5px;color:#cbd5e1">' +
+          new Date(e.desde).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) +
+          '<br>' + (e.hasta ? (dur >= 60 ? Math.floor(dur / 60) + ' h ' + (dur % 60) + ' min' : dur + ' min') : '<b style="color:' + COL[e.color] + '">vigente</b>') + '</span></div>';
+      }).join('') : '<div class="vacio">Sin alertas registradas en los últimos 30 días (el registro empezó con la activación del módulo).</div>';
+    } catch (e) { $('hist').innerHTML = '<div class="vacio">' + esc(e.message) + '</div>'; }
+  }
+  function misSitios() {
+    var mios = E.sitios.filter(function (s) { return s.propio; });
+    $('mis').innerHTML = mios.length ? mios.map(function (s) {
+      return '<div><span><b>' + esc(s.nombre) + '</b> · ' + esc(E.tipos[s.tipo] || s.tipo || '') + ' · ' + s.lat.toFixed(3) + ', ' + s.lon.toFixed(3) + ' · ' + s.radio_km + ' km' +
+        (E.acceso && E.acceso.admin && s.email ? ' <small style="color:var(--sub)">(' + esc(s.email) + ')</small>' : '') + '</span>' +
+        '<button class="btn" data-b="' + s.id + '" title="Borrar"><i class="fa-solid fa-trash"></i></button></div>';
+    }).join('') : '<div class="vacio">Todavía no cargaste sitios propios. Los sitios de referencia son proyectos públicos del NOA.</div>';
+    [].forEach.call($('mis').querySelectorAll('[data-b]'), function (b) {
+      b.onclick = async function () {
+        if (!confirm('¿Borrar este sitio? Se pierde su historial de alertas.')) return;
+        try { await api('/api/mineria/sitios/' + b.dataset.b, { method: 'DELETE' }); if (E.sel === b.dataset.b) E.sel = null; await cargarSitios(); tablero(); } catch (e) { alert(e.message); }
+      };
+    });
+  }
+  async function guardarSitio(e) {
+    e.preventDefault(); $('fs-msg').textContent = 'Guardando…';
+    try {
+      var j = await api('/api/mineria/sitios', { method: 'POST', body: {
+        nombre: $('fs-nombre').value, tipo: $('fs-tipo').value, lat: $('fs-lat').value.replace(',', '.'), lon: $('fs-lon').value.replace(',', '.'),
+        radio_km: $('fs-radio').value || 10, mineral: $('fs-mineral').value } });
+      $('fs-msg').textContent = 'Sitio guardado. Calculando su semáforo…'; $('f-sitio').reset();
+      await cargarSitios(); E.sel = null; location.hash = 'sitio=' + j.id; await tablero(); elegir(j.id);
+      $('s-tablero').scrollIntoView({ behavior: 'smooth' });
+    } catch (er) { $('fs-msg').textContent = er.message; }
+  }
+
+  verificar();
+})();
+</script>
+</body>
+</html>

@@ -41,16 +41,19 @@
     '@media(min-width:900px){.mp-g-clima .mp-tiles{grid-template-columns:1fr 1fr 1fr}}',
     '@media(max-width:380px){.mp-tiles{grid-template-columns:1fr}}',
     '@media(max-width:899px){.mp-tiles>.mp-tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0}}',
-    '.mp-tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;padding:13px;border-radius:16px;cursor:pointer;',
+    '.mp-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;padding:14px 12px;border-radius:16px;cursor:pointer;',
     'background:linear-gradient(160deg,rgba(30,41,59,.65),rgba(15,23,42,.65));border:1px solid rgba(148,163,184,.14);transition:transform .15s,border-color .15s,background .15s;min-height:118px;color:inherit;font:inherit;position:relative;overflow:hidden;transform-style:preserve-3d;will-change:transform}',
     '.mp-tile:hover{transform:translateY(-2px);border-color:var(--t);background:linear-gradient(160deg,rgba(30,41,59,.9),rgba(15,23,42,.9))}',
     '.mp-tile:active{transform:scale(.98)}',
     '.mp-tile .ic{position:relative;width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--t);background:color-mix(in srgb,var(--t) 16%,transparent);border:1px solid color-mix(in srgb,var(--t) 35%,transparent)}',
-    '.mp-tile .nm{font:800 16px Inter,system-ui,sans-serif;color:#fff;line-height:1.15}',
-    '.mp-tile .ds{font:500 13px Inter,system-ui,sans-serif;color:#94a3b8;line-height:1.3}',
+    '.mp-tile .nm{display:block;font:800 18.5px Inter,system-ui,sans-serif;color:#fff;line-height:1.15;letter-spacing:-.01em}',
+    '.mp-tile .tx{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%}',
+    '.mp-tile .bd{display:flex;justify-content:center;gap:4px;min-height:0}.mp-tile .bd:empty{display:none}.mp-tile .bd .mp-badge{margin-left:0}',
+    '.mp-tile .ds{display:block;font:500 12px Inter,system-ui,sans-serif;color:#94a3b8;line-height:1.35;max-width:24ch}',
     '.mp-tile.off{cursor:default;opacity:.55}.mp-tile.off:hover{transform:none;border-color:rgba(148,163,184,.14)}',
     '.mp-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font:700 9px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle;background:rgba(251,191,36,.15);color:#fbbf24;border:1px solid rgba(251,191,36,.35)}',
     '.mp-badge.live{background:rgba(52,211,153,.12);color:#34d399;border-color:rgba(52,211,153,.35)}',
+    '.mp-badge.lock{background:rgba(148,163,184,.12);color:#cbd5e1;border-color:rgba(148,163,184,.35)}.mp-badge.lock i{font-size:8px}',
     /* Nowcasting */
     '.mp-now{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:22px;cursor:pointer;text-align:left;color:inherit;font:inherit;',
     'background:linear-gradient(110deg,rgba(8,47,73,.85),rgba(15,23,42,.85) 60%);border:1px solid rgba(34,211,238,.35);transition:border-color .15s,transform .15s}',
@@ -134,10 +137,11 @@
           ir: tocar(function () { return document.getElementById('riegoLiveCard') || document.getElementById('riegoLiveFlot'); }) },
         { nm: 'Próximamente', ds: 'Nuevos módulos para el productor', ico: 'fa-wheat-awn', t: '#84cc16', off: true }
       ] },
-    { id: 'mineria', c: '#f59e0b', ico: 'fa-helmet-safety', tit: 'Minería Inteligente', sub: 'Clima y riesgo para operaciones mineras', badge: 'En desarrollo',
+    { id: 'mineria', c: '#f59e0b', ico: 'fa-helmet-safety', tit: 'Minería Inteligente', sub: 'Rayos, semáforos y satélite para operaciones mineras', badge: 'Nuevo',
       tiles: [
-        { nm: 'Monitoreo de sitio', ds: 'Tormentas eléctricas, viento y lluvia', ico: 'fa-bolt', t: '#f59e0b', off: true },
-        { nm: 'Riesgo hídrico', ds: 'Crecidas y caminos de acceso', ico: 'fa-road', t: '#fb923c', off: true }
+        { nm: 'Tablero Minero', ds: 'Semáforos, ventanas operativas y pronóstico por sitio', ico: 'fa-traffic-light', t: '#f59e0b', lock: true, ir: function () { location.href = 'mineria.html'; } },
+        { nm: 'Rayos en Vivo', ds: 'Satélite GOES-19: alerta por distancia y regla de 30 min', ico: 'fa-bolt', t: '#facc15', lock: true, ir: function () { location.href = 'mineria.html#rayos'; } },
+        { nm: 'Satélite y Ambiente', ds: 'Nieve, salmuera, vegas y cambios del terreno', ico: 'fa-earth-americas', t: '#fb923c', lock: true, ir: function () { location.href = 'mineria.html#satelite'; } }
       ] }
   ];
 
@@ -145,7 +149,9 @@
   function tileHtml(t, i, g) {
     return '<button type="button" class="mp-tile' + (t.off ? ' off' : '') + '" style="--k:' + (kTile++) + ';--t:' + t.t + '" data-g="' + g + '" data-i="' + i + '"' + (t.off ? ' aria-disabled="true"' : '') + '>' +
       '<span class="ic"><i class="fa-solid ' + t.ico + '"></i></span>' +
-      '<span><span class="nm">' + t.nm + (t.live ? '<span class="mp-badge live">en vivo</span>' : '') + (t.off ? '<span class="mp-badge">pronto</span>' : '') + '</span><br>' +
+      '<span class="tx"><span class="nm">' + t.nm + '</span>' +
+      '<span class="bd">' + (t.live ? '<span class="mp-badge live">en vivo</span>' : '') + (t.off ? '<span class="mp-badge">pronto</span>' : '') +
+      (t.lock ? '<span class="mp-badge lock"><i class="fa-solid fa-lock"></i> acceso</span>' : '') + (t.nuevo ? '<span class="mp-badge live">nuevo</span>' : '') + '</span>' +
       '<span class="ds">' + t.ds + '</span></span></button>';
   }
 
