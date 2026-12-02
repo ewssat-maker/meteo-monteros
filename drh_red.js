@@ -130,7 +130,7 @@
     var b = m.getBounds().pad(0.1), usados = (puestos || []).slice();
     items.forEach(function (it) {
       var ll = it.punto.getLatLng(), pt = m.latLngToContainerPoint(ll);
-      var ver = b.contains(ll) && usados.every(function (q) { return Math.abs(q.x - pt.x) > sep * 1.25 || Math.abs(q.y - pt.y) > sep * 0.55; });
+      var ver = it.e.estado === 'enlinea' && b.contains(ll) && usados.every(function (q) { return Math.abs(q.x - pt.x) > sep * 1.25 || Math.abs(q.y - pt.y) > sep * 0.55; });
       if (ver) usados.push(pt);
       [it.punto, it.etq].forEach(function (l) { if (ver) { if (!capa.hasLayer(l)) capa.addLayer(l); } else if (capa.hasLayer(l)) capa.removeLayer(l); });
     });
