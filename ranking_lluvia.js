@@ -1,4 +1,4 @@
-/* Tiempo Real · Ranking de lluvia: las 10 estaciones con más lluvia acumulada en las últimas 3, 6, 12 y 24 h,
+/* Tiempo Real · Ranking de lluvia: las 20 estaciones con más lluvia acumulada en las últimas 3, 6, 12 y 24 h,
    en orden descendente, para la provincia elegida (Tucumán, Salta o Catamarca). Archivo independiente. */
 (function () {
   'use strict';
@@ -17,7 +17,7 @@
     p.innerHTML =
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">' +
         '<div><div class="text-[10px] uppercase" style="font-family:\'JetBrains Mono\',ui-monospace,monospace;letter-spacing:.14em;color:#22d3ee">Ranking de lluvia</div>' +
-        '<div id="rk-sub" class="text-[10px] text-slate-400">Las 10 estaciones con más lluvia</div></div>' +
+        '<div id="rk-sub" class="text-[10px] text-slate-400">Las 20 estaciones con más lluvia</div></div>' +
         '<div id="rk-h" style="display:flex;gap:4px">' + ['3', '6', '12', '24'].map(function (h) {
           return '<button type="button" data-h="' + h + '" class="text-[11px] font-bold rounded-md px-2 py-1 border" style="min-width:34px">' + h + ' h</button>';
         }).join('') + '</div></div>' +
@@ -32,7 +32,7 @@
   function redes() {
     var f = window.__mpRedVisible;
     if (typeof f !== 'function') return '';
-    return ['WU', 'SNIH', 'EEAOC'].filter(function (r) { return f(r); }).join(',');
+    return ['WU', 'SNIH', 'EEAOC'].filter(function (r) { return f(r); }).concat(['DRH']).join(',');
   }
 
   async function cargar() {

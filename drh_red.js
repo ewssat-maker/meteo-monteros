@@ -23,7 +23,7 @@
     p.innerHTML =
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
         '<div><div class="text-[10px] uppercase" style="font-family:\'JetBrains Mono\',ui-monospace,monospace;letter-spacing:.14em;color:#38bdf8">Red DRH Tucumán</div>' +
-        '<div class="text-[10px] text-slate-400 leading-snug">Recursos Hídricos · acceso restringido</div></div>' +
+        '<div class="text-[10px] text-slate-400 leading-snug">Recursos Hídricos · Recursos Hídricos de Tucumán · temperatura y lluvia</div></div>' +
         '<button id="drh-btn" type="button" class="text-[11px] font-bold rounded-lg px-3 py-2 border border-sky-500/50 text-sky-200 bg-slate-900" style="white-space:nowrap">' +
         '<i class="fa-solid fa-lock mr-1"></i>Mostrar</button></div>' +
       '<div id="drh-info" class="text-[10px] text-slate-400 mt-1.5" style="display:none"></div>';
@@ -32,7 +32,7 @@
   }
   function pintarBoton() {
     var b = $('drh-btn'); if (!b) return;
-    b.innerHTML = activa ? '<i class="fa-solid fa-eye-slash mr-1"></i>Ocultar' : '<i class="fa-solid ' + (token() ? 'fa-eye' : 'fa-lock') + ' mr-1"></i>Mostrar';
+    b.innerHTML = activa ? '<i class="fa-solid fa-eye-slash mr-1"></i>Ocultar' : '<i class="fa-solid fa-eye mr-1"></i>Mostrar';
     b.style.borderColor = activa ? '#38bdf8' : '';
   }
   function info(html) { var i = $('drh-info'); if (!i) return; i.style.display = html ? 'block' : 'none'; i.innerHTML = html || ''; }
@@ -75,8 +75,9 @@
   // ---------- datos y mapa ----------
   async function cargar() {
     var tk = token();
-    if (!tk) return false;
-    var r = await fetch(BACK + '/api/drh/estaciones', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' });
+    // Mientras la red sea pública el servidor responde sin sesión; si se vuelve a restringir, pide ingresar.
+    var r = await fetch(BACK + '/api/drh/estaciones', { headers: tk ? { Authorization: 'Bearer ' + tk } : {}, cache: 'no-store' });
+    if (r.status === 401 && !tk) return false;
     if (r.status === 403) throw new Error('tu cuenta no tiene habilitada la red DRH. Pedile el acceso al administrador de MetricPoint.');
     if (r.status === 401) { ls.del('metric_token'); return false; }
     var j = await r.json();
@@ -118,7 +119,6 @@
   }
 
   async function encender() {
-    if (!token()) { if (!(await pedirIngreso())) return; }
     info('<i class="fa-solid fa-spinner animate-spin mr-1"></i> Cargando la red DRH…');
     try {
       var ok = await cargar();
@@ -138,7 +138,7 @@
     info(''); pintarBoton();
   }
 
-  function iniciar() { crearPanel(); pintarBoton(); }
+  function iniciar() { crearPanel(); pintarBoton(); setTimeout(function () { if (!activa) encender(); }, 2500); }   // se muestra sola, como el resto de las redes
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
   window.MP_drh = { encender: encender, apagar: apagar };
 })();
