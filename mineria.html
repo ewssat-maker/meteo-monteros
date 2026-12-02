@@ -35,14 +35,14 @@
   .btn.pri { background:var(--ac); color:#111; border-color:var(--ac); font-weight:800; }
   @media (max-width:700px) { .barra .ocultar-cel { display:none; } .barra h1 { font-size:15px; } }
   /* estructura */
-  main { max-width:1440px; margin:0 auto; padding:14px; display:grid; gap:14px; }
+  main { max-width:1440px; margin:0 auto; padding:14px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
   .caja { background:var(--panel); border:1px solid var(--borde); border-radius:20px; padding:16px; backdrop-filter:blur(10px); position:relative; overflow:hidden; }
   .tit { display:flex; align-items:center; gap:10px; margin:0 0 12px; flex-wrap:wrap; }
   .tit h2 { margin:0; font:900 15px Inter,sans-serif; text-transform:uppercase; letter-spacing:.07em; }
   .tit .ico { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; background:rgba(245,158,11,.15); color:var(--ac); }
   .tit .nota { color:var(--sub); font-size:12px; }
   .tit .der { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
-  .dos { display:grid; gap:14px; grid-template-columns:1fr; }
+  .dos { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
   @media (min-width:1050px) { .dos { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); } }
   /* tablero */
   .sitios { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); }
@@ -333,9 +333,10 @@
   // ---------------------------------------------------------------- arranque
   function arrancar() {
     E.mapa = L.map('mapa', { zoomControl: true, attributionControl: true }).setView([-25.3, -66.8], 7);
-    var oscuro = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 18, attribution: '© OpenStreetMap · © CARTO' }).addTo(E.mapa);
-    var sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Esri World Imagery' });
-    L.control.layers({ 'Oscuro': oscuro, 'Satélite (Esri)': sat }, null, { position: 'topright' }).addTo(E.mapa);
+    var sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Esri World Imagery' }).addTo(E.mapa);
+    var oscuro = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Esri' });
+    var relieve = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenStreetMap · © OpenTopoMap' });
+    L.control.layers({ 'Satélite (Esri)': sat, 'Oscuro': oscuro, 'Relieve': relieve }, null, { position: 'topright' }).addTo(E.mapa);
     E.capaSitios = L.layerGroup().addTo(E.mapa); E.anillos = L.layerGroup().addTo(E.mapa); E.capaRayos = L.layerGroup().addTo(E.mapa);
     E.mapa.on('click', function (e) { $('fs-lat').value = e.latlng.lat.toFixed(4); $('fs-lon').value = e.latlng.lng.toFixed(4); });
     [].forEach.call(document.querySelectorAll('#capas button'), function (b) { b.onclick = function () { capa(b.dataset.c); }; });
@@ -454,7 +455,7 @@
       var d = await api('/api/mineria/sitio/' + encodeURIComponent(id));
       if (E.sel !== id) return;
       E.det = d;
-      pintarRayos(d); pintarSems(d); pintarVentanas(d); grafico(); pintarDias(d);
+      [pintarRayos, pintarSems, pintarVentanas, grafico, pintarDias].forEach(function (f) { try { f(d); } catch (er) { console.error('Minería', f.name, er); } });
       if (!silencioso && location.hash && /rayos|satelite|ventanas|pronostico/.test(location.hash)) {
         var el = document.getElementById(location.hash.replace('#', '').split('&')[0]); if (el) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth' }); }, 300);
       }
@@ -610,7 +611,7 @@
           '<td><span class="pill" style="background:' + c + '">' + NIVTXT[x.nivel || 0] + '</span></td>' +
           '<td>' + r0(x.tmax) + '° / ' + r0(x.tmin) + '°</td><td>' + r0(x.stmin) + '°</td><td>' + r0(x.pp, 1) + ' mm' + (x.prob != null ? ' <small style="color:var(--sub)">(' + x.prob + '%)</small>' : '') + '</td>' +
           '<td>' + r0(x.nieve, 1) + ' cm</td><td>' + r0(x.rafaga) + ' km/h ' + dirTxt(x.dir) + '</td><td>' + (x.pot_rayos ? x.pot_rayos + '/100' : '—') + '</td><td>' + r0(x.uv) + '</td>' +
-          '<td>' + (x.sale ? x.sale.slice(11, 16) + '–' + (x.pone || '').slice(11, 16) : '') + '</td></tr>';
+          '<td>' + (x.sale ? String(x.sale).slice(11, 16) + '–' + String(x.pone || '').slice(11, 16) : '') + '</td></tr>';
       }).join('');
   }
 
