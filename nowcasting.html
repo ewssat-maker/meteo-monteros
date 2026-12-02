@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nowcasting · MetricPoint</title>
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#05080f; --panel:#0b1220; --borde:#1e3a5f; --txt:#e2e8f0; --sub:#94a3b8; --acento:#22d3ee; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt); font:14px Inter,system-ui,sans-serif; overflow:hidden; }
+  .barra { height:44px; display:flex; align-items:center; gap:14px; padding:0 14px; border-bottom:1px solid var(--borde); background:linear-gradient(90deg,#071122,#05080f); }
+  .barra h1 { margin:0; font:800 15px Inter,sans-serif; letter-spacing:.02em; }
+  .barra h1 span { color:var(--acento); font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.16em; margin-left:8px; }
+  .barra .esp { flex:1; }
+  .barra .reloj { font:700 13px 'JetBrains Mono',monospace; color:var(--acento); }
+  .barra button, .barra a { background:transparent; border:1px solid var(--borde); color:var(--sub); border-radius:8px; padding:5px 10px; font:600 12px Inter,sans-serif; cursor:pointer; text-decoration:none; }
+  .barra button:hover, .barra a:hover { color:var(--txt); border-color:var(--acento); }
+  .grilla { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:6px; padding:6px; height:calc(100vh - 44px); }
+  .grilla.uno { grid-template-columns:1fr; grid-template-rows:1fr; }
+  .grilla.uno .mon:not(.max) { display:none; }
+  .mon { position:relative; border:1px solid var(--borde); border-radius:10px; overflow:hidden; background:#000; display:flex; flex-direction:column; min-height:0; }
+  .mon .cab { display:flex; align-items:center; gap:6px; padding:5px 8px; background:var(--panel); border-bottom:1px solid var(--borde); flex-wrap:wrap; }
+  .mon .num { font:700 11px 'JetBrains Mono',monospace; color:var(--acento); }
+  .mon select { background:#0f172a; color:var(--txt); border:1px solid #334155; border-radius:6px; padding:3px 6px; font:600 12px Inter,sans-serif; }
+  .mon .acc { margin-left:auto; display:flex; gap:4px; }
+  .mon .acc button { background:transparent; border:1px solid #334155; color:var(--sub); border-radius:6px; padding:2px 7px; cursor:pointer; font:600 11px Inter,sans-serif; }
+  .mon .acc button:hover { color:var(--txt); border-color:var(--acento); }
+  .mon iframe { flex:1; width:100%; border:0; background:#05080f; }
+  .velo { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:50; padding:20px; text-align:center; }
+  .caja { max-width:380px; width:100%; background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:22px; }
+  .caja h2 { margin:0 0 6px; font-size:17px; }
+  .caja p { color:var(--sub); font-size:13px; line-height:1.45; margin:0 0 14px; }
+  .caja input { width:100%; margin-bottom:8px; padding:10px; border-radius:9px; border:1px solid #334155; background:#0f172a; color:var(--txt); font-size:14px; }
+  .caja button { width:100%; padding:10px; border-radius:9px; border:0; background:#0ea5e9; color:#0b1220; font-weight:800; cursor:pointer; }
+  .caja .err { color:#fca5a5; font-size:12px; min-height:16px; margin-bottom:6px; }
+  .caja a { color:var(--acento); font-size:12px; }
+</style>
+</head>
+<body>
+<!-- Velo: pantalla chica / ingreso / sin permiso -->
+<div id="velo" class="velo"><div class="caja" id="velo-caja"><p>Verificando acceso…</p></div></div>
+
+<div class="barra">
+  <h1>MetricPoint<span>NOWCASTING · SEGUIMIENTO EN TIEMPO REAL</span></h1>
+  <div class="esp"></div>
+  <div class="reloj" id="reloj">--:--:--</div>
+  <button id="b-recargar" title="Recargar los cuatro monitores">⟳ Recargar todo</button>
+  <button id="b-salir" title="Cerrar sesión">Salir</button>
+  <a href="index.html">‹ Panel</a>
+</div>
+<div class="grilla" id="grilla"></div>
+
+<script>
+(function () {
+  'use strict';
+  var BACK = 'https://metricmoisture-backend.onrender.com';
+  var ANCHO_MIN = 1100, ALTO_MIN = 650;
+  var $ = function (id) { return document.getElementById(id); };
+  var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+             set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
+             del: function (k) { try { localStorage.removeItem(k); } catch (e) { } } };
+
+  // ---------- Vistas disponibles (las de los módulos de acceso libre) ----------
+  var V = [];
+  var RAD = { RMA11: 'Termas', RMA20: 'Las Lajitas', RMA15: 'Patquía' };
+  var CAMPOS = { COLMAX: 'Máx. columna', DBZH: 'Z 0,5°', ZDR: 'ZDR', KDP: 'KDP', VRAD: 'Velocidad radial', RHOHV: 'RHOHV' };
+  Object.keys(RAD).forEach(function (r) {
+    Object.keys(CAMPOS).forEach(function (c) {
+      V.push({ g: 'Radar ' + RAD[r], id: 'r-' + r + '-' + c, t: RAD[r] + ' · ' + CAMPOS[c], url: 'index.html?embed=1&vista=radar&radar=' + r + '&campo=' + c });
+    });
+    V.push({ g: 'Radar ' + RAD[r], id: 'r-' + r + '-COLMAX-ir', t: RAD[r] + ' · Máx. columna + infrarrojo', url: 'index.html?embed=1&vista=radar&radar=' + r + '&campo=COLMAX&goes=ir' });
+  });
+  [['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor de agua']].forEach(function (b) {
+    V.push({ g: 'Satélite GOES-19', id: 's-' + b[0], t: 'Satélite · ' + b[1], url: 'index.html?embed=1&vista=radar&radar=no&goes=' + b[0] });
+  });
+  [['tucuman', 'Tucumán'], ['salta', 'Salta'], ['catamarca', 'Catamarca']].forEach(function (p) {
+    V.push({ g: 'Estaciones en tiempo real', id: 't-' + p[0], t: 'Estaciones · ' + p[1], url: 'index.html?embed=1&vista=telemetria&prov=' + p[0] });
+  });
+  [['tucuman', 'Tucumán'], ['salta', 'Salta']].forEach(function (p) {
+    V.push({ g: 'Cauces de ríos', id: 'c-' + p[0], t: 'Ríos · ' + p[1], url: 'index.html?embed=1&vista=cauces&prov=' + p[0] });
+  });
+  Object.keys(RAD).forEach(function (r) {
+    V.push({ g: 'Radar 3D', id: '3d-' + r, t: '3D · ' + RAD[r], url: 'radar3d.html?radar=' + r });
+  });
+  var POR_ID = {}; V.forEach(function (v) { POR_ID[v.id] = v; });
+  var DEFECTO = ['r-RMA11-COLMAX', 'r-RMA11-VRAD', 's-ir', 't-tucuman'];
+
+  function opciones(sel) {
+    var html = '', grupo = null;
+    V.forEach(function (v) {
+      if (v.g !== grupo) { if (grupo) html += '</optgroup>'; html += '<optgroup label="' + v.g + '">'; grupo = v.g; }
+      html += '<option value="' + v.id + '"' + (v.id === sel ? ' selected' : '') + '>' + v.t + '</option>';
+    });
+    return html + '</optgroup>';
+  }
+
+  function armar() {
+    var guard = []; try { guard = JSON.parse(ls.get('mp_nowcasting') || '[]'); } catch (e) { }
+    var g = $('grilla'); g.innerHTML = '';
+    for (var i = 0; i < 4; i++) {
+      var id = POR_ID[guard[i]] ? guard[i] : DEFECTO[i];
+      var m = document.createElement('div');
+      m.className = 'mon'; m.dataset.i = i;
+      m.innerHTML = '<div class="cab"><span class="num">M' + (i + 1) + '</span><select>' + opciones(id) + '</select>' +
+        '<div class="acc"><button data-a="rec" title="Recargar este monitor">⟳</button><button data-a="max" title="Agrandar / volver a 4">⤢</button></div></div>' +
+        '<iframe loading="eager" allow="fullscreen"></iframe>';
+      g.appendChild(m);
+      cargarMonitor(m, id);
+      m.querySelector('select').addEventListener('change', function (ev) {
+        var mon = ev.target.closest('.mon'); cargarMonitor(mon, ev.target.value); guardar();
+      });
+      m.querySelector('[data-a=rec]').addEventListener('click', function (ev) { var f = ev.target.closest('.mon').querySelector('iframe'); f.src = f.src; });
+      m.querySelector('[data-a=max]').addEventListener('click', function (ev) {
+        var mon = ev.target.closest('.mon'), on = !mon.classList.contains('max');
+        document.querySelectorAll('.mon').forEach(function (x) { x.classList.remove('max'); });
+        if (on) mon.classList.add('max');
+        g.classList.toggle('uno', on);
+      });
+    }
+  }
+  function cargarMonitor(m, id) {
+    var v = POR_ID[id] || POR_ID[DEFECTO[0]];
+    m.querySelector('iframe').src = v.url + (v.url.indexOf('?') >= 0 ? '&' : '?') + 'mon=' + m.dataset.i + '&t=' + Date.now();
+  }
+  function guardar() {
+    ls.set('mp_nowcasting', JSON.stringify([].map.call(document.querySelectorAll('.mon select'), function (s) { return s.value; })));
+  }
+
+  // ---------- Acceso ----------
+  function velo(html) { $('velo').style.display = 'flex'; $('velo-caja').innerHTML = html; }
+  function pantallaChica() { return Math.max(screen.width, window.innerWidth) < ANCHO_MIN || Math.max(screen.height, window.innerHeight) < ALTO_MIN || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); }
+
+  function pedirIngreso(msj) {
+    velo('<h2>🔒 Nowcasting</h2><p>' + (msj || 'Acceso restringido. Ingresá con tu usuario de MetricPoint.') + '</p>' +
+      '<form id="f"><input id="em" type="email" placeholder="Correo" autocomplete="username" required>' +
+      '<input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required>' +
+      '<div class="err" id="err"></div><button type="submit" id="ok">Ingresar</button></form>' +
+      '<p style="margin:12px 0 0"><a href="index.html">‹ Volver al panel</a></p>');
+    $('em').value = ls.get('metric_email') || '';
+    $('f').onsubmit = async function (e) {
+      e.preventDefault(); $('err').textContent = ''; $('ok').disabled = true; $('ok').textContent = 'Ingresando…';
+      try {
+        var r = await fetch(BACK + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('em').value.trim(), password: $('pw').value }) });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.token) throw new Error(j.error || 'No se pudo ingresar');
+        if (j.debe_cambiar_clave) throw new Error('Tenés que cambiar la clave temporal antes de ingresar (desde Pronóstico o Riego inteligente).');
+        ls.set('metric_token', j.token); ls.set('metric_email', $('em').value.trim());
+        verificar();
+      } catch (er) { $('err').textContent = er.message; $('ok').disabled = false; $('ok').textContent = 'Ingresar'; }
+    };
+  }
+
+  async function verificar() {
+    if (pantallaChica()) {
+      velo('<h2>🖥️ Solo para computadoras</h2><p>Nowcasting muestra cuatro monitores en simultáneo y está disponible únicamente en computadoras o pantallas grandes ' +
+        '(al menos ' + ANCHO_MIN + ' × ' + ALTO_MIN + ' píxeles). Desde este dispositivo no es posible visualizarlo correctamente.</p>' +
+        '<p>Podés seguir usando Tiempo Real, Cauces y Radar desde el panel principal.</p><a href="index.html">‹ Volver al panel</a>');
+      return;
+    }
+    var tk = ls.get('metric_token');
+    if (!tk) { pedirIngreso(); return; }
+    velo('<p>Verificando acceso…</p>');
+    try {
+      var r = await fetch(BACK + '/api/nowcasting/acceso', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' });
+      if (r.status === 401) { ls.del('metric_token'); pedirIngreso('Tu sesión venció. Ingresá de nuevo.'); return; }
+      if (r.status === 403) {
+        velo('<h2>Sin acceso a Nowcasting</h2><p>Tu cuenta no tiene habilitado este módulo. Pedile el acceso al administrador de MetricPoint.</p>' +
+          '<button id="otra">Ingresar con otra cuenta</button><p style="margin:12px 0 0"><a href="index.html">‹ Volver al panel</a></p>');
+        $('otra').onclick = function () { ls.del('metric_token'); pedirIngreso(); };
+        return;
+      }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      $('velo').style.display = 'none';
+      if (!$('grilla').children.length) armar();
+    } catch (e) {
+      velo('<h2>No se pudo verificar el acceso</h2><p>' + String(e.message).replace(/[<>&]/g, '') + '. El servidor puede estar iniciando: probá de nuevo en un minuto.</p><button id="rei">Reintentar</button>');
+      $('rei').onclick = verificar;
+    }
+  }
+
+  $('b-recargar').onclick = function () { document.querySelectorAll('.mon').forEach(function (m) { cargarMonitor(m, m.querySelector('select').value); }); };
+  $('b-salir').onclick = function () { ls.del('metric_token'); $('grilla').innerHTML = ''; pedirIngreso('Sesión cerrada.'); };
+  setInterval(function () {
+    $('reloj').textContent = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) + ' ART';
+  }, 1000);
+  setInterval(function () { if ($('velo').style.display === 'none' && ls.get('metric_token')) verificar(); }, 30 * 60000);   // revalida cada 30 min
+  verificar();
+})();
+</script>
+</body>
+</html>

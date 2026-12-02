@@ -1250,6 +1250,7 @@ const params = new URLSearchParams(location.search);
 if (RADAR_OK(params.get('radar'))) $('sel-radar').value = params.get('radar');
 function RADAR_OK(c) { return ['RMA11', 'RMA20', 'RMA15'].includes(c); }
 if (params.get('zona') === 'aconquija') $('sel-zona').value = 'aconquija';
+if (['COLMAX','DBZH','ZDR','KDP','VRAD','RHOHV'].includes(params.get('campo'))) $('sel-campo').value = params.get('campo');
 
 setInterval(() => { if (!document.hidden) cargarTodo(false); }, 2 * REFRESCO_MS);     // renovación completa (modelo, lluvia) cada 10 min
 // Chequeo liviano cada 60 s: si WebMet publicó una imagen nueva se carga en el momento, sin esperar al ciclo de 5 min.
