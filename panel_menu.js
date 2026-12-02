@@ -13,7 +13,7 @@
     '#vista-menu{margin-top:6px!important}',
     /* encabezado animado */
     'header h1:has(.mp-flip){line-height:1;margin:0}.mp-flip{perspective:700px;height:32px;display:block;width:260px;margin:0 auto}',
-    '.mp-flip-in{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:mpGiro 42s infinite cubic-bezier(.65,0,.35,1)}',
+    '.mp-flip-in{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:mpGiro 42s infinite cubic-bezier(.65,0,.35,1)}',
     '.mp-cara{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;',
     'font:900 26px/1 Inter,system-ui,sans-serif;letter-spacing:-.02em;white-space:nowrap}',
     '.mp-cara.a{color:#fff}.mp-cara.a small{font-weight:700;color:#34d399;font-size:13px;margin-left:8px;letter-spacing:.12em;text-transform:uppercase}',
