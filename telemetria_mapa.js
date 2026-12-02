@@ -60,6 +60,8 @@
         if (!m.hasLayer(e)) e.addTo(m);
       } else if (e && m.hasLayer(e)) m.removeLayer(e);
     });
+    // otras capas (red DRH) se acomodan en los lugares libres que quedan, con la misma separación
+    if (typeof window.__mpTelExtra === 'function') { try { window.__mpTelExtra(puestos, SEP_PX); } catch (er) { } }
     chip();
   }
 

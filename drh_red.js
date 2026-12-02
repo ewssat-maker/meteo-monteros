@@ -106,17 +106,36 @@
       'Lluvia del día: ' + (e.lluvia_dia != null ? e.lluvia_dia.toFixed(1) + ' mm' : '--') + ' · último intervalo: ' + (e.lluvia_parcial != null ? e.lluvia_parcial.toFixed(1) + ' mm' : '--') + '<br>' +
       '<span style="color:#94a3b8">' + h + (e.estado === 'enlinea' ? '' : ' · <span style="color:#fbbf24">' + (e.estado === 'desactualizado' ? 'desactualizada' : 'fuera de línea') + '</span>') + '</span>';
   }
+  // Cada estación: punto + etiqueta. Se muestran solo las que entran sin pisar a otras (más al acercar el mapa),
+  // primero las que tienen más lluvia del día.
+  var items = [];
   function dibujar() {
     var m = mapa(); if (!m) return;
     if (!m.getPane('drhPane')) m.createPane('drhPane').style.zIndex = 645;
     if (capa) capa.clearLayers(); else capa = L.layerGroup().addTo(m);
-    estaciones.forEach(function (e) {
+    items = estaciones.map(function (e) {
       var col = e.estado === 'enlinea' ? '#38bdf8' : '#f59e0b';
-      L.circleMarker([e.lat, e.lon], { pane: 'drhPane', radius: 6, color: '#0b1220', weight: 2, fillColor: col, fillOpacity: 1 })
-        .bindTooltip(detalle(e), { direction: 'top', offset: [0, -8] }).addTo(capa);
-      L.marker([e.lat, e.lon], { pane: 'drhPane', interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: etiqueta(e), iconSize: [0, 0] }) }).addTo(capa);
+      return { e: e,
+        punto: L.circleMarker([e.lat, e.lon], { pane: 'drhPane', radius: 6, color: '#0b1220', weight: 2, fillColor: col, fillOpacity: 1 })
+          .bindTooltip(detalle(e), { direction: 'top', offset: [0, -8] }),
+        etq: L.marker([e.lat, e.lon], { pane: 'drhPane', interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: etiqueta(e), iconSize: [0, 0] }) }) };
+    }).sort(function (a, b) {
+      var va = (a.e.estado === 'enlinea' ? 0 : 1000) - (a.e.lluvia_dia || 0), vb = (b.e.estado === 'enlinea' ? 0 : 1000) - (b.e.lluvia_dia || 0);
+      return va - vb;
+    });
+    if (window.MP_tel && window.MP_tel.ordenar) window.MP_tel.ordenar(); else acomodar([], 74);
+  }
+  function acomodar(puestos, sep) {
+    var m = mapa(); if (!m || !capa || !activa && !items.length) return;
+    var b = m.getBounds().pad(0.1), usados = (puestos || []).slice();
+    items.forEach(function (it) {
+      var ll = it.punto.getLatLng(), pt = m.latLngToContainerPoint(ll);
+      var ver = b.contains(ll) && usados.every(function (q) { return Math.abs(q.x - pt.x) > sep * 1.25 || Math.abs(q.y - pt.y) > sep * 0.55; });
+      if (ver) usados.push(pt);
+      [it.punto, it.etq].forEach(function (l) { if (ver) { if (!capa.hasLayer(l)) capa.addLayer(l); } else if (capa.hasLayer(l)) capa.removeLayer(l); });
     });
   }
+  window.__mpTelExtra = function (puestos, sep) { if (capa) acomodar(puestos, sep || 74); };
 
   async function encender(silencioso) {
     info('<i class="fa-solid fa-spinner animate-spin mr-1"></i> Cargando la red DRH…');
