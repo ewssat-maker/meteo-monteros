@@ -125,6 +125,16 @@
     </section>
   </div>
 
+  <section class="caja entra" id="s-resumen">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-clipboard-check"></i></span><h2>Resumen para decidir</h2><span class="nota">Lo esencial del lote para los próximos 7 días.</span></div>
+    <div id="resumen"><div class="cargando"><span class="spin"></span>Preparando el resumen…</div></div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+      <button class="btn" id="b-tec"><i class="fa-solid fa-flask"></i>Ver detalles técnicos</button>
+      <button class="mpc-boton" id="b-comp"><i class="fa-solid fa-share-nodes"></i> Compartir con mi asesor o productor</button>
+    </div>
+  </section>
+
+  <div id="tec" style="display:none;gap:14px;grid-template-columns:minmax(0,1fr)">
   <section class="caja entra">
     <div class="tit"><span class="ico"><i class="fa-solid fa-sliders"></i></span><h2>Variables a tener en cuenta</h2>
       <span class="nota">Para pre-emergentes: deriva, evaporación, inversión, lluvia de activación y piso.</span></div>
@@ -149,11 +159,14 @@
     <div style="overflow-x:auto"><table class="tabla" id="dias"></table></div>
   </section>
 
+  </div>
+
   <div class="pie" id="pie">Herramienta de apoyo. El producto, la dosis y el momento los define el ingeniero agrónomo según la etiqueta registrada en SENASA,
     el cultivo y la resistencia local. Pronóstico: Open-Meteo (modelos ECMWF/GFS/ICON). Delta T: temperatura de bulbo seco menos bulbo húmedo.</div>
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="compartir.js?v=1"></script>
 <script>
 (function () {
   'use strict';
@@ -219,7 +232,7 @@
       var d = await r.json();
       if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
       E.d = d;
-      [estado, variables, grilla, mejores, malezas, dias].forEach(function (f) { try { f(d); } catch (er) { console.error(f.name, er); } });
+      [estado, resumen, variables, grilla, mejores, malezas, dias].forEach(function (f) { try { f(d); } catch (er) { console.error(f.name, er); } });
     } catch (e) { $('estado').innerHTML = '<div class="cargando">No se pudo calcular: ' + esc(e.message) + '. El servidor puede estar iniciando; probá en un minuto.</div>'; }
   }
 
@@ -230,6 +243,52 @@
       '<div><div class="gr" style="color:' + c + '">' + TXT[a.estado].toUpperCase() + '</div>' +
       '<div class="mt">' + (a.motivos && a.motivos.length ? esc(a.motivos.join(' · ')) : 'Todas las condiciones dentro de rango para un pre-emergente.') + '</div></div></div>' +
       '<div class="rec"><i class="fa-solid fa-lightbulb" style="color:var(--ac)"></i> ' + esc(d.recomendacion) + '</div>';
+  }
+
+  // ---------------------------------------------------------------- resumen conciso + compartir
+  function ventanaTxt(v) { return dh(v.desde) + ' a ' + v.hasta.slice(11, 16) + ' (' + v.horas + ' h, lluvia de activación ' + v.activacion + ': ' + r0(v.act7, 1) + ' mm)'; }
+  function prioritarias(d) { return (d.malezas || []).filter(function (m) { return m.nivel !== 'baja'; }).slice(0, 3); }
+  function proximas(d) { return (d.mejores || []).slice().sort(function (a, b) { return a.desde < b.desde ? -1 : 1; }).slice(0, 3); }
+  function resumen(d) {
+    var a = d.ahora, vs = proximas(d), mz = prioritarias(d), c = COL[a.estado];
+    var NC = { alta: '#ef4444', media: '#facc15' };
+    $('resumen').innerHTML =
+      '<div class="vars" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">' +
+        '<div class="var" style="--c:' + c + '"><div class="n">Ahora</div><div class="v" style="color:' + c + ';font-size:18px">' + TXT[a.estado] + '</div><div class="r">' + (a.motivos && a.motivos.length ? esc(a.motivos[0]) : 'condiciones en rango') + '</div></div>' +
+        '<div class="var" style="--c:#22c55e"><div class="n">Mejor momento</div><div class="v" style="font-size:17px">' + (vs[0] ? dh(vs[0].desde) : '—') + '</div><div class="r">' + (vs[0] ? vs[0].horas + ' h de ventana' : 'sin ventanas en 7 días') + '</div></div>' +
+        '<div class="var" style="--c:#38bdf8"><div class="n">Lluvia de activación</div><div class="v">' + r0(a.act7, 1) + ' <small>mm/7 d</small></div><div class="r">' + (a.act7 >= d.umbrales.activacion[1] ? 'suficiente para incorporar' : a.act7 >= d.umbrales.activacion[0] ? 'escasa' : 'sin lluvia prevista') + '</div></div>' +
+        '<div class="var" style="--c:' + (mz[0] ? NC[mz[0].nivel] : '#22c55e') + '"><div class="n">Malezas a vigilar</div><div class="v" style="font-size:17px">' + (mz.length || 'Ninguna') + '</div><div class="r">' + (mz.length ? esc(mz.map(function (m) { return m.nombre.split(' (')[0]; }).join(', ')) : 'baja presión de emergencia') + '</div></div>' +
+      '</div>' +
+      '<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:12px">' +
+        '<div><b style="font-size:13px">📅 Próximas ventanas para aplicar</b>' + (vs.length ? vs.map(function (v) {
+          return '<div class="mj" style="margin-top:6px"><b style="font-size:13px;display:inline">' + dh(v.desde) + ' → ' + v.hasta.slice(11, 16) + '</b> · ' + v.horas + ' h<br><span style="color:var(--sub)">Activación ' + v.activacion + ' (' + r0(v.act7, 1) + ' mm en 7 días)</span></div>';
+        }).join('') : '<p style="color:var(--sub)">No hay ventanas favorables en los próximos 7 días.</p>') + '</div>' +
+        '<div><b style="font-size:13px">🌱 Malezas con emergencia esperada</b>' + (mz.length ? mz.map(function (m) {
+          return '<div class="mj" style="margin-top:6px;border-color:' + NC[m.nivel] + '66;background:' + NC[m.nivel] + '10"><b style="font-size:13px;display:inline">' + esc(m.nombre) + '</b> <span class="pill" style="background:' + NC[m.nivel] + '">' + m.nivel + '</span>' +
+            (m.pico ? ' · pico ' + new Date(m.pico + 'T12:00:00-03:00').toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit' }) : '') + '<br><span style="color:var(--sub)">' + esc(m.activos.split(';')[0]) + '</span></div>';
+        }).join('') : '<p style="color:var(--sub)">Presión de emergencia baja para las malezas principales.</p>') + '</div>' +
+      '</div>';
+  }
+  function textoCompartir(d) {
+    var a = d.ahora, vs = proximas(d), mz = prioritarias(d);
+    return '🌱 APLICACIÓN PRECISA · pre-emergentes\n' + (E.nombre ? E.nombre + ' · ' : '') + E.lat.toFixed(4) + ', ' + E.lon.toFixed(4) + ' · ' + new Date().toLocaleDateString('es-AR') + '\n\n' +
+      'Ahora: ' + TXT[a.estado] + (a.motivos && a.motivos.length ? ' (' + a.motivos.join(', ') + ')' : '') + '\n' + d.recomendacion + '\n\n' +
+      'Próximas ventanas para aplicar:\n' + (vs.length ? vs.map(function (v) { return '  - ' + ventanaTxt(v); }).join('\n') : '  - Sin ventanas favorables en 7 días') + '\n\n' +
+      'Malezas con emergencia esperada:\n' + (mz.length ? mz.map(function (m) { return '  - ' + m.nombre + ': presión ' + m.nivel + (m.pico ? ', pico ' + m.pico : '') + '. Pre-emergentes de referencia: ' + m.activos; }).join('\n') : '  - Baja presión de emergencia') + '\n\n' +
+      'Condiciones actuales: ' + r0(a.temp, 1) + ' °C · HR ' + r0(a.hr) + ' % · Delta T ' + r0(a.deltat, 1) + ' · viento a 2 m ' + r0(a.viento2) + ' km/h · ráfagas ' + r0(a.rafaga) + ' km/h · inversión: ' + (a.inversion ? 'sí' : 'no') + '\n' +
+      'Lluvia: próximas 24 h ' + r0(a.pp24_sig, 1) + ' mm · activación 7 días ' + r0(a.act7, 1) + ' mm · últimos 7 días ' + r0(a.lluvia_7d, 1) + ' mm\n\n' + d.aviso;
+  }
+  function htmlCompartir(d) {
+    var a = d.ahora, vs = proximas(d), mz = prioritarias(d);
+    return '<div class="dest">Ahora: ' + TXT[a.estado] + '. ' + esc(d.recomendacion) + '</div>' +
+      '<h2>Lote</h2><p>' + esc(E.nombre || 'Lote') + ' · ' + E.lat.toFixed(4) + ', ' + E.lon.toFixed(4) + '</p>' +
+      '<h2>Próximas ventanas para aplicar pre-emergentes</h2><table><tr><th>Desde</th><th>Hasta</th><th>Horas</th><th>Lluvia de activación (7 d)</th></tr>' +
+      (vs.map(function (v) { return '<tr><td>' + dh(v.desde) + '</td><td>' + v.hasta.slice(11, 16) + '</td><td>' + v.horas + '</td><td>' + v.activacion + ' · ' + r0(v.act7, 1) + ' mm</td></tr>'; }).join('') || '<tr><td colspan="4">Sin ventanas favorables</td></tr>') + '</table>' +
+      '<h2>Malezas con emergencia esperada</h2><table><tr><th>Maleza</th><th>Presión</th><th>Pico</th><th>Pre-emergentes de referencia</th></tr>' +
+      (mz.map(function (m) { return '<tr><td>' + esc(m.nombre) + '<br><i>' + esc(m.cientifico) + '</i></td><td>' + m.nivel + '</td><td>' + (m.pico || '—') + '</td><td>' + esc(m.activos) + '</td></tr>'; }).join('') || '<tr><td colspan="4">Baja presión de emergencia</td></tr>') + '</table>' +
+      '<h2>Condiciones actuales</h2><table><tr><th>Temperatura</th><td>' + r0(a.temp, 1) + ' °C</td><th>Humedad</th><td>' + r0(a.hr) + ' %</td></tr><tr><th>Delta T</th><td>' + r0(a.deltat, 1) + ' °C</td><th>Viento a 2 m</th><td>' + r0(a.viento2) + ' km/h</td></tr>' +
+      '<tr><th>Ráfagas</th><td>' + r0(a.rafaga) + ' km/h</td><th>Inversión térmica</th><td>' + (a.inversion ? 'Sí' : 'No') + '</td></tr><tr><th>Lluvia 24 h</th><td>' + r0(a.pp24_sig, 1) + ' mm</td><th>Activación 7 d</th><td>' + r0(a.act7, 1) + ' mm</td></tr></table>' +
+      '<p style="color:#555">' + esc(d.aviso) + '</p>';
   }
 
   function nivel(v, verde, amarillo) { return v == null ? '#334155' : verde(v) ? COL.si : amarillo(v) ? COL.cond : COL.no; }
@@ -357,6 +416,16 @@
       $('rei').onclick = verificar;
     }
   }
+  var TEC = false;
+  $('b-tec').onclick = function () {
+    TEC = !TEC; $('tec').style.display = TEC ? 'grid' : 'none';
+    $('b-tec').innerHTML = TEC ? '<i class="fa-solid fa-flask"></i>Ocultar detalles técnicos' : '<i class="fa-solid fa-flask"></i>Ver detalles técnicos';
+    if (TEC) setTimeout(function () { $('tec').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+  };
+  $('b-comp').onclick = function () {
+    if (!E.d) return alert('Esperá a que termine el cálculo del lote.');
+    MPCompartir.abrir({ titulo: 'Aplicación Precisa · ' + (E.nombre || 'lote'), archivo: 'aplicacion_' + (E.nombre || 'lote'), texto: textoCompartir(E.d), html: htmlCompartir(E.d) });
+  };
   $('b-salir').onclick = function () { try { localStorage.removeItem('metric_token'); } catch (e) { } location.reload(); };
   verificar();
   document.addEventListener('touchstart', function (e) { if (!e.target.closest('#grilla')) $('tip').style.display = 'none'; }, { passive: true });
