@@ -1,4 +1,4 @@
-/* Panel central rediseñado: módulos agrupados por actividad, encabezado animado MetricPoint ⇄ Clivanta360,
+/* Terminal central: 4 categorías (Tiempo y Clima, Agro, Minería, Nowcasting) que despliegan sus módulos, monitor con la estación más cercana, encabezado animado MetricPoint ⇄ Clivanta360,
    barra de estado en vivo. Las tarjetas originales quedan ocultas dentro de #vista-menu y cada tile nuevo
    las "toca" al hacer clic, así todo sigue funcionando igual que antes (Pronóstico y Riego inteligente incluidos). */
 (function () {
@@ -82,7 +82,7 @@
     'background:linear-gradient(100deg,transparent,rgba(255,255,255,.07),transparent);transform:skewX(-18deg);animation:mpBarrido 7s ease-in-out infinite;animation-delay:calc(var(--k,0) * .7s)}',
     '@keyframes mpBarrido{0%,70%{left:-60%}100%{left:130%}}',
     /* entrada: cada tarjeta llega girando sobre su eje */
-    '.mp-anim .mp-tile,.mp-anim .mp-grupo,.mp-anim .mp-now{animation:mpEntra .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k,0) * 70ms)}',
+    '.mp-anim .mp-cat,.mp-anim .mp-tile,.mp-anim .mp-grupo,.mp-anim .mp-now{animation:mpEntra .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k,0) * 70ms)}',
     '@keyframes mpEntra{from{opacity:0;transform:perspective(800px) rotateY(-70deg) translateX(-30px)}to{opacity:1;transform:none}}',
     '.mp-tile.off .ic::after{animation:none}',
     /* Nowcasting: los 4 monitores laten en secuencia */
@@ -91,17 +91,50 @@
     '@keyframes mpMon{0%,100%{background:rgba(34,211,238,.18)}50%{background:rgba(34,211,238,.65)}}',
     '.mp-now .ir{animation:mpFlecha 1.6s ease-in-out infinite}',
     '@keyframes mpFlecha{50%{transform:translateX(5px)}}',
-    /* Celular: cada grupo es un carrusel que se desliza solo (deslizable con el dedo) */
-    '@media(max-width:899px){',
-    '.mp-tiles{display:flex!important;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:4px 2px 12px;margin:0 -2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}',
-    '.mp-tiles::-webkit-scrollbar{display:none}',
-    '.mp-tiles>.mp-tile{flex:0 0 72%;scroll-snap-align:center;min-height:132px;grid-column:auto!important}',
-    '.mp-puntos{display:flex;justify-content:center;gap:6px;margin-top:2px}',
-    '.mp-puntos i{width:6px;height:6px;border-radius:99px;background:rgba(148,163,184,.35);transition:all .3s}',
-    '.mp-puntos i.on{width:18px;background:var(--c)}',
-    '}',
-    '@media(min-width:900px){.mp-puntos{display:none}}',
-    '@media (prefers-reduced-motion:reduce){.mp-grupo::after,.mp-tile::before,.mp-tile .ic::after,.mp-gico::after,.mp-now .mini i,.mp-now .ir{animation:none!important}.mp-anim *{animation:none!important}}'
+    /* ===== Terminal central: 4 categorías que despliegan sus módulos ===== */
+    '.mp-cats{display:grid;gap:12px;grid-template-columns:repeat(2,1fr)}',
+    '@media(min-width:900px){.mp-cats{grid-template-columns:repeat(4,1fr);gap:14px}}',
+    '.mp-cat{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:18px 12px 16px;min-height:168px;border-radius:22px;cursor:pointer;color:inherit;font:inherit;',
+    'background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--c) 16%,transparent),rgba(10,17,30,.82) 70%);border:1px solid rgba(148,163,184,.16);backdrop-filter:blur(10px);transition:transform .2s,border-color .2s,box-shadow .2s}',
+    '.mp-cat::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--c)}',
+    '.mp-cat::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:-1;background:conic-gradient(from var(--ang),transparent 0deg,var(--c) 40deg,transparent 90deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:mpOrbita 6s linear infinite}',
+    '.mp-cat:hover{transform:translateY(-3px);border-color:var(--c)}',
+    '.mp-cat.abierta{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset,0 14px 40px -16px var(--c)}',
+    '.mp-cat .ci{position:relative;width:58px;height:58px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}',
+    '.mp-cat .ci::after{content:"";position:absolute;inset:-6px;border-radius:22px;border:1.5px dashed color-mix(in srgb,var(--c) 70%,transparent);animation:mpGiraAnillo 9s linear infinite}',
+    '.mp-cat:hover .ci::after,.mp-cat.abierta .ci::after{animation-duration:2.5s}',
+    '.mp-cat .ct{font:900 16px/1.15 Inter,system-ui,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.05em}',
+    '.mp-cat .cs{font:500 12px/1.35 Inter,system-ui,sans-serif;color:#94a3b8;max-width:26ch}',
+    '.mp-cat .cn{display:inline-flex;align-items:center;gap:6px;font:700 10.5px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}',
+    '.mp-cat .cn i{transition:transform .3s}.mp-cat.abierta .cn i{transform:rotate(180deg)}',
+    '.mp-cat .cb{position:absolute;top:10px;right:10px}',
+    '@media(max-width:520px){.mp-cat{min-height:150px;padding:14px 8px}.mp-cat .ct{font-size:13.5px}.mp-cat .cs{font-size:11px}.mp-cat .ci{width:48px;height:48px;font-size:21px}}',
+    '.mp-det{margin-top:14px;border-radius:22px;padding:14px;background:rgba(10,17,30,.78);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);position:relative;overflow:hidden;backdrop-filter:blur(10px);animation:mpAbre .45s cubic-bezier(.2,.8,.2,1) both}',
+    '.mp-det::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--c)}',
+    '@keyframes mpAbre{from{opacity:0;transform:perspective(900px) rotateX(-14deg) translateY(-10px)}to{opacity:1;transform:none}}',
+    '.mp-det .mp-tiles{grid-template-columns:repeat(2,1fr)}',
+    '@media(min-width:900px){.mp-det .mp-tiles{grid-template-columns:repeat(3,1fr)}}',
+    '.mp-det .mp-tile{animation:mpEntra .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k,0) * 70ms)}',
+    '.mp-det .mp-tiles>.mp-tile:last-child:nth-child(odd){grid-column:auto}',
+    '@media(max-width:899px){.mp-det .mp-tiles>.mp-tile:last-child:nth-child(odd){grid-column:1/-1}}',
+    '.mp-cerrar{margin-left:auto;background:transparent;border:1px solid rgba(148,163,184,.25);color:#94a3b8;border-radius:10px;padding:5px 9px;cursor:pointer;font:600 11px Inter,sans-serif}',
+    '.mp-cerrar:hover{color:#fff;border-color:var(--c)}',
+    /* monitor central: estación más cercana */
+    '.mp-mon{display:grid;gap:10px;grid-template-columns:1fr;margin-bottom:14px}',
+    '@media(min-width:700px){.mp-mon{grid-template-columns:1.4fr 1fr}}',
+    '.mp-est{border-radius:20px;padding:12px 14px;background:linear-gradient(120deg,rgba(6,78,59,.55),rgba(10,17,30,.85) 65%);border:1px solid rgba(52,211,153,.3);display:flex;gap:14px;align-items:center;flex-wrap:wrap}',
+    '.mp-est .tv{font:900 40px/1 Inter,system-ui,sans-serif;color:#fff;letter-spacing:-.03em}',
+    '.mp-est .tv small{font-size:18px;color:#94a3b8;font-weight:700}',
+    '.mp-est .en{font:800 12px Inter,sans-serif;color:#6ee7b7;text-transform:uppercase;letter-spacing:.06em}',
+    '.mp-est .ed{font:500 11px Inter,sans-serif;color:#94a3b8}',
+    '.mp-est .vs{display:grid;grid-template-columns:repeat(3,auto);gap:4px 14px;margin-left:auto;font:600 12px Inter,sans-serif;color:#cbd5e1}',
+    '.mp-est .vs b{font-family:"JetBrains Mono",ui-monospace,monospace;color:#fff;font-size:13px}',
+    '.mp-est .vs span{display:flex;flex-direction:column;align-items:flex-start}',
+    '.mp-est .vs em{font-style:normal;font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em}',
+    '.mp-est .ub{background:transparent;border:1px solid rgba(110,231,183,.4);color:#6ee7b7;border-radius:9px;padding:3px 8px;font:700 10.5px Inter,sans-serif;cursor:pointer}',
+    '.mp-chips{display:flex;flex-direction:column;gap:8px;justify-content:center}',
+    '.mp-chips .mp-chip{justify-content:flex-start}',
+    '@media (prefers-reduced-motion:reduce){.mp-cat::after,.mp-cat .ci::after,.mp-det,.mp-det .mp-tile,.mp-grupo::after,.mp-tile::before,.mp-tile .ic::after,.mp-gico::after,.mp-now .mini i,.mp-now .ir{animation:none!important}.mp-anim *{animation:none!important}}'
   ].join('');
   document.head.appendChild(css);
 
@@ -123,10 +156,10 @@
     };
   }
   var GRUPOS = [
-    { id: 'clima', clase: 'mp-g-clima', c: '#22d3ee', ico: 'fa-cloud-bolt', tit: 'Tiempo y Clima Inteligente', sub: 'Monitoreo, radar, ríos y pronóstico en tiempo real',
+    { id: 'clima', c: '#22d3ee', ico: 'fa-cloud-bolt', tit: 'Tiempo y Clima Inteligente', sub: 'Monitoreo, radar, ríos y pronóstico en tiempo real',
       tiles: [
         { nm: 'Tiempo Real', ds: 'Estaciones, máx/mín, lluvia y ranking', ico: 'fa-satellite-dish', t: '#34d399', live: true, ir: tocar("#vista-menu [onclick*=\"vista-telemetria\"]") },
-        { nm: 'Imagen Radar', ds: 'Radares, satélite y celdas de tormenta', ico: 'fa-satellite', t: '#38bdf8', live: true, ir: tocar("#vista-menu [onclick*=\"vista-radar\"]") },
+        { nm: 'Imagen Radar', ds: 'Radares, satélite, rayos y celdas de tormenta', ico: 'fa-satellite', t: '#38bdf8', live: true, ir: tocar("#vista-menu [onclick*=\"vista-radar\"]") },
         { nm: 'Cauces de Ríos', ds: 'Niveles, umbrales y alertas', ico: 'fa-water', t: '#60a5fa', live: true, ir: tocar("#vista-menu [onclick*=\"vista-cauces\"]") },
         { nm: 'Radar 3D', ds: 'Estructura de tormentas sobre el relieve', ico: 'fa-mountain-sun', t: '#a78bfa', ir: function () { location.href = 'radar3d.html'; } },
         { nm: 'Pronóstico Inteligente', ds: 'Alertas y monitor con tus estaciones', ico: 'fa-cloud-sun-rain', t: '#fbbf24',
@@ -136,13 +169,19 @@
       tiles: [
         { nm: 'Riego Inteligente', ds: 'Balance hídrico y decisión de riego', ico: 'fa-droplet', t: '#0ea5e9',
           ir: tocar(function () { return document.getElementById('riegoLiveCard') || document.getElementById('riegoLiveFlot'); }) },
+        { nm: 'Aplicación Precisa', ds: 'Ventanas para pre-emergentes según clima y malezas', ico: 'fa-spray-can-sparkles', t: '#a3e635', nuevo: true, ir: function () { location.href = 'aplicacion.html'; } },
         { nm: 'Próximamente', ds: 'Nuevos módulos para el productor', ico: 'fa-wheat-awn', t: '#84cc16', off: true }
       ] },
-    { id: 'mineria', c: '#f59e0b', ico: 'fa-helmet-safety', tit: 'Minería Inteligente', sub: 'Rayos, semáforos y satélite para operaciones mineras', badge: 'Nuevo',
+    { id: 'mineria', c: '#f59e0b', ico: 'fa-helmet-safety', tit: 'Minería Inteligente', sub: 'Rayos, semáforos y satélite para operaciones mineras',
       tiles: [
         { nm: 'Tablero Minero', ds: 'Semáforos, ventanas operativas y pronóstico por sitio', ico: 'fa-traffic-light', t: '#f59e0b', lock: true, ir: function () { location.href = 'mineria.html'; } },
         { nm: 'Rayos en Vivo', ds: 'Satélite GOES-19: alerta por distancia y regla de 30 min', ico: 'fa-bolt', t: '#facc15', lock: true, ir: function () { location.href = 'mineria.html#rayos'; } },
-        { nm: 'Satélite y Ambiente', ds: 'Nieve, salmuera, vegas y cambios del terreno', ico: 'fa-earth-americas', t: '#fb923c', lock: true, ir: function () { location.href = 'mineria.html#satelite'; } }
+        { nm: 'Satélite y Ambiente', ds: 'Nieve, salmuera, vegas, turbidez y SO₂', ico: 'fa-earth-americas', t: '#fb923c', lock: true, ir: function () { location.href = 'mineria.html#satelite'; } }
+      ] },
+    { id: 'now', c: '#38bdf8', ico: 'fa-display', tit: 'Nowcasting', sub: 'Vigilancia de tormentas minuto a minuto',
+      tiles: [
+        { nm: 'Cuatro Monitores', ds: 'Radar, satélite, estaciones y ríos a la vez · pantallas grandes', ico: 'fa-table-cells-large', t: '#22d3ee', lock: true, ir: function () { location.href = 'nowcasting.html'; } },
+        { nm: 'Rayos NOA', ds: 'Tucumán, Salta y Catamarca en vivo sobre el radar', ico: 'fa-bolt-lightning', t: '#facc15', live: true, ir: tocar("#vista-menu [onclick*=\"vista-radar\"]") }
       ] }
   ];
 
@@ -162,64 +201,141 @@
     var p = document.createElement('div');
     p.id = 'mp-panel';
     p.innerHTML =
-      '<div class="mp-barra">' +
-        '<span class="mp-chip"><span class="mp-punto"></span>Sistema en línea · <b id="mp-reloj">--:--</b></span>' +
-        '<span class="mp-chip" id="mp-alertas"><i class="fa-solid fa-water" style="color:#60a5fa"></i>Ríos: <b>…</b></span>' +
+      '<div class="mp-mon">' +
+        '<div class="mp-est" id="mp-est"><div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> Estación más cercana</div><div class="ed">buscando tu ubicación…</div></div></div>' +
+        '<div class="mp-chips">' +
+          '<span class="mp-chip"><span class="mp-punto"></span>Sistema en línea · <b id="mp-reloj">--:--</b></span>' +
+          '<span class="mp-chip" id="mp-alertas"><i class="fa-solid fa-water" style="color:#60a5fa"></i>Ríos: <b>…</b></span>' +
+          '<span class="mp-chip" id="mp-rayos" style="cursor:pointer"><i class="fa-solid fa-bolt" style="color:#facc15"></i>Rayos NOA: <b>…</b></span>' +
+        '</div>' +
       '</div>' +
-      '<div class="mp-grilla">' + GRUPOS.map(function (g, gi) {
-        return (gi === 1 ? '<div class="mp-col">' : '') + '<section class="mp-grupo ' + (g.clase || '') + '" style="--c:' + g.c + '">' +
-          '<div class="mp-gcab"><span class="mp-gico"><i class="fa-solid ' + g.ico + '"></i></span><div>' +
-          '<div class="mp-gtit">' + g.tit + (g.badge ? '<span class="mp-badge">' + g.badge + '</span>' : '') + '</div>' +
-          '<div class="mp-gsub">' + g.sub + '</div></div></div>' +
-          '<div class="mp-tiles">' + g.tiles.map(function (t, i) { return tileHtml(t, i, gi); }).join('') + '</div>' +
-          '<div class="mp-puntos">' + g.tiles.map(function (t, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div></section>' +
-          (gi === GRUPOS.length - 1 ? '</div>' : '');
-      }).join('') +
-      '<button type="button" class="mp-now" id="mp-now"><span class="mini"><i></i><i></i><i></i><i></i></span>' +
-        '<span><span class="nm">Nowcasting <i class="fa-solid fa-lock" style="font-size:11px;color:#94a3b8"></i></span><br>' +
-        '<span class="ds">Cuatro monitores en tiempo real · computadoras y pantallas grandes · acceso restringido</span></span>' +
-        '<i class="fa-solid fa-arrow-right ir"></i></button>' +
-      '</div>';
+      '<div class="mp-cats">' + GRUPOS.map(function (g, gi) {
+        var n = g.tiles.filter(function (t) { return !t.off; }).length;
+        return '<button type="button" class="mp-cat" data-g="' + gi + '" style="--c:' + g.c + ';--k:' + gi + '" aria-expanded="false">' +
+          (g.id === 'agro' ? '<span class="cb mp-badge live">nuevo</span>' : '') +
+          '<span class="ci"><i class="fa-solid ' + g.ico + '"></i></span>' +
+          '<span class="ct">' + g.tit + '</span><span class="cs">' + g.sub + '</span>' +
+          '<span class="cn">' + n + ' módulo' + (n > 1 ? 's' : '') + ' <i class="fa-solid fa-chevron-down"></i></span></button>';
+      }).join('') + '</div>' +
+      '<div id="mp-det-wrap"></div>';
     p.classList.add('mp-anim');
-    [].forEach.call(p.querySelectorAll('.mp-grupo,.mp-now'), function (el, i) { el.style.setProperty('--k', i); });
     menu.appendChild(p);
     setTimeout(function () { p.classList.remove('mp-anim'); }, 2500);
-    carruseles(p); inclinacion(p);
+    inclinacion(p);
     p.addEventListener('click', function (e) {
+      var c = e.target.closest('.mp-cat');
+      if (c) { abrir(+c.dataset.g); return; }
+      if (e.target.closest('.mp-cerrar')) { abrir(-1); return; }
       var b = e.target.closest('.mp-tile');
       if (b && !b.classList.contains('off')) { var t = GRUPOS[+b.dataset.g].tiles[+b.dataset.i]; if (t.ir) t.ir(); }
     });
-    document.getElementById('mp-now').addEventListener('click', function () { location.href = 'nowcasting.html'; });
+    var ult = null; try { ult = localStorage.getItem('mp_cat'); } catch (e) { }
+    abrir(ult === null ? 0 : +ult, true);
     reloj(); setInterval(reloj, 15000);
     alertas(); setInterval(alertas, 5 * 60000);
+    rayosChip(); setInterval(rayosChip, 2 * 60000);
+    estacionCercana(); setInterval(estacionCercana, 5 * 60000);
   }
 
-  // Celular: carrusel que avanza solo cada 3,5 s; se detiene unos segundos si el usuario lo toca.
-  function carruseles(p) {
-    var cel = window.matchMedia('(max-width:899px)'), quieto = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
-    [].forEach.call(p.querySelectorAll('.mp-grupo'), function (g, gi) {
-      var fila = g.querySelector('.mp-tiles'), puntos = g.querySelectorAll('.mp-puntos i'), pausa = 0;
-      var actual = function () {
-        var c = fila.scrollLeft + fila.clientWidth / 2, mejor = 0, d = 1e9;
-        [].forEach.call(fila.children, function (t, i) { var x = t.offsetLeft + t.offsetWidth / 2 - fila.offsetLeft; if (Math.abs(x - c) < d) { d = Math.abs(x - c); mejor = i; } });
-        return mejor;
-      };
-      fila.addEventListener('scroll', function () { var k = actual(); [].forEach.call(puntos, function (pt, i) { pt.classList.toggle('on', i === k); }); }, { passive: true });
-      ['touchstart', 'pointerdown', 'wheel'].forEach(function (ev) { fila.addEventListener(ev, function () { pausa = Date.now() + 8000; }, { passive: true }); });
-      if (quieto) return;
-      setTimeout(function () {
-        setInterval(function () {
-          if (!cel.matches || Date.now() < pausa || document.hidden || !g.offsetParent) return;
-          var n = fila.children.length, k = (actual() + 1) % n, t = fila.children[k];
-          fila.scrollTo({ left: t.offsetLeft - fila.offsetLeft - (fila.clientWidth - t.offsetWidth) / 2, behavior: 'smooth' });
-        }, 3500);
-      }, 1200 + gi * 900);
+  var abierta = -1;
+  function abrir(gi, inicial) {
+    var w = document.getElementById('mp-det-wrap'); if (!w) return;
+    if (gi === abierta && !inicial) gi = -1;
+    abierta = gi;
+    try { localStorage.setItem('mp_cat', String(gi)); } catch (e) { }
+    [].forEach.call(document.querySelectorAll('.mp-cat'), function (c) { var on = +c.dataset.g === gi; c.classList.toggle('abierta', on); c.setAttribute('aria-expanded', on); });
+    if (gi < 0 || !GRUPOS[gi]) { w.innerHTML = ''; return; }
+    var g = GRUPOS[gi]; kTile = 0;
+    w.innerHTML = '<section class="mp-det" style="--c:' + g.c + '">' +
+      '<div class="mp-gcab"><span class="mp-gico"><i class="fa-solid ' + g.ico + '"></i></span><div>' +
+      '<div class="mp-gtit">' + g.tit + '</div><div class="mp-gsub">' + g.sub + '</div></div>' +
+      '<button type="button" class="mp-cerrar" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
+      '<div class="mp-tiles">' + g.tiles.map(function (t, i) { return tileHtml(t, i, gi); }).join('') + '</div></section>';
+    inclinacion(w);
+    if (!inicial && window.innerWidth < 900) setTimeout(function () { w.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+  }
+
+  // ---------- monitor central: estación más cercana al usuario ----------
+  function todasLasEstaciones() {
+    var out = [];
+    try {
+      if (typeof estacionesData === 'undefined') return out;
+      Object.keys(estacionesData).forEach(function (prov) {
+        (estacionesData[prov] || []).forEach(function (e) {
+          var d = String(e.val).split('|');
+          if (d.length >= 4 && isFinite(+d[1]) && isFinite(+d[2])) out.push({ id: d[0], lat: +d[1], lon: +d[2], nombre: d[3].replace(/\s*\((SNIH|RMET|INTA)\)/, ''), fuente: d[4] || 'WU' });
+        });
+      });
+    } catch (e) { }
+    return out;
+  }
+  function km(a, b, c, d) { var r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); return 12742 * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y)); }
+  function posicion() {
+    return new Promise(function (res) {
+      var guardada = null; try { guardada = JSON.parse(localStorage.getItem('mp_pos') || 'null'); } catch (e) { }
+      if (!navigator.geolocation) return res(guardada);
+      navigator.geolocation.getCurrentPosition(function (p) {
+        var v = { lat: p.coords.latitude, lon: p.coords.longitude, gps: true };
+        try { localStorage.setItem('mp_pos', JSON.stringify(v)); } catch (e) { }
+        res(v);
+      }, function () { res(guardada); }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60000 });
     });
   }
+  async function leerEstacion(e) {
+    if (e.fuente === 'SNIH') {
+      var j = await (await fetch(BACK + '/api/snih/' + e.id, { cache: 'no-store' })).json();
+      if (!j || j.status === 'offline' || j.temp === '--' || j.temp == null) throw new Error('sin datos');
+      return { temp: +j.temp, hr: j.humedad !== '--' ? +j.humedad : null, viento: j.viento !== '--' ? +j.viento : null, lluvia: j.lluvia !== '--' ? +j.lluvia : null, hora: j.hora };
+    }
+    var w = await (await fetch(BACK + '/api/wu/' + encodeURIComponent(e.id), { cache: 'no-store' })).json();
+    if (!w || !w.observation) throw new Error('sin datos');
+    var o = w.observation, im = o.imperial || {};
+    return { temp: (im.temp - 32) * 5 / 9, hr: o.humidity, viento: im.windSpeed != null ? im.windSpeed * 1.60934 : null, lluvia: im.precipTotal != null ? im.precipTotal * 25.4 : null,
+             hora: (o.obsTimeLocal || '').slice(11, 16), viejo: w.stale };
+  }
+  var buscando = false;
+  async function estacionCercana() {
+    var box = document.getElementById('mp-est'); if (!box || buscando) return;
+    buscando = true;
+    try {
+      var pos = await posicion();
+      var ref = pos || { lat: -27.17, lon: -65.50 };
+      var lista = todasLasEstaciones().map(function (e) { e.km = km(ref.lat, ref.lon, e.lat, e.lon); return e; }).sort(function (a, b) { return a.km - b.km; });
+      for (var i = 0; i < Math.min(5, lista.length); i++) {
+        try {
+          var e = lista[i], d = await leerEstacion(e);
+          var f = function (v, n) { return v == null || isNaN(v) ? '--' : (+v).toFixed(n || 0); };
+          box.innerHTML =
+            '<div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> ' + (pos ? 'Estación más cercana' : 'Estación de referencia') + '</div>' +
+            '<div class="tv">' + f(d.temp, 1) + '<small>°C</small></div>' +
+            '<div class="ed"><b style="color:#e2e8f0">' + e.nombre + '</b> · ' + (pos ? f(e.km) + ' km de vos' : 'Monteros') + (d.hora ? ' · ' + d.hora : '') + (d.viejo ? ' · último dato guardado' : '') + '</div></div>' +
+            '<div class="vs"><span><em>Humedad</em><b>' + f(d.hr) + ' %</b></span><span><em>Viento</em><b>' + f(d.viento) + ' km/h</b></span><span><em>Lluvia hoy</em><b>' + f(d.lluvia, 1) + ' mm</b></span>' +
+            (pos ? '' : '<span style="grid-column:1/-1"><button type="button" class="ub" id="mp-ub"><i class="fa-solid fa-location-arrow"></i> Usar mi ubicación</button></span>') + '</div>';
+          var ub = document.getElementById('mp-ub');
+          if (ub) ub.onclick = function () { buscando = false; navigator.geolocation && navigator.geolocation.getCurrentPosition(function () { estacionCercana(); }, function () { alert('Para ver la estación más cercana, permití el acceso a la ubicación en el navegador.'); }); };
+          box.style.cursor = 'pointer';
+          box.onclick = function (ev) { if (ev.target.closest('#mp-ub')) return; tocar("#vista-menu [onclick*=\"vista-telemetria\"]")(); };
+          return;
+        } catch (er) { }
+      }
+      box.innerHTML = '<div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> Estación más cercana</div><div class="ed">Sin datos de estaciones cercanas en este momento.</div></div>';
+    } finally { buscando = false; }
+  }
+  async function rayosChip() {
+    var c = document.getElementById('mp-rayos'); if (!c) return;
+    try {
+      var j = await (await fetch(BACK + '/api/rayos/noa', { cache: 'no-store' })).json();
+      var l = (j.localidades || [])[0];
+      var col = l ? ({ amarillo: '#facc15', naranja: '#f97316', rojo: '#ef4444' })[l.color] : '#facc15';
+      c.innerHTML = '<i class="fa-solid fa-bolt" style="color:' + col + '"></i>Rayos NOA: <b>' + (l ? l.localidad + ' a ' + l.km + ' km' : (j.total_15 ? j.total_15 + ' en 15 min, lejos de localidades' : 'sin actividad')) + '</b>';
+      c.onclick = tocar("#vista-menu [onclick*=\"vista-radar\"]");
+    } catch (e) { c.innerHTML = '<i class="fa-solid fa-bolt" style="color:#64748b"></i>Rayos NOA: <b>sin conexión</b>'; }
+  }
+
   // Computadora: la tarjeta se inclina en 3D siguiendo el mouse
   function inclinacion(p) {
     if (!window.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
-    [].forEach.call(p.querySelectorAll('.mp-tile:not(.off),.mp-now'), function (t) {
+    [].forEach.call(p.querySelectorAll('.mp-tile:not(.off),.mp-cat'), function (t) {
       t.addEventListener('mousemove', function (e) {
         var r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
         t.style.transform = 'perspective(700px) rotateY(' + (x * 14) + 'deg) rotateX(' + (-y * 14) + 'deg) translateY(-3px)';

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aplicación Precisa · Agro Inteligente</title>
+<link rel="icon" href="logo.png">
+<meta name="theme-color" content="#050a06">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg:#050a07; --panel:rgba(10,20,14,.86); --borde:rgba(163,230,53,.16); --txt:#e2e8f0; --sub:#94a3b8; --ac:#a3e635;
+          --si:#22c55e; --cond:#facc15; --no:#ef4444; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 Inter,system-ui,sans-serif; }
+  body { background:radial-gradient(1100px 600px at 85% -10%,rgba(163,230,53,.12),transparent 60%),radial-gradient(900px 500px at -10% 40%,rgba(34,197,94,.08),transparent 60%),var(--bg); min-height:100vh; }
+  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; }
+  .barra { position:sticky; top:0; z-index:500; display:flex; align-items:center; gap:10px; padding:10px 16px; background:rgba(5,10,7,.86); backdrop-filter:blur(12px); border-bottom:1px solid var(--borde); }
+  .logo { width:36px; height:36px; border-radius:11px; display:grid; place-items:center; background:linear-gradient(135deg,#a3e635,#15803d); color:#0b1a0b; font-size:17px; position:relative; flex-shrink:0; }
+  .logo::after { content:""; position:absolute; inset:-4px; border-radius:14px; border:1.5px dashed rgba(163,230,53,.7); animation:gira 9s linear infinite; }
+  @keyframes gira { to { transform:rotate(360deg); } }
+  .barra h1 { margin:0; font:900 17px Inter,sans-serif; white-space:nowrap; }
+  .barra h1 small { display:block; font:700 10px 'JetBrains Mono',monospace; letter-spacing:.18em; color:var(--ac); text-transform:uppercase; }
+  .esp { flex:1; }
+  .btn { display:inline-flex; align-items:center; gap:6px; background:transparent; border:1px solid rgba(148,163,184,.25); color:#cbd5e1; border-radius:9px; padding:6px 11px; font:600 12px Inter,sans-serif; cursor:pointer; text-decoration:none; white-space:nowrap; }
+  .btn:hover { color:#fff; border-color:var(--ac); }
+  .btn.pri { background:var(--ac); color:#0b1a0b; border-color:var(--ac); font-weight:800; }
+  .btn.on { border-color:var(--ac); color:#fff; background:rgba(163,230,53,.14); }
+  main { max-width:1300px; margin:0 auto; padding:14px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+  .caja { background:var(--panel); border:1px solid var(--borde); border-radius:20px; padding:16px; position:relative; overflow:hidden; backdrop-filter:blur(10px); }
+  .tit { display:flex; align-items:center; gap:10px; margin:0 0 12px; flex-wrap:wrap; }
+  .tit h2 { margin:0; font:900 15px Inter,sans-serif; text-transform:uppercase; letter-spacing:.07em; }
+  .tit .ico { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; background:rgba(163,230,53,.15); color:var(--ac); }
+  .tit .nota { color:var(--sub); font-size:12px; }
+  .tit .der { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  .dos { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:1000px) { .dos { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); } }
+  #mapa { height:300px; border-radius:14px; border:1px solid var(--borde); }
+  .lotes { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .lote { display:inline-flex; gap:6px; align-items:center; }
+  .lote .x { opacity:.6; } .lote .x:hover { opacity:1; color:#fca5a5; }
+  /* estado */
+  .estado { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .sem { width:96px; height:96px; border-radius:50%; display:grid; place-items:center; font-size:34px; color:#0b1a0b; flex-shrink:0; position:relative; }
+  .sem::after { content:""; position:absolute; inset:-7px; border-radius:50%; border:2px dashed currentColor; opacity:.5; animation:gira 12s linear infinite; }
+  .estado .gr { font:900 26px Inter,sans-serif; line-height:1.05; }
+  .estado .mt { color:#cbd5e1; font-size:13px; margin-top:4px; }
+  .rec { margin-top:12px; padding:12px 14px; border-radius:14px; background:rgba(163,230,53,.1); border:1px solid rgba(163,230,53,.35); font-weight:600; }
+  /* variables */
+  .vars { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+  .var { border-radius:14px; padding:11px; background:rgba(15,23,42,.55); border:1px solid rgba(148,163,184,.14); position:relative; overflow:hidden; text-align:center; }
+  .var::after { content:""; position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--c,#334155); }
+  .var .i { color:var(--c,#94a3b8); font-size:17px; }
+  .var .n { font:700 11.5px Inter,sans-serif; color:#cbd5e1; margin-top:3px; }
+  .var .v { font:800 21px 'JetBrains Mono',monospace; color:#fff; margin-top:2px; }
+  .var .v small { font-size:11px; color:var(--sub); }
+  .var .r { font-size:10.5px; color:var(--sub); margin-top:3px; }
+  @media (max-width:520px) { .vars { grid-template-columns:1fr 1fr; } }
+  /* ventanas */
+  .grilla { overflow-x:auto; }
+  .grilla table { border-collapse:separate; border-spacing:2px; }
+  .grilla th { font:700 11px Inter; color:#cbd5e1; text-align:left; padding-right:8px; white-space:nowrap; position:sticky; left:0; background:rgba(10,20,14,.98); z-index:1; }
+  .grilla td { width:16px; min-width:16px; height:24px; border-radius:4px; cursor:pointer; }
+  .grilla td.si { background:#16a34a; } .grilla td.cond { background:#ca8a04; } .grilla td.no { background:#7f1d1d; }
+  .grilla tr.hh td { height:auto; background:none; font:600 9px 'JetBrains Mono'; color:#64748b; text-align:center; cursor:default; }
+  .mejores { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); margin-top:12px; }
+  .mj { border:1px solid rgba(163,230,53,.3); border-radius:12px; padding:10px 12px; background:rgba(163,230,53,.06); font-size:12.5px; }
+  .mj b { display:block; color:#fff; font-size:14px; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font:800 10px Inter; text-transform:uppercase; letter-spacing:.06em; color:#0b1a0b; }
+  .tip { position:fixed; z-index:2000; pointer-events:none; background:#0b1a10; border:1px solid var(--ac); border-radius:10px; padding:8px 10px; font-size:12px; max-width:270px; display:none; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+  /* malezas */
+  .mzs { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
+  .mz { border-radius:14px; padding:12px; background:rgba(15,23,42,.55); border:1px solid rgba(148,163,184,.14); }
+  .mz h3 { margin:0; font:800 14px Inter; color:#fff; display:flex; gap:8px; align-items:center; }
+  .mz .ci { font-style:italic; color:var(--sub); font-size:11.5px; }
+  .mz .barra-p { height:8px; border-radius:99px; background:rgba(148,163,184,.15); margin:8px 0 4px; overflow:hidden; }
+  .mz .barra-p i { display:block; height:100%; border-radius:99px; }
+  .mz .d { font-size:12px; color:#cbd5e1; margin-top:6px; }
+  .mz .d b { color:#fff; }
+  .mz .sp { display:flex; gap:2px; align-items:flex-end; height:26px; margin-top:6px; }
+  .mz .sp i { flex:1; border-radius:2px 2px 0 0; background:rgba(163,230,53,.5); }
+  .mz .sp i.f { background:var(--ac); }
+  .tabla { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .tabla th { text-align:left; color:var(--sub); font-weight:600; padding:6px; border-bottom:1px solid rgba(148,163,184,.2); white-space:nowrap; }
+  .tabla td { padding:7px 6px; border-bottom:1px solid rgba(148,163,184,.08); white-space:nowrap; }
+  .cargando { display:flex; gap:10px; align-items:center; color:var(--sub); padding:14px; }
+  .spin { width:18px; height:18px; border-radius:50%; border:2px solid rgba(163,230,53,.25); border-top-color:var(--ac); animation:gira 1s linear infinite; }
+  .pie { color:#64748b; font-size:11.5px; text-align:center; padding:6px 0 30px; }
+  .entra { animation:entra .6s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes entra { from { opacity:0; transform:perspective(900px) rotateX(-12deg) translateY(14px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; } }
+</style>
+</head>
+<body>
+<div class="tip" id="tip"></div>
+<div class="barra">
+  <div class="logo"><i class="fa-solid fa-spray-can-sparkles"></i></div>
+  <h1>Aplicación Precisa<small>Agro Inteligente · Clivanta360</small></h1>
+  <div class="esp"></div>
+  <a class="btn" href="index.html"><i class="fa-solid fa-chevron-left"></i>Panel</a>
+</div>
+
+<main>
+  <div class="dos">
+    <section class="caja entra">
+      <div class="tit"><span class="ico"><i class="fa-solid fa-location-dot"></i></span><h2>Lote</h2>
+        <span class="nota" id="lote-nom">Tocá el mapa para elegir el lote</span>
+        <div class="der"><button class="btn" id="b-gps"><i class="fa-solid fa-location-crosshairs"></i>Mi ubicación</button>
+          <button class="btn" id="b-guardar"><i class="fa-solid fa-bookmark"></i>Guardar lote</button></div></div>
+      <div id="mapa"></div>
+      <div class="lotes" id="lotes"></div>
+    </section>
+    <section class="caja entra" style="animation-delay:.08s">
+      <div class="tit"><span class="ico"><i class="fa-solid fa-gauge-high"></i></span><h2>¿Se puede aplicar ahora?</h2><span class="nota" id="act"></span></div>
+      <div id="estado"><div class="cargando"><span class="spin"></span>Calculando…</div></div>
+    </section>
+  </div>
+
+  <section class="caja entra">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-sliders"></i></span><h2>Variables a tener en cuenta</h2>
+      <span class="nota">Para pre-emergentes: deriva, evaporación, inversión, lluvia de activación y piso.</span></div>
+    <div class="vars" id="vars"></div>
+  </section>
+
+  <section class="caja entra">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-calendar-check"></i></span><h2>Ventanas para aplicar pre-emergentes · 7 días</h2>
+      <span class="nota"><span class="pill" style="background:#16a34a">favorable</span> <span class="pill" style="background:#ca8a04">condicionada</span> <span class="pill" style="background:#b91c1c;color:#fff">no aplicar</span></span></div>
+    <div class="grilla" id="grilla"></div>
+    <div class="mejores" id="mejores"></div>
+  </section>
+
+  <section class="caja entra">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-leaf"></i></span><h2>Malezas: presión de emergencia · 7 días</h2>
+      <span class="nota">Según temperatura y humedad del suelo, lluvias y época del año. Aplicar el pre-emergente antes del pico.</span></div>
+    <div class="mzs" id="mzs"></div>
+  </section>
+
+  <section class="caja entra">
+    <div class="tit"><span class="ico"><i class="fa-solid fa-table"></i></span><h2>Resumen por día</h2></div>
+    <div style="overflow-x:auto"><table class="tabla" id="dias"></table></div>
+  </section>
+
+  <div class="pie" id="pie">Herramienta de apoyo. El producto, la dosis y el momento los define el ingeniero agrónomo según la etiqueta registrada en SENASA,
+    el cultivo y la resistencia local. Pronóstico: Open-Meteo (modelos ECMWF/GFS/ICON). Delta T: temperatura de bulbo seco menos bulbo húmedo.</div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  'use strict';
+  var BACK = 'https://metricmoisture-backend.onrender.com';
+  var $ = function (id) { return document.getElementById(id); };
+  var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
+  var COL = { si: '#22c55e', cond: '#facc15', no: '#ef4444' };
+  var TXT = { si: 'Favorable', cond: 'Condicionada', no: 'No aplicar' };
+  var ICO = { si: 'fa-check', cond: 'fa-triangle-exclamation', no: 'fa-ban' };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var r0 = function (v, d) { return v == null || isNaN(v) ? '—' : (+v).toFixed(d || 0); };
+  var dh = function (t) { var d = new Date(t + ':00-03:00'); return d.toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit' }) + ' ' + t.slice(11, 16); };
+  var dirTxt = function (g) { return g == null ? '—' : ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round((((g % 360) + 360) % 360) / 45) % 8]; };
+  var E = { lat: null, lon: null, nombre: '', d: null, mapa: null, pin: null };
+
+  // ---------------------------------------------------------------- lote
+  function lotes() { try { return JSON.parse(ls.get('mp_ap_lotes') || '[]'); } catch (e) { return []; } }
+  function pintarLotes() {
+    $('lotes').innerHTML = lotes().map(function (l, i) {
+      return '<span class="btn lote' + (Math.abs(l.lat - E.lat) < 1e-4 && Math.abs(l.lon - E.lon) < 1e-4 ? ' on' : '') + '" data-i="' + i + '"><i class="fa-solid fa-map-pin"></i>' + esc(l.nombre) + ' <i class="fa-solid fa-xmark x" data-b="' + i + '"></i></span>';
+    }).join('');
+    [].forEach.call($('lotes').querySelectorAll('.lote'), function (b) {
+      b.onclick = function (ev) {
+        var L_ = lotes();
+        if (ev.target.dataset.b != null) { L_.splice(+ev.target.dataset.b, 1); ls.set('mp_ap_lotes', JSON.stringify(L_)); pintarLotes(); return; }
+        var l = L_[+b.dataset.i]; elegir(l.lat, l.lon, l.nombre);
+      };
+    });
+  }
+  function elegir(lat, lon, nombre) {
+    E.lat = lat; E.lon = lon; E.nombre = nombre || '';
+    ls.set('mp_ap_ult', JSON.stringify({ lat: lat, lon: lon, nombre: E.nombre }));
+    $('lote-nom').textContent = (E.nombre ? E.nombre + ' · ' : '') + lat.toFixed(4) + ', ' + lon.toFixed(4);
+    if (E.pin) E.pin.setLatLng([lat, lon]); else E.pin = L.marker([lat, lon]).addTo(E.mapa);
+    E.mapa.setView([lat, lon], Math.max(E.mapa.getZoom(), 11));
+    pintarLotes(); cargar();
+  }
+  function iniciarMapa() {
+    E.mapa = L.map('mapa').setView([-26.9, -65.2], 8);
+    var sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Esri' }).addTo(E.mapa);
+    var lab = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(E.mapa);
+    E.mapa.on('click', function (e) { elegir(e.latlng.lat, e.latlng.lng, ''); });
+    $('b-gps').onclick = function () {
+      if (!navigator.geolocation) return alert('Tu navegador no permite ubicar el dispositivo.');
+      $('b-gps').innerHTML = '<span class="spin" style="width:14px;height:14px"></span>Ubicando…';
+      navigator.geolocation.getCurrentPosition(function (p) { $('b-gps').innerHTML = '<i class="fa-solid fa-location-crosshairs"></i>Mi ubicación'; elegir(p.coords.latitude, p.coords.longitude, 'Mi ubicación'); },
+        function () { $('b-gps').innerHTML = '<i class="fa-solid fa-location-crosshairs"></i>Mi ubicación'; alert('No se pudo obtener la ubicación. Permití el acceso en el navegador o tocá el mapa.'); }, { timeout: 10000 });
+    };
+    $('b-guardar').onclick = function () {
+      if (E.lat == null) return alert('Primero elegí el lote en el mapa.');
+      var n = prompt('Nombre del lote', E.nombre && E.nombre !== 'Mi ubicación' ? E.nombre : ''); if (!n) return;
+      var L_ = lotes(); L_.push({ nombre: n.slice(0, 40), lat: E.lat, lon: E.lon }); ls.set('mp_ap_lotes', JSON.stringify(L_)); E.nombre = n; pintarLotes();
+      $('lote-nom').textContent = n + ' · ' + E.lat.toFixed(4) + ', ' + E.lon.toFixed(4);
+    };
+  }
+
+  // ---------------------------------------------------------------- datos
+  async function cargar() {
+    $('estado').innerHTML = '<div class="cargando"><span class="spin"></span>Calculando pronóstico y ventanas…</div>';
+    try {
+      var r = await fetch(BACK + '/api/aplicacion?lat=' + E.lat.toFixed(4) + '&lon=' + E.lon.toFixed(4), { cache: 'no-store' });
+      var d = await r.json();
+      if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+      E.d = d;
+      [estado, variables, grilla, mejores, malezas, dias].forEach(function (f) { try { f(d); } catch (er) { console.error(f.name, er); } });
+    } catch (e) { $('estado').innerHTML = '<div class="cargando">No se pudo calcular: ' + esc(e.message) + '. El servidor puede estar iniciando; probá en un minuto.</div>'; }
+  }
+
+  function estado(d) {
+    var a = d.ahora, c = COL[a.estado];
+    $('act').textContent = 'Actualizado ' + new Date(d.actualizado).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+    $('estado').innerHTML = '<div class="estado"><div class="sem" style="background:' + c + ';color:' + c + '"><i class="fa-solid ' + ICO[a.estado] + '" style="color:#0b1a0b"></i></div>' +
+      '<div><div class="gr" style="color:' + c + '">' + TXT[a.estado].toUpperCase() + '</div>' +
+      '<div class="mt">' + (a.motivos && a.motivos.length ? esc(a.motivos.join(' · ')) : 'Todas las condiciones dentro de rango para un pre-emergente.') + '</div></div></div>' +
+      '<div class="rec"><i class="fa-solid fa-lightbulb" style="color:var(--ac)"></i> ' + esc(d.recomendacion) + '</div>';
+  }
+
+  function nivel(v, verde, amarillo) { return v == null ? '#334155' : verde(v) ? COL.si : amarillo(v) ? COL.cond : COL.no; }
+  function variables(d) {
+    var a = d.ahora, U = d.umbrales;
+    var items = [
+      ['fa-temperature-half', 'Temperatura', r0(a.temp, 1), '°C', 'ideal < ' + U.temp.cond + ' °C', nivel(a.temp, function (v) { return v <= U.temp.cond; }, function (v) { return v <= U.temp.no; })],
+      ['fa-droplet', 'Humedad relativa', r0(a.hr), '%', 'ideal > ' + U.hr.cond + ' %', nivel(a.hr, function (v) { return v >= U.hr.cond; }, function (v) { return v >= U.hr.no; })],
+      ['fa-temperature-low', 'Delta T', r0(a.deltat, 1), '°C', 'ideal ' + U.deltat.cond_bajo + ' a ' + U.deltat.cond_alto + ' °C', nivel(a.deltat, function (v) { return v >= U.deltat.cond_bajo && v <= U.deltat.cond_alto; }, function (v) { return v <= U.deltat.no; })],
+      ['fa-wind', 'Viento a 2 m', r0(a.viento2), 'km/h', 'ideal ' + U.viento2.cond_bajo + ' a ' + U.viento2.cond_alto + ' km/h · del ' + dirTxt(a.dir), nivel(a.viento2, function (v) { return v >= U.viento2.cond_bajo && v <= U.viento2.cond_alto; }, function (v) { return v >= U.viento2.no_bajo && v <= U.viento2.no_alto; })],
+      ['fa-wind', 'Ráfagas', r0(a.rafaga), 'km/h', 'ideal < ' + U.rafaga10.cond + ' km/h', nivel(a.rafaga, function (v) { return v < U.rafaga10.cond; }, function (v) { return v < U.rafaga10.no; })],
+      ['fa-layer-group', 'Inversión térmica', a.inversion ? 'SÍ' : 'NO', '', 'aire de 80 m más cálido que a 2 m', a.inversion ? COL.no : COL.si],
+      ['fa-cloud-rain', 'Lluvia próx. 24 h', r0(a.pp24_sig, 1), 'mm', 'más de ' + U.lluvia_lavado24 + ' mm: escurrimiento', nivel(a.pp24_sig, function (v) { return v < 10; }, function (v) { return v < U.lluvia_lavado24; })],
+      ['fa-cloud-showers-heavy', 'Lluvia de activación', r0(a.act7, 1), 'mm/7 d', 'ideal ' + U.activacion[1] + ' a ' + U.activacion[2] + ' mm', nivel(a.act7, function (v) { return v >= U.activacion[1] && v <= U.activacion[2]; }, function (v) { return v >= U.activacion[0]; })],
+      ['fa-clock-rotate-left', 'Lluvia últimos 7 días', r0(a.lluvia_7d, 1), 'mm', '10 días: ' + r0(a.lluvia_10d, 1) + ' mm', '#38bdf8'],
+      ['fa-mound', 'Temperatura de suelo', r0(a.tsuelo, 1), '°C', 'a 6 cm · gatilla emergencias', '#f59e0b'],
+      ['fa-water', 'Humedad de suelo', a.suelo == null ? '—' : r0(a.suelo * 100), '%vol', '1-3 cm · piso y activación', nivel(a.suelo, function (v) { return v < U.suelo_saturado; }, function () { return true; })]
+    ];
+    $('vars').innerHTML = items.map(function (x, i) {
+      return '<div class="var entra" style="--c:' + x[5] + ';animation-delay:' + (i * 40) + 'ms"><i class="fa-solid ' + x[0] + ' i"></i><div class="n">' + x[1] + '</div>' +
+        '<div class="v">' + x[2] + ' <small>' + x[3] + '</small></div><div class="r">' + x[4] + '</div></div>';
+    }).join('');
+  }
+
+  function grilla(d) {
+    var hs = d.horas || [], dias = {};
+    hs.forEach(function (h, i) { (dias[h.t.slice(0, 10)] = dias[h.t.slice(0, 10)] || []).push(i); });
+    var filas = Object.keys(dias).map(function (dd) {
+      var idx = dias[dd], prim = +hs[idx[0]].t.slice(11, 13);
+      var celdas = ''; for (var k = 0; k < prim; k++) celdas += '<td style="background:none;cursor:default"></td>';
+      celdas += idx.map(function (i) { return '<td class="' + hs[i].estado + '" data-i="' + i + '"></td>'; }).join('');
+      return '<tr><th>' + new Date(dd + 'T12:00:00-03:00').toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + '</th>' + celdas + '</tr>';
+    }).join('');
+    var hh = ''; for (var k = 0; k < 24; k++) hh += '<td>' + (k % 3 === 0 ? String(k).padStart(2, '0') : '') + '</td>';
+    $('grilla').innerHTML = '<table>' + filas + '<tr class="hh"><th></th>' + hh + '</tr></table>';
+    [].forEach.call($('grilla').querySelectorAll('td[data-i]'), function (td) {
+      var ver = function (ev) {
+        var h = hs[+td.dataset.i], t = $('tip');
+        t.innerHTML = '<b>' + dh(h.t) + ' · ' + TXT[h.estado] + '</b>' + (h.motivos.length ? '<br><span style="color:#fde68a">' + esc(h.motivos.join(' · ')) + '</span>' : '') +
+          '<br>Temp ' + r0(h.temp) + ' °C · HR ' + r0(h.hr) + ' % · ΔT ' + r0(h.deltat, 1) +
+          '<br>Viento 2 m ' + r0(h.viento2) + ' km/h del ' + dirTxt(h.dir) + ' · ráfaga ' + r0(h.rafaga) +
+          '<br>Lluvia ' + r0(h.pp, 1) + ' mm' + (h.prob != null ? ' (' + h.prob + ' %)' : '') + ' · activación 7 d: ' + r0(h.act7, 1) + ' mm' +
+          (h.inversion ? '<br><b style="color:#fca5a5">Inversión térmica</b>' : '');
+        t.style.display = 'block';
+        var x = ev.touches ? ev.touches[0].clientX : ev.clientX, y = ev.touches ? ev.touches[0].clientY : ev.clientY;
+        t.style.left = Math.min(window.innerWidth - 280, x + 12) + 'px'; t.style.top = Math.max(8, y - 130) + 'px';
+      };
+      td.onmousemove = ver; td.ontouchstart = ver; td.onmouseleave = function () { $('tip').style.display = 'none'; };
+    });
+  }
+  function mejores(d) {
+    var m = d.mejores || [];
+    $('mejores').innerHTML = m.length ? m.map(function (v, i) {
+      var ca = { adecuada: '#22c55e', escasa: '#facc15', 'sin lluvia': '#ef4444', excesiva: '#f97316' }[v.activacion];
+      return '<div class="mj entra" style="animation-delay:' + (i * 60) + 'ms"><b>' + (i === 0 ? '🏆 ' : '') + dh(v.desde) + ' → ' + v.hasta.slice(11, 16) + '</b>' +
+        v.horas + ' h (' + v.aptas + ' favorables) · activación: <span class="pill" style="background:' + ca + '">' + v.activacion + '</span> ' + r0(v.act7, 1) + ' mm' +
+        (v.motivos.length ? '<br><span style="color:var(--sub)">Cuidado: ' + esc(v.motivos.join(', ')) + '</span>' : '') + '</div>';
+    }).join('') : '<div style="color:var(--sub)">No hay ventanas favorables en los próximos 7 días.</div>';
+  }
+  function malezas(d) {
+    var NC = { alta: '#ef4444', media: '#facc15', baja: '#22c55e' };
+    $('mzs').innerHTML = (d.malezas || []).map(function (m, i) {
+      var c = NC[m.nivel], mx = Math.max.apply(null, m.serie.map(function (x) { return x.p; }).concat([0.05]));
+      return '<div class="mz entra" style="animation-delay:' + (i * 50) + 'ms;border-color:' + (m.nivel === 'baja' ? 'rgba(148,163,184,.14)' : c + '66') + '">' +
+        '<h3>' + esc(m.nombre) + ' <span class="pill" style="background:' + c + ';margin-left:auto">' + m.nivel + '</span></h3>' +
+        '<div class="ci">' + esc(m.cientifico) + ' · ' + esc(m.tipo) + '</div>' +
+        '<div class="barra-p"><i style="width:' + Math.round(m.presion * 100) + '%;background:' + c + '"></i></div>' +
+        '<div style="font-size:11.5px;color:var(--sub)">Presión de emergencia ' + Math.round(m.presion * 100) + '/100' + (m.pico ? ' · pico ' + new Date(m.pico + 'T12:00:00-03:00').toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit' }) : '') + (m.en_epoca ? '' : ' · fuera de su época principal') + '</div>' +
+        '<div class="sp" title="Últimos y próximos días">' + m.serie.map(function (x) { return '<i class="' + (x.futuro ? 'f' : '') + '" style="height:' + Math.max(6, x.p / mx * 100) + '%"></i>'; }).join('') + '</div>' +
+        '<div class="d"><b>Pre-emergentes de referencia:</b> ' + esc(m.activos) + '</div>' +
+        '<div class="d" style="color:var(--sub)">' + esc(m.resistencia) + '. ' + esc(m.nota) + '</div>' +
+        '<div class="d" style="color:var(--sub);font-size:11px">Suelo ' + m.t_suelo[1] + '–' + m.t_suelo[2] + ' °C óptimo · flujos tras ≥ ' + m.lluvia_disparo + ' mm</div></div>';
+    }).join('');
+  }
+  function dias(d) {
+    $('dias').innerHTML = '<tr><th>Día</th><th>Horas favorables</th><th>Condicionadas</th><th>Máx / mín</th><th>Viento máx 2 m</th><th>Lluvia</th><th>T suelo</th><th>Hum. suelo</th></tr>' +
+      (d.dias || []).map(function (x) {
+        var c = x.aptas >= 4 ? COL.si : (x.aptas + x.cond >= 3 ? COL.cond : COL.no);
+        return '<tr><td><b>' + new Date(x.dia + 'T12:00:00-03:00').toLocaleDateString('es-AR', { weekday: 'long', day: '2-digit', month: '2-digit' }) + '</b></td>' +
+          '<td><span class="pill" style="background:' + c + '">' + x.aptas + ' h</span></td><td>' + x.cond + ' h</td><td>' + r0(x.tmax) + '° / ' + r0(x.tmin) + '°</td>' +
+          '<td>' + r0(x.vmax) + ' km/h</td><td>' + r0(x.pp, 1) + ' mm</td><td>' + r0(x.tsuelo, 1) + ' °C</td><td>' + (x.suelo == null ? '—' : r0(x.suelo * 100) + ' %') + '</td></tr>';
+      }).join('');
+  }
+
+  iniciarMapa();
+  var u = null; try { u = JSON.parse(ls.get('mp_ap_ult') || 'null'); } catch (e) { }
+  if (u) elegir(u.lat, u.lon, u.nombre); else elegir(-27.17, -65.50, 'Monteros');
+  document.addEventListener('touchstart', function (e) { if (!e.target.closest('#grilla')) $('tip').style.display = 'none'; }, { passive: true });
+})();
+</script>
+</body>
+</html>
