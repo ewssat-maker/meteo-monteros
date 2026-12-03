@@ -655,6 +655,14 @@
     tarj.push(['cambios', 'fa-mountain', 'Cambios de superficie', ca.error ? '—' : (ca.pct == null ? '—' : r0(ca.pct, 1) + ' %'), ca.error || ('Área con cambio marcado en las últimas 2 semanas (radar, atraviesa nubes). Movimiento de material, pilas, obras o anegamientos. Último paso: ' + (ca.fecha || '—') + '.'), ca.fuente]);
     var ae = s.aerosoles || {};
     tarj.push([null, 'fa-smog', 'Aerosoles (polvo/humo)', ae.error ? '—' : r0(ae.ai_7d, 2), ae.error || ('Índice de aerosoles absorbentes 7 días (90 días: ' + r0(ae.ai_90d, 2) + '). Valores > 1 indican polvo o humo en la columna.'), ae.fuente]);
+    var tu = s.turbidez || {};
+    if (tu.ndti !== undefined || tu.error) tarj.push([null, 'fa-droplet', 'Turbidez del agua', tu.error ? '—' : (tu.pct == null ? '—' : tu.pct + ' %'), tu.error || ('NDTI ' + r0(tu.ndti, 3) + ' sobre agua y salmuera. Valores altos: sedimentos en suspensión (arrastre de material, piletas removidas).'), tu.fuente]);
+    var rv = s.rvi || {};
+    if (rv.actual !== undefined || rv.error) tarj.push([null, 'fa-seedling', 'Vigor vegetal (radar)', rv.error ? '—' : (rv.variacion_pct == null ? r0(rv.actual, 2) : (rv.variacion_pct > 0 ? '+' : '') + r0(rv.variacion_pct, 1) + ' %'), rv.error || ('RVI ' + r0(rv.actual, 3) + ' vs. ' + r0(rv.hace_un_ano, 3) + ' hace un año. El radar ve las vegas aunque haya nubes.'), rv.fuente]);
+    var so = s.so2 || {};
+    if (so.nivel !== undefined || so.error) tarj.push([null, 'fa-industry', 'Dióxido de azufre (SO₂)', so.error ? '—' : (so.nivel || '—'), so.error || 'Máximo de 14 días en 50 km. Detecta emisiones de fundiciones o volcanes cercanos.', so.fuente]);
+    var hu = s.humedales || {};
+    if (hu.ha !== undefined || hu.error) tarj.push([null, 'fa-water', 'Humedales (vegas)', hu.error ? '—' : r0(hu.ha, 1) + ' ha', hu.error || (hu.ha > 0 ? 'Hay humedales dentro del radio del sitio: área sensible para auditorías ESG (IFC / ICMM).' : 'Sin humedales mapeados dentro del radio.'), hu.fuente]);
     var re = s.relieve || {};
     tarj.push([null, 'fa-mountain-sun', 'Relieve', re.error ? '—' : r0(re.elevacion_m) + ' m', re.error || ('Desnivel en el radio: ' + r0(re.desnivel_m) + ' m · pendiente fuerte (p95): ' + r0(re.pendiente_p95_grados, 1) + '°. Quebradas empinadas concentran aluviones.'), re.fuente]);
     $('sat').innerHTML = '<div class="sats">' + tarj.map(function (t, i) {
