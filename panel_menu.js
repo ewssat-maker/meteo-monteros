@@ -163,7 +163,8 @@
         { nm: 'Cauces de Ríos', ds: 'Niveles, umbrales y alertas', ico: 'fa-water', t: '#60a5fa', live: true, ir: tocar("#vista-menu [onclick*=\"vista-cauces\"]") },
         { nm: 'Radar 3D', ds: 'Estructura de tormentas sobre el relieve', ico: 'fa-mountain-sun', t: '#a78bfa', ir: function () { location.href = 'radar3d.html'; } },
         { nm: 'Pronóstico Inteligente', ds: 'Alertas y monitor con tus estaciones', ico: 'fa-cloud-sun-rain', t: '#fbbf24',
-          ir: tocar(function () { return document.getElementById('pronLiveCard') || document.getElementById('pronLiveFlot'); }) }
+          ir: tocar(function () { return document.getElementById('pronLiveCard') || document.getElementById('pronLiveFlot'); }) },
+        { nm: 'Informes Técnicos', ds: 'Informe agrometeorológico diario 6 h, verificable y firmado', ico: 'fa-file-signature', t: '#22d3ee', lock: true, ir: function () { location.href = 'informes.html'; } }
       ] },
     { id: 'agro', c: '#84cc16', ico: 'fa-seedling', tit: 'Agro Inteligente', sub: 'Decisiones de campo con datos',
       tiles: [

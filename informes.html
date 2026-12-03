@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informes Agrometeorológicos · MetricPoint</title>
+<link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root { --bg:#060b12; --panel:rgba(11,18,30,.9); --borde:rgba(148,163,184,.18); --txt:#e2e8f0; --sub:#94a3b8; --ac:#22d3ee; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.45 Inter,system-ui,sans-serif; }
+  .barra { position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:10px; padding:10px 16px; background:rgba(6,11,18,.9); backdrop-filter:blur(10px); border-bottom:1px solid var(--borde); }
+  .barra .logo { width:36px; height:36px; border-radius:11px; display:grid; place-items:center; background:linear-gradient(135deg,#22d3ee,#0f766e); color:#04131a; font-size:16px; }
+  .barra h1 { margin:0; font:900 17px Inter; } .barra h1 small { display:block; font:700 10px 'JetBrains Mono'; letter-spacing:.16em; color:var(--ac); text-transform:uppercase; }
+  .esp { flex:1; }
+  .btn { display:inline-flex; align-items:center; gap:6px; background:transparent; border:1px solid var(--borde); color:#cbd5e1; border-radius:9px; padding:7px 12px; font:600 12.5px Inter; cursor:pointer; text-decoration:none; }
+  .btn:hover { color:#fff; border-color:var(--ac); } .btn.pri { background:var(--ac); color:#04131a; border-color:var(--ac); font-weight:800; }
+  .btn.on { border-color:var(--ac); color:#fff; background:rgba(34,211,238,.14); }
+  main { max-width:1280px; margin:0 auto; padding:14px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:1000px) { main.con-lista { grid-template-columns:300px minmax(0,1fr); align-items:start; } }
+  .caja { background:var(--panel); border:1px solid var(--borde); border-radius:18px; padding:14px; }
+  .caja h2 { margin:0 0 10px; font:900 13px Inter; text-transform:uppercase; letter-spacing:.07em; color:#cbd5e1; }
+  select,input { width:100%; padding:9px 10px; border-radius:9px; border:1px solid #334155; background:#0f172a; color:var(--txt); font:500 13px Inter; }
+  .lista { display:grid; gap:6px; margin-top:10px; max-height:60vh; overflow:auto; }
+  .it { text-align:left; border:1px solid var(--borde); border-radius:11px; padding:8px 10px; background:rgba(15,23,42,.6); cursor:pointer; color:inherit; font:inherit; }
+  .it:hover, .it.sel { border-color:var(--ac); } .it b { display:block; font-size:12.5px; } .it small { color:var(--sub); font-family:'JetBrains Mono'; font-size:10.5px; }
+  .ok { color:#34d399; } .pend { color:#fbbf24; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  /* documento */
+  .doc { background:#fff; color:#111; border-radius:6px; padding:34px 38px; font:13px/1.5 Arial,Helvetica,sans-serif; box-shadow:0 10px 40px rgba(0,0,0,.4); max-width:900px; margin:0 auto; }
+  .doc h1 { font-size:19px; margin:0; letter-spacing:.02em; } .doc h2 { font-size:14px; margin:20px 0 8px; padding-bottom:4px; border-bottom:2px solid #0f766e; color:#0f3f3a; text-transform:uppercase; letter-spacing:.03em; }
+  .doc .cab { display:flex; justify-content:space-between; gap:16px; border-bottom:3px solid #0f766e; padding-bottom:10px; }
+  .doc .meta { font-size:12px; color:#333; margin-top:6px; } .doc .meta b { color:#000; }
+  .doc table { border-collapse:collapse; width:100%; margin:6px 0; } .doc td, .doc th { border:1px solid #cbd5e1; padding:5px 6px; font-size:11.5px; vertical-align:top; }
+  .doc th { background:#f1f5f9; text-align:left; } .doc .num { text-align:center; }
+  .doc ul { margin:4px 0; padding-left:18px; } .doc li { margin:3px 0; }
+  .doc .nivel { display:inline-block; padding:1px 8px; border-radius:99px; font-weight:bold; font-size:11px; }
+  .n-Nulo,.n-Bajo { background:#dcfce7; color:#166534; } .n-Moderado { background:#fef9c3; color:#854d0e; } .n-Alto { background:#fee2e2; color:#991b1b; }
+  .doc .nota { font-size:11px; color:#555; } .doc .caja-f { border:1px dashed #94a3b8; border-radius:8px; padding:10px 12px; display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .doc .hash { font:10px 'JetBrains Mono',monospace; word-break:break-all; color:#334155; }
+  .doc .ok { color:#15803d; } .doc .mal { color:#b91c1c; }
+  .qr { width:104px; height:104px; } .qr img, .qr canvas { width:104px!important; height:104px!important; }
+  @media (max-width:640px) { .doc { padding:18px 14px; } .doc td,.doc th { font-size:10.5px; padding:3px; } }
+  .cargando { display:flex; gap:10px; align-items:center; color:var(--sub); padding:14px; }
+  .spin { width:18px; height:18px; border-radius:50%; border:2px solid rgba(34,211,238,.25); border-top-color:var(--ac); animation:g 1s linear infinite; } @keyframes g { to { transform:rotate(360deg); } }
+  .velo { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:3000; padding:20px; text-align:center; }
+  .velo .cj { max-width:400px; width:100%; background:#0b1420; border:1px solid var(--borde); border-radius:18px; padding:24px; }
+  .velo p { color:var(--sub); font-size:13px; } .velo input { margin-bottom:8px; } .velo button { width:100%; padding:11px; border-radius:10px; border:0; background:var(--ac); color:#04131a; font-weight:800; cursor:pointer; }
+  .velo .err { color:#fca5a5; font-size:12px; min-height:16px; margin-bottom:6px; } .velo a { color:var(--ac); }
+  @media print {
+    body { background:#fff; } .barra, #lista, .tabs, .acciones, .velo { display:none!important; } main { display:block; padding:0; max-width:none; }
+    .caja { border:0; padding:0; background:none; } .doc { box-shadow:none; padding:0; max-width:none; border-radius:0; } .doc h2 { break-after:avoid; } .doc table { break-inside:auto; } .doc tr { break-inside:avoid; }
+    @page { size:A4; margin:16mm 14mm; }
+  }
+</style>
+</head>
+<body>
+<div id="velo" class="velo" style="display:none"><div class="cj" id="velo-cj"></div></div>
+<div class="barra">
+  <div class="logo"><i class="fa-solid fa-file-signature"></i></div>
+  <h1>Informes técnicos<small>Agrometeorología · MetricPoint</small></h1>
+  <div class="esp"></div>
+  <button class="btn" id="b-salir" style="display:none" title="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i></button>
+  <a class="btn" href="index.html"><i class="fa-solid fa-chevron-left"></i>Panel</a>
+</div>
+<main id="main">
+  <aside class="caja" id="lista" style="display:none">
+    <h2><i class="fa-solid fa-location-dot"></i> Sitio</h2>
+    <select id="sitio"><option value="">Todos mis sitios</option></select>
+    <div id="admin" style="display:none;margin-top:10px;display:none">
+      <button class="btn" id="b-gen" style="width:100%;justify-content:center"><i class="fa-solid fa-bolt"></i>Generar informe ahora</button>
+      <button class="btn" id="b-prof" style="width:100%;justify-content:center;margin-top:6px"><i class="fa-solid fa-user-tie"></i>Profesional responsable</button>
+      <div id="gen-msg" style="color:var(--sub);font-size:11.5px;margin-top:6px"></div>
+    </div>
+    <div id="ronda" style="color:var(--sub);font-size:11.5px;margin-top:8px"></div>
+    <div class="lista" id="items"><div class="cargando"><span class="spin"></span>Cargando…</div></div>
+  </aside>
+  <section class="caja" id="visor">
+    <div class="tabs acciones" id="tabs" style="display:none">
+      <button class="btn on" data-t="pronostico"><i class="fa-solid fa-file-lines"></i>Informe técnico</button>
+      <button class="btn" data-t="verificacion"><i class="fa-solid fa-chart-line"></i>Verificación y aprendizaje</button>
+      <span class="esp"></span>
+      <button class="btn" id="b-pdf"><i class="fa-solid fa-file-pdf"></i>Descargar PDF</button>
+      <button class="btn" id="b-comp"><i class="fa-solid fa-share-nodes"></i>Compartir</button>
+      <button class="btn pri" id="b-firmar" style="display:none"><i class="fa-solid fa-signature"></i>Validar y firmar</button>
+    </div>
+    <div id="doc"><div class="cargando">Elegí un informe de la lista.</div></div>
+  </section>
+</main>
+<script src="compartir.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  var BACK = 'https://metricmoisture-backend.onrender.com';
+  var BASE = location.origin + location.pathname;
+  var $ = function (id) { return document.getElementById(id); };
+  var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } }, del: function (k) { try { localStorage.removeItem(k); } catch (e) { } } };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var r1 = function (v, d) { return v == null || isNaN(v) ? '—' : (+v).toFixed(d == null ? 1 : d); };
+  var E = { lista: [], sel: null, tab: 'pronostico', docs: {}, admin: false };
+
+  async function api(p, o) {
+    o = o || {}; var h = { Authorization: 'Bearer ' + (ls.get('metric_token') || '') }; if (o.body) h['Content-Type'] = 'application/json';
+    var r = await fetch(BACK + p, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined, cache: 'no-store' });
+    var j = await r.json().catch(function () { return {}; });
+    if (r.status === 401) { ls.del('metric_token'); ingreso('Tu sesión venció. Ingresá de nuevo.'); throw new Error('sesión'); }
+    if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    return j;
+  }
+
+  // ---------------------------------------------------------------- verificación pública (QR)
+  var qv = new URLSearchParams(location.search).get('verificar');
+  if (qv) {
+    $('lista').style.display = 'none'; $('tabs').style.display = 'none';
+    $('doc').innerHTML = '<div class="cargando"><span class="spin"></span>Verificando ' + esc(qv) + '…</div>';
+    fetch(BACK + '/api/informes/verificar/' + encodeURIComponent(qv)).then(function (r) { return r.json(); }).then(function (v) {
+      if (!v.existe) { $('doc').innerHTML = '<div class="doc"><h1 class="mal">✖ Documento no encontrado</h1><p>El código <b>' + esc(qv) + '</b> no corresponde a ningún informe emitido por MetricPoint.</p></div>'; return; }
+      $('doc').innerHTML = '<div class="doc"><div class="cab"><div><h1>Verificación de autenticidad</h1><div class="meta">MetricPoint · registro de informes técnicos</div></div></div>' +
+        '<h2>Resultado</h2><p style="font-size:16px" class="' + (v.integro ? 'ok' : 'mal') + '"><b>' + (v.integro ? '✔ Documento auténtico e íntegro' : '✖ El contenido registrado no coincide con su huella digital') + '</b></p>' +
+        '<table><tr><th>Código</th><td>' + esc(v.codigo) + '</td></tr><tr><th>Tipo</th><td>' + (v.tipo === 'pronostico' ? 'Informe agrometeorológico técnico' : 'Informe de verificación y aprendizaje') + ' (par: ' + esc(v.par) + ')</td></tr>' +
+        '<tr><th>Establecimiento</th><td>' + esc(v.sitio) + '</td></tr><tr><th>Emitido</th><td>' + new Date(v.emitido).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + '</td></tr>' +
+        '<tr><th>Validez hasta</th><td>' + (v.valido_hasta ? new Date(v.valido_hasta).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) : '—') + '</td></tr>' +
+        '<tr><th>Huella SHA-256</th><td class="hash">' + esc(v.hash) + '</td></tr>' +
+        '<tr><th>Validación profesional</th><td>' + (v.firmado ? ((v.firma_integra ? '<span class="ok">✔ Firmado</span>' : '<span class="mal">✖ Firma alterada</span>') + ' por ' + esc(v.firmante.nombre) + ' · ' + esc(v.firmante.titulo) + ' · Mat. ' + esc(v.firmante.matricula) + ' · ' + new Date(v.firmado_en).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })) : '<span class="pend">Emitido automáticamente, pendiente de validación profesional</span>') + '</td></tr></table>' +
+        '<p class="nota">La huella digital se recalcula sobre el contenido almacenado: cualquier modificación posterior a la emisión la invalida.</p></div>';
+    });
+    return;
+  }
+
+  // ---------------------------------------------------------------- acceso
+  function velo(h) { $('velo').style.display = 'flex'; $('velo-cj').innerHTML = h; }
+  function ingreso(msj) {
+    velo('<h2>📄 Informes técnicos</h2><p>' + (msj || 'Ingresá con tu usuario de MetricPoint.') + '</p><form id="f"><input id="em" type="email" placeholder="Correo" autocomplete="username" required><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required><div class="err" id="err"></div><button type="submit" id="ok">Ingresar</button></form><p><a href="index.html">‹ Volver al panel</a></p>');
+    $('em').value = ls.get('metric_email') || '';
+    $('f').onsubmit = async function (e) {
+      e.preventDefault(); $('ok').disabled = true;
+      try {
+        var r = await fetch(BACK + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('em').value.trim(), password: $('pw').value }) });
+        var j = await r.json().catch(function () { return {}; }); if (!r.ok || !j.token) throw new Error(j.error || 'No se pudo ingresar');
+        ls.set('metric_token', j.token); ls.set('metric_email', $('em').value.trim()); $('velo').style.display = 'none'; cargar();
+      } catch (er) { $('err').textContent = er.message; $('ok').disabled = false; }
+    };
+  }
+  $('b-salir').onclick = function () { ls.del('metric_token'); location.reload(); };
+
+  async function cargar() {
+    if (!ls.get('metric_token')) return ingreso();
+    $('main').classList.add('con-lista'); $('lista').style.display = ''; $('b-salir').style.display = '';
+    try {
+      var s = $('sitio').value;
+      var j = await api('/api/informes' + (s ? '?sitio=' + encodeURIComponent(s) : ''));
+      E.lista = j.informes; E.admin = j.admin;
+      if ($('sitio').options.length <= 1) $('sitio').innerHTML = '<option value="">Todos mis sitios</option>' + j.sitios.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nombre) + '</option>'; }).join('');
+      $('admin').style.display = j.admin ? 'block' : 'none';
+      $('ronda').textContent = 'Se emiten todos los días a las 0' + j.hora_emision + ':00 h.' + (j.ultima_ronda ? ' Última ronda: ' + new Date(j.ultima_ronda.t).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + ' · ' + j.ultima_ronda.nota : '');
+      $('items').innerHTML = E.lista.length ? E.lista.map(function (x) {
+        return '<button class="it' + (E.sel === x.codigo ? ' sel' : '') + '" data-c="' + x.codigo + '"><b>' + esc(x.sitio_nombre) + '</b>' + new Date(x.emitido).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) +
+          ' · ' + (x.firmado_en ? '<span class="ok">✔ firmado</span>' : '<span class="pend">sin firma</span>') + '<br><small>' + x.codigo + '</small>' + (x.email ? '<br><small>' + esc(x.email) + '</small>' : '') + '</button>';
+      }).join('') : '<div style="color:var(--sub);font-size:12.5px">Todavía no hay informes. Se generan a las 6:00 para cada sitio de Pronóstico Inteligente y cada lote de Riego Inteligente.</div>';
+      [].forEach.call($('items').querySelectorAll('.it'), function (b) { b.onclick = function () { abrir(b.dataset.c); }; });
+      var q = new URLSearchParams(location.search).get('codigo');
+      if (!E.sel && (q || E.lista[0])) abrir(q || E.lista[0].codigo);
+    } catch (e) { if (e.message !== 'sesión') $('items').innerHTML = '<div style="color:#fca5a5">' + esc(e.message) + '</div>'; }
+  }
+  $('sitio').onchange = function () { E.sel = null; cargar(); };
+  [].forEach.call(document.querySelectorAll('#tabs [data-t]'), function (b) { b.onclick = function () { E.tab = b.dataset.t; pintar(); }; });
+
+  async function abrir(cod) {
+    E.sel = cod; E.tab = 'pronostico';
+    [].forEach.call($('items').querySelectorAll('.it'), function (b) { b.classList.toggle('sel', b.dataset.c === cod); });
+    $('doc').innerHTML = '<div class="cargando"><span class="spin"></span>Abriendo ' + esc(cod) + '…</div>';
+    try {
+      var a = await api('/api/informes/' + cod); E.docs[cod] = a;
+      if (a.par && !E.docs[a.par]) E.docs[a.par] = await api('/api/informes/' + a.par);
+      $('tabs').style.display = 'flex'; pintar();
+    } catch (e) { $('doc').innerHTML = '<div class="cargando">' + esc(e.message) + '</div>'; }
+  }
+  function actual() { var a = E.docs[E.sel]; return E.tab === 'pronostico' ? a : E.docs[a.par]; }
+
+  function pintar() {
+    [].forEach.call(document.querySelectorAll('#tabs [data-t]'), function (b) { b.classList.toggle('on', b.dataset.t === E.tab); });
+    var a = actual(); if (!a) return;
+    $('b-firmar').style.display = E.admin && E.tab === 'pronostico' && !(a.firma && a.firma.en) ? '' : 'none';
+    $('doc').innerHTML = E.tab === 'pronostico' ? docInforme(a) : docVerif(a, E.docs[E.sel]);
+    var q = $('qr'); if (q && window.QRCode) new QRCode(q, { text: BASE + '?verificar=' + a.codigo, width: 208, height: 208, correctLevel: QRCode.CorrectLevel.M });
+  }
+
+  function cab(titulo, a, extra) {
+    var d = a.datos;
+    return '<div class="cab"><div><h1>' + titulo + '</h1><div class="meta"><b>Código de documento:</b> ' + esc(a.codigo) + ' &nbsp;|&nbsp; <b>Versión:</b> ' + esc(d.version || '1.0') + '<br>' +
+      '<b>Fecha y hora de emisión:</b> ' + esc(d.emitido_txt) + (extra || '') + '</div></div><div id="qr" class="qr" title="Verificar autenticidad"></div></div>';
+  }
+  function firma(a) {
+    var d = a.datos, f = a.firma && a.firma.por, p = d.profesional || {};
+    return '<h2>7. Validación y firma del profesional responsable</h2><div class="caja-f"><div>' +
+      (f ? '<b class="ok">✔ Validado y firmado electrónicamente</b><br>Elaborado por: <b>' + esc(f.nombre) + '</b><br>Título habilitante: ' + esc(f.titulo) + '<br>Matrícula profesional N°: ' + esc(f.matricula) + (f.colegio ? ' (' + esc(f.colegio) + ')' : '') +
+            '<br>Fecha de validación: ' + new Date(a.firma.en).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + '<br><span class="hash">Huella de firma: ' + esc(a.firma.hash) + '</span>'
+         : '<b class="pend" style="color:#b45309">Emitido automáticamente por el sistema · pendiente de validación profesional</b><br>Elaborado por: ' + esc(p.nombre || '[profesional responsable]') + '<br>Título habilitante: ' + esc(p.titulo || '—') + '<br>Matrícula profesional N°: ' + esc(p.matricula || '—')) +
+      '</div><div style="text-align:center;font-size:10.5px">Escaneá el código QR para<br>verificar autenticidad e integridad</div></div>' +
+      '<p class="hash">Huella SHA-256 del documento: ' + esc(a.hash) + '</p><p class="nota">Verificación pública: ' + esc(BASE) + '?verificar=' + esc(a.codigo) + '</p>';
+  }
+
+  function docInforme(a) {
+    var d = a.datos, s = d.solicitante, f = d.fuentes, ac = d.actuales, R = d.riesgos;
+    var est = ac.estacion, rad = ac.radar, ry = ac.rayos;
+    return '<div class="doc">' + cab('INFORME AGROMETEOROLÓGICO TÉCNICO', a, '<br><b>Validez del pronóstico:</b> desde ' + esc(d.valido_desde) + ' hasta ' + esc(d.valido_hasta) + '<br><b>Anexo técnico:</b> ' + esc(d.verificacion)) +
+      '<h2>1. Datos del solicitante y ubicación del predio</h2><table>' +
+      '<tr><th style="width:34%">Cliente / Razón social</th><td>' + esc(s.cliente) + '</td></tr><tr><th>Establecimiento / Lote</th><td>' + esc(s.establecimiento) + '</td></tr>' +
+      '<tr><th>Ubicación política</th><td>' + esc(s.ubicacion) + '</td></tr><tr><th>Coordenadas (centroide)</th><td>Latitud: ' + esc(s.lat_dms) + ' | Longitud: ' + esc(s.lon_dms) + ' | Altitud: ' + r1(s.altitud_m, 0) + ' m s. n. m.</td></tr>' +
+      '<tr><th>Cultivo / Actividad principal</th><td>' + esc(s.cultivo || '—') + '</td></tr></table>' +
+      '<h2>2. Metodología y fuentes de datos (trazabilidad)</h2><ul>' +
+      '<li><b>Observación de superficie (línea base):</b> ' + (f.estacion ? 'estación ' + esc(f.estacion.nombre) + ' (código ' + esc(f.estacion.codigo) + ', red ' + esc(f.estacion.red) + '), a ' + r1(f.estacion.dist_km) + ' km del predio. Serie de 72 h validada con controles de completitud, actualidad, rango, persistencia y saltos; ' + f.estacion.dias_verificados + ' días de verificación acumulados.' : 'no hay estación con serie válida a menos de 60 km: se usa el modelo sin corrección local.') + '</li>' +
+      '<li><b>Modelos numéricos de predicción (NWP):</b> ' + esc(f.modelos) + '.</li>' +
+      '<li><b>Corrección estadística:</b> ' + esc(f.correccion) + '. Detalle en el anexo ' + esc(d.verificacion) + '.</li>' +
+      '<li><b>Sensoramiento remoto:</b> ' + esc(f.satelite) + (f.radar ? '; radar ' + esc(f.radar.radar) + ' a ' + r1(f.radar.distancia_km, 0) + ' km (cobertura 24 h: ' + r1(f.radar.cobertura_24h_pct, 0) + ' %), usado para estimar la lluvia caída y ajustar el pronóstico del día.' : '; el predio está fuera del alcance útil de los radares.') + '</li>' +
+      '<li><b>Verificación:</b> métricas de la OMM (error absoluto medio, sesgo y tabla de contingencia), recalculadas en cada ciclo diario.</li></ul>' +
+      '<h2>3. Condiciones actuales y resumen sinóptico</h2><ul>' +
+      '<li><b>Observación:</b> ' + (est ? esc(est.hora) + ' h — temperatura ' + r1(est.temp) + ' °C' + (est.hum != null ? ', humedad ' + r1(est.hum, 0) + ' %' : '') + ', lluvia últimas 24 h ' + r1(est.lluvia_24h) + ' mm (estación)' : 'sin estación válida') +
+        (rad && rad.cobertura ? '; radar: ' + r1(rad.mm_24h) + ' mm en 24 h, ' + r1(rad.mm_hoy) + ' mm desde las 00 h' : '') + '.</li>' +
+      '<li><b>Actividad eléctrica (GOES-19 GLM):</b> ' + (ry ? (ry.n_40km_60min ? ry.n_40km_60min + ' rayos a menos de 40 km en la última hora (el más cercano a ' + r1(ry.mas_cercano_km) + ' km)' : 'sin rayos a menos de 40 km en la última hora') : 'sin dato') + '.</li>' +
+      '<li><b>Situación sinóptica (automática):</b> ' + esc(ac.sinoptico) + '</li>' +
+      '<li><b>Estado del suelo (estimado):</b> humedad volumétrica de los primeros 7 cm ' + (ac.suelo_0_7cm != null ? r1(ac.suelo_0_7cm * 100, 0) + ' %' : '—') + ' (modelo de superficie). Para el balance hídrico del lote ver Riego Inteligente.</li></ul>' +
+      '<h2>4. Pronóstico detallado por variables agrometeorológicas</h2><div style="overflow-x:auto"><table><tr><th>Fecha</th><th class="num">T. mín (°C)</th><th class="num">T. máx (°C)</th><th class="num">HR mín/máx (%)</th><th class="num">Viento predominante (km/h)</th><th class="num">Ráfagas máx. (km/h)</th><th class="num">Precipitación (mm)</th><th class="num">Prob. (%)</th><th class="num">ETo (mm/día)</th></tr>' +
+      d.dias.map(function (x) {
+        return '<tr><td>' + esc(x.fecha_txt) + '</td><td class="num">' + r1(x.tmin) + '</td><td class="num">' + r1(x.tmax) + '</td><td class="num">' + r1(x.hr_min, 0) + ' / ' + r1(x.hr_max, 0) + '</td><td class="num">' + esc(x.dir || '—') + ' – ' + r1(x.viento, 0) + '</td><td class="num">' + r1(x.rafaga, 0) + '</td>' +
+          '<td class="num">' + (x.lluvia_max - x.lluvia_min >= 1 ? r1(x.lluvia_min, 0) + ' – ' + r1(x.lluvia_max, 0) : r1(x.lluvia)) + (x.ajuste_radar ? '*' : '') + '</td><td class="num">' + r1(x.prob, 0) + '</td><td class="num">' + r1(x.et0) + '</td></tr>';
+      }).join('') + '</table></div><p class="nota">Temperaturas corregidas con la estación de referencia. La precipitación se expresa como rango entre modelos (ECMWF, GFS, ICON y combinación).' +
+      (d.dias.some(function (x) { return x.ajuste_radar; }) ? ' (*) Ajustada con la lluvia ya registrada por el radar.' : '') + '</p>' +
+      '<h2>5. Evaluación de riesgos y alertas agroclimáticas</h2><ul>' +
+      '<li><b>Riesgo de heladas:</b> <span class="nivel n-' + R.heladas.nivel + '">' + esc(R.heladas.nivel) + '</span> ' + esc(R.heladas.detalle) + '</li>' +
+      '<li><b>Riesgo de tormentas severas / granizo:</b> <span class="nivel n-' + R.tormentas.nivel + '">' + esc(R.tormentas.nivel) + '</span> ' + esc(R.tormentas.detalle) + '</li>' +
+      '<li><b>Condiciones para pulverización / aplicación de fitosanitarios:</b><ul>' +
+        (R.pulverizacion.length ? R.pulverizacion.map(function (v) { return '<li>' + v.desde.slice(8, 10) + '/' + v.desde.slice(5, 7) + ' (' + v.desde.slice(11, 16) + ' a ' + v.hasta.slice(11, 16) + ' hs): <b>ÓPTIMA</b> (Delta T 2–8 °C, viento 3–15 km/h, sin lluvia próxima ni riesgo de inversión).</li>'; }).join('') : '<li>Sin ventanas óptimas en las próximas 72 h.</li>') +
+        R.pulverizacion_no.map(function (v) { return '<li>' + esc(v.dia) + ': <b>NO RECOMENDADA</b> (' + esc(v.motivo) + ').</li>'; }).join('') + '</ul></li>' +
+      '<li><b>Estrés térmico / hídrico:</b> térmico <span class="nivel n-' + R.estres.termico + '">' + R.estres.termico + '</span>, hídrico <span class="nivel n-' + R.estres.hidrico + '">' + R.estres.hidrico + '</span>. ' + esc(R.estres.detalle) + '</li></ul>' +
+      '<h2>6. Nota de alcance y responsabilidad técnica</h2><p class="nota" style="font-size:11.5px;color:#222">' + esc(d.alcance) + '</p>' + firma(a) + '</div>';
+  }
+
+  function curvaSVG(c) {
+    var s = (c && c.serie || []).filter(function (x) { return x.tmax_crudo_7d != null; });
+    if (s.length < 2) return '<p class="nota">La curva de aprendizaje aparece cuando hay al menos 2 días verificados.</p>';
+    var W = 760, H = 220, ml = 40, mb = 30, mt = 12, pw = W - ml - 10, ph = H - mt - mb;
+    var mx = Math.max.apply(null, s.map(function (x) { return Math.max(x.tmax_crudo_7d || 0, x.tmax_corr_7d || 0, x.tmin_crudo_7d || 0, x.tmin_corr_7d || 0); }).concat([1])) * 1.15;
+    var X = function (i) { return ml + i * pw / (s.length - 1); }, Y = function (v) { return mt + ph - v / mx * ph; };
+    var line = function (k, col, dash) { return '<polyline fill="none" stroke="' + col + '" stroke-width="2.2"' + (dash ? ' stroke-dasharray="5 4"' : '') + ' points="' + s.map(function (x, i) { return x[k] == null ? '' : X(i) + ',' + Y(x[k]); }).join(' ') + '"/>'; };
+    var o = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto" font-family="Arial" font-size="10">';
+    for (var k = 0; k <= 4; k++) { var v = mx * k / 4; o += '<line x1="' + ml + '" x2="' + (W - 10) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e2e8f0"/><text x="' + (ml - 4) + '" y="' + (Y(v) + 3) + '" text-anchor="end" fill="#555">' + v.toFixed(1) + '</text>'; }
+    s.forEach(function (x, i) { if (i % Math.ceil(s.length / 8) === 0) o += '<text x="' + X(i) + '" y="' + (H - 12) + '" text-anchor="middle" fill="#555">' + x.dia.slice(8, 10) + '/' + x.dia.slice(5, 7) + '</text>'; });
+    o += line('tmax_crudo_7d', '#dc2626', true) + line('tmax_corr_7d', '#16a34a') + line('tmin_crudo_7d', '#2563eb', true) + line('tmin_corr_7d', '#0891b2');
+    o += '<text x="' + ml + '" y="' + (H - 1) + '" fill="#333">Error absoluto medio móvil de 7 días (°C), plazo 24 h · líneas punteadas: modelo crudo · continuas: corregido por MetricPoint</text></svg>';
+    return o + '<p class="nota"><span style="color:#dc2626">■</span> T. máx cruda &nbsp; <span style="color:#16a34a">■</span> T. máx corregida &nbsp; <span style="color:#2563eb">■</span> T. mín cruda &nbsp; <span style="color:#0891b2">■</span> T. mín corregida</p>';
+  }
+
+  function docVerif(v, inf) {
+    var d = v.datos, A = d.aprendizaje || {}, pl = (d.metricas_estacion_60d || {}).por_plazo || {}, red = (d.metricas_red_30d || {}).por_plazo || {};
+    var fila = function (k, m) { return '<tr><td class="num">' + (k * 24) + ' h</td><td class="num">' + r1(m.mae_tmax, 2) + '</td><td class="num">' + r1(m.mae_tmax_corr, 2) + '</td><td class="num">' + r1(m.mae_tmin, 2) + '</td><td class="num">' + r1(m.mae_tmin_corr, 2) + '</td><td class="num">' + r1(m.sesgo_tmax, 2) + '</td><td class="num">' + (m.lluvia_detecta_pct == null ? '—' : m.lluvia_detecta_pct + ' %') + '</td><td class="num">' + (m.lluvia_falsas_pct == null ? '—' : m.lluvia_falsas_pct + ' %') + '</td><td class="num">' + (m.lluvia_aciertos_pct == null ? '—' : m.lluvia_aciertos_pct + ' %') + '</td><td class="num">' + (m.n_dias || 0) + '</td></tr>'; };
+    var tabM = function (obj) { var ks = Object.keys(obj).sort(); return ks.length ? '<div style="overflow-x:auto"><table><tr><th>Plazo</th><th>MAE T.máx modelo</th><th>MAE T.máx corregida</th><th>MAE T.mín modelo</th><th>MAE T.mín corregida</th><th>Sesgo T.máx</th><th>Detección lluvia</th><th>Falsas alarmas</th><th>Aciertos lluvia</th><th>Días</th></tr>' + ks.map(function (k) { return fila(+k, obj[k]); }).join('') + '</table></div>' : '<p class="nota">Sin verificaciones suficientes todavía.</p>'; };
+    var mej = function (p) { return p == null ? '—' : (p > 0 ? '<b class="ok">−' + p + ' %</b> de error' : '<b class="mal">+' + Math.abs(p) + ' %</b> de error'); };
+    return '<div class="doc">' + cab('INFORME DE VERIFICACIÓN Y APRENDIZAJE DEL SISTEMA', v, '<br><b>Anexo del informe:</b> ' + esc(d.informe) + ' · ' + esc(d.sitio)) +
+      '<h2>1. Validación de la serie temporal de estaciones</h2><p class="nota">Se evalúan las estaciones más cercanas (hasta 60 km) en orden de distancia; se elige la primera cuya serie de 72 h supera todos los controles de calidad.</p>' +
+      (d.estaciones_evaluadas || []).map(function (e) {
+        return '<table><tr><th colspan="3">' + esc(e.nombre) + ' (' + esc(e.id) + ', ' + esc(e.fuente) + ') · ' + r1(e.dist_km) + ' km · ' + (e.valida ? '<span class="ok">✔ SERIE VÁLIDA' + (d.estacion_elegida === e.id ? ' — ELEGIDA' : '') + '</span>' : '<span class="mal">✖ DESCARTADA</span>') + ' · ' + e.dias_verificados + ' días de verificación</th></tr>' +
+          e.controles.map(function (c) { return '<tr><td>' + (c.ok ? '<span class="ok">✔</span>' : '<span class="mal">✖</span>') + ' ' + esc(c.control) + '</td><td>' + esc(c.valor) + '</td><td class="nota">' + esc(c.criterio) + '</td></tr>'; }).join('') + '</table>';
+      }).join('') +
+      '<h2>2. Correcciones aplicadas en esta emisión</h2><table><tr><th>Plazo</th><th>Nivel</th><th class="num">Días de historial</th><th class="num">Sesgo medido T.máx</th><th class="num">Corrección T.máx</th><th class="num">Sesgo medido T.mín</th><th class="num">Corrección T.mín</th></tr>' +
+      Object.keys(d.correcciones || {}).sort().map(function (k) { var c = d.correcciones[k]; return '<tr><td>' + (k * 24) + ' h</td><td>' + esc(c.nivel) + '</td><td class="num">' + (c.n || 0) + '</td><td class="num">' + r1(c.sesgo_tmax, 2) + '</td><td class="num">' + r1(c.tmax, 2) + '</td><td class="num">' + r1(c.sesgo_tmin, 2) + '</td><td class="num">' + r1(c.tmin, 2) + '</td></tr>'; }).join('') +
+      '</table><p class="nota">Sesgo = observado − pronosticado. La corrección aplicada es el sesgo reducido por n/(n+3) y limitada a ±' + d.parametros.correccion_maxima_C + ' °C, para no sobreajustar con pocos días.</p>' +
+      '<h2>3. Verificación del pronóstico de ayer (' + esc(d.verificacion_ayer.dia) + ')</h2>' + ((d.verificacion_ayer.filas || []).length ? '<table><tr><th>Emitido con anticipación</th><th class="num">T.máx modelo</th><th class="num">T.máx corregida</th><th class="num">T.máx observada</th><th class="num">T.mín modelo</th><th class="num">T.mín corregida</th><th class="num">T.mín observada</th><th class="num">Lluvia pron.</th><th class="num">Lluvia obs.</th></tr>' +
+        d.verificacion_ayer.filas.map(function (x) { return '<tr><td>' + (x.lead ? x.lead + ' día(s)' : 'mismo día') + '</td><td class="num">' + r1(x.tmax_modelo) + '</td><td class="num">' + r1(x.tmax_corr) + '</td><td class="num"><b>' + r1(x.tmax_obs) + '</b></td><td class="num">' + r1(x.tmin_modelo) + '</td><td class="num">' + r1(x.tmin_corr) + '</td><td class="num"><b>' + r1(x.tmin_obs) + '</b></td><td class="num">' + r1(x.lluvia_pron) + '</td><td class="num"><b>' + r1(x.lluvia_obs) + '</b></td></tr>'; }).join('') + '</table>' : '<p class="nota">Sin verificación disponible para ayer en esta estación.</p>') +
+      '<h2>4. Curva de aprendizaje (ciclo a ciclo)</h2><p>Ciclos diarios verificados en los últimos 60 días: <b>' + (A.ciclos || 0) + '</b>. Últimos 14 días: T. máx ' + mej(A.mejora_tmax_pct) + ' (MAE ' + r1(A.mae14_tmax_crudo, 2) + ' → ' + r1(A.mae14_tmax_corr, 2) + ' °C); T. mín ' + mej(A.mejora_tmin_pct) + ' (MAE ' + r1(A.mae14_tmin_crudo, 2) + ' → ' + r1(A.mae14_tmin_corr, 2) + ' °C).</p>' + curvaSVG(A) +
+      '<h2>5. Métricas de la estación (60 días) por plazo</h2>' + tabM(pl) +
+      '<h2>6. Métricas de toda la red (30 días) por plazo</h2>' + tabM(red) + '<p class="nota">Emisiones almacenadas: ' + ((d.metricas_red_30d || {}).emisiones || '—') + ' desde ' + esc((d.metricas_red_30d || {}).primera_emision || '—') + '.</p>' +
+      '<h2>7. Ajuste por radar</h2><ul><li>En el sitio: ' + (d.radar.en_sitio && d.radar.en_sitio.cobertura ? 'radar ' + esc(d.radar.en_sitio.radar) + ' · ' + r1(d.radar.en_sitio.mm_24h) + ' mm en 24 h · ' + r1(d.radar.en_sitio.mm_hoy) + ' mm desde las 00 h · cobertura ' + r1(d.radar.en_sitio.cobertura_24h_pct, 0) + ' %' : 'fuera del alcance útil de los radares') + '.</li>' +
+      '<li>Contraste con la estación (24 h): ' + (d.radar.comparacion_estacion ? 'radar ' + r1(d.radar.comparacion_estacion.radar_mm_24h_en_estacion) + ' mm vs. pluviómetro ' + r1(d.radar.comparacion_estacion.estacion_mm_24h) + ' mm' : 'no disponible') + '.</li>' +
+      '<li>Ajuste del pronóstico del día: ' + (d.radar.ajuste_dia0 ? 'de ' + r1(d.radar.ajuste_dia0.antes) + ' a ' + r1(d.radar.ajuste_dia0.despues) + ' mm (radar hasta ahora ' + r1(d.radar.ajuste_dia0.radar_hasta_ahora) + ' mm + resto del modelo ' + r1(d.radar.ajuste_dia0.resto_modelo) + ' mm)' : 'sin cambios (la lluvia observada no supera lo pronosticado)') + '.</li></ul>' +
+      '<h2>8. Parámetros del sistema</h2><table>' + Object.keys(d.parametros).map(function (k) { var v = d.parametros[k]; return '<tr><th style="width:34%">' + esc(k.replace(/_/g, ' ')) + '</th><td>' + esc(typeof v === 'object' ? JSON.stringify(v) : v) + '</td></tr>'; }).join('') + '</table>' +
+      '<h2>9. Integridad</h2><p class="hash">Huella SHA-256 de este anexo: ' + esc(v.hash) + '</p><p class="hash">Huella del informe principal ' + esc(d.informe) + ': ' + esc(inf.hash) + '</p><p class="nota">Verificación pública: ' + esc(BASE) + '?verificar=' + esc(v.codigo) + '</p></div>';
+  }
+
+  // ---------------------------------------------------------------- acciones
+  $('b-pdf').onclick = function () { window.print(); };
+  $('b-comp').onclick = function () {
+    var a = actual(); if (!a) return; var d = a.datos;
+    var txt = a.tipo === 'pronostico'
+      ? '📄 INFORME AGROMETEOROLÓGICO TÉCNICO ' + a.codigo + '\n' + d.solicitante.establecimiento + ' · ' + d.emitido_txt + '\nValidez: ' + d.valido_desde + ' a ' + d.valido_hasta + '\n\n' +
+        d.dias.map(function (x) { return x.fecha_txt + ': ' + r1(x.tmin, 0) + '/' + r1(x.tmax, 0) + ' °C · lluvia ' + r1(x.lluvia, 0) + ' mm (' + r1(x.prob, 0) + '%) · ráfagas ' + r1(x.rafaga, 0) + ' km/h'; }).join('\n') +
+        '\n\nHeladas: ' + d.riesgos.heladas.nivel + ' · Tormentas: ' + d.riesgos.tormentas.nivel + ' · Estrés térmico: ' + d.riesgos.estres.termico + '\n' + d.actuales.sinoptico + '\n\nVerificar autenticidad: ' + BASE + '?verificar=' + a.codigo
+      : '📊 INFORME DE VERIFICACIÓN Y APRENDIZAJE ' + a.codigo + ' (anexo de ' + d.informe + ')\nCiclos verificados: ' + ((d.aprendizaje || {}).ciclos || 0) + '\nVerificar: ' + BASE + '?verificar=' + a.codigo;
+    MPCompartir.abrir({ titulo: a.codigo + ' · ' + (d.sitio || (d.solicitante || {}).establecimiento || ''), archivo: a.codigo, texto: txt, html: $('doc').innerHTML });
+  };
+  $('b-firmar').onclick = async function () {
+    if (!confirm('¿Validar y firmar este informe con los datos del profesional responsable? Queda registrado con fecha, hora y huella digital.')) return;
+    try { await api('/api/informes/' + E.sel + '/firmar', { method: 'POST', body: {} }); delete E.docs[E.sel]; await abrir(E.sel); cargar(); }
+    catch (e) { alert(e.message); }
+  };
+  $('b-gen').onclick = async function () {
+    try { var j = await api('/api/informes/generar', { method: 'POST', body: { sitio: $('sitio').value || null } }); $('gen-msg').textContent = j.mensaje + ' Actualizá la lista en un minuto.'; setTimeout(cargar, 45000); }
+    catch (e) { $('gen-msg').textContent = e.message; }
+  };
+  $('b-prof').onclick = async function () {
+    var p = {}; try { p = await api('/api/informes/profesional'); } catch (e) { }
+    velo('<h2>Profesional responsable</h2><p>Estos datos se incorporan al firmar cada informe.</p><form id="fp">' +
+      ['nombre:Nombre y apellido', 'titulo:Título habilitante (Lic. en Cs. de la Atmósfera / Ing. Agrónomo)', 'matricula:Matrícula N°', 'colegio:Colegio / Consejo que la emite', 'empresa:Empresa', 'contacto:Contacto'].map(function (c) {
+        var k = c.split(':'); return '<input id="p_' + k[0] + '" placeholder="' + k[1] + '" value="' + esc(p[k[0]] || '') + '">';
+      }).join('') + '<div class="err" id="perr"></div><button type="submit">Guardar</button></form><p><a href="#" id="pc">Cancelar</a></p>');
+    $('pc').onclick = function (e) { e.preventDefault(); $('velo').style.display = 'none'; };
+    $('fp').onsubmit = async function (e) {
+      e.preventDefault(); var b = {}; ['nombre', 'titulo', 'matricula', 'colegio', 'empresa', 'contacto'].forEach(function (k) { b[k] = $('p_' + k).value; });
+      try { await api('/api/informes/profesional', { method: 'POST', body: b }); $('velo').style.display = 'none'; } catch (er) { $('perr').textContent = er.message; }
+    };
+  };
+  cargar();
+})();
+</script>
+</body>
+</html>
