@@ -234,7 +234,7 @@
     reloj(); setInterval(reloj, 15000);
     alertas(); setInterval(alertas, 5 * 60000);
     rayosChip(); setInterval(rayosChip, 2 * 60000);
-    estacionCercana(); setInterval(estacionCercana, 5 * 60000);
+    estacionCercana(); setInterval(function () { estacionCercana(posGuardada()); }, 5 * 60000);
   }
 
   var abierta = -1;
@@ -270,18 +270,52 @@
     return out;
   }
   function km(a, b, c, d) { var r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); return 12742 * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y)); }
-  function posicion() {
+  // Ubicación en dos pasos: primero una rápida (o la última guardada) y enseguida se afina con GPS.
+  function guardarPos(p) {
+    var v = { lat: p.coords.latitude, lon: p.coords.longitude, prec: Math.round(p.coords.accuracy || 0), t: Date.now() };
+    try { localStorage.setItem('mp_pos', JSON.stringify(v)); } catch (e) { }
+    return v;
+  }
+  function posGuardada() { try { return JSON.parse(localStorage.getItem('mp_pos') || 'null'); } catch (e) { return null; } }
+  var vigilando = false;
+  function afinarUbicacion() {
+    if (vigilando || !navigator.geolocation) return;
+    vigilando = true;
+    var mejor = posGuardada(), fin = Date.now() + 25000;
+    var id = navigator.geolocation.watchPosition(function (p) {
+      var prec = p.coords.accuracy || 99999;
+      if (!mejor || !mejor.prec || prec < mejor.prec * 0.6 || Date.now() - (mejor.t || 0) > 10 * 60000) {
+        var antes = mejor; mejor = guardarPos(p);
+        if (!antes || km(antes.lat, antes.lon, mejor.lat, mejor.lon) > 0.3 || (antes.prec || 9e9) > mejor.prec * 1.6) estacionCercana(mejor);
+      }
+      if (prec <= 60 || Date.now() > fin) { navigator.geolocation.clearWatch(id); vigilando = false; }
+    }, function () { navigator.geolocation.clearWatch(id); vigilando = false; }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    setTimeout(function () { try { navigator.geolocation.clearWatch(id); } catch (e) { } vigilando = false; }, 26000);
+  }
+  function posicionRapida() {
     return new Promise(function (res) {
-      var guardada = null; try { guardada = JSON.parse(localStorage.getItem('mp_pos') || 'null'); } catch (e) { }
-      if (!navigator.geolocation) return res(guardada);
-      navigator.geolocation.getCurrentPosition(function (p) {
-        var v = { lat: p.coords.latitude, lon: p.coords.longitude, gps: true };
-        try { localStorage.setItem('mp_pos', JSON.stringify(v)); } catch (e) { }
-        res(v);
-      }, function () { res(guardada); }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60000 });
+      var g = posGuardada();
+      if (g && Date.now() - (g.t || 0) < 6 * 3600000) return res(g);      // la última conocida sirve para mostrar algo al instante
+      if (!navigator.geolocation) return res(g);
+      navigator.geolocation.getCurrentPosition(function (p) { res(guardarPos(p)); }, function () { res(g); },
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 5 * 60000 });
     });
   }
+  var drhCache = { t: 0, lista: [] };
+  async function estacionesDRH() {
+    if (Date.now() - drhCache.t < 10 * 60000) return drhCache.lista;
+    try {
+      var j = await conTiempo(fetch(BACK + '/api/drh/estaciones', { cache: 'no-store' }).then(function (r) { return r.json(); }), 7000);
+      drhCache = { t: Date.now(), lista: (j.estaciones || []).filter(function (e) { return e.estado === 'enlinea' && e.lat && e.lon; }).map(function (e) {
+        return { id: 'DRH' + e.id, lat: e.lat, lon: e.lon, nombre: e.nombre + ' (DRH)', fuente: 'DRH',
+                 datos: { temp: e.temp, hr: null, viento: null, lluvia: e.lluvia_dia, hora: (e.hora || '').slice(11, 16) } };
+      }) };
+    } catch (e) { }
+    return drhCache.lista;
+  }
+  function conTiempo(prom, ms) { return Promise.race([prom, new Promise(function (_, rej) { setTimeout(function () { rej(new Error('tiempo')); }, ms); })]); }
   async function leerEstacion(e) {
+    if (e.datos) { if (e.datos.temp == null) throw new Error('sin datos'); return e.datos; }
     if (e.fuente === 'SNIH') {
       var j = await (await fetch(BACK + '/api/snih/' + e.id, { cache: 'no-store' })).json();
       if (!j || j.status === 'offline' || j.temp === '--' || j.temp == null) throw new Error('sin datos');
@@ -293,33 +327,46 @@
     return { temp: (im.temp - 32) * 5 / 9, hr: o.humidity, viento: im.windSpeed != null ? im.windSpeed * 1.60934 : null, lluvia: im.precipTotal != null ? im.precipTotal * 25.4 : null,
              hora: (o.obsTimeLocal || '').slice(11, 16), viejo: w.stale };
   }
-  var buscando = false;
-  async function estacionCercana() {
-    var box = document.getElementById('mp-est'); if (!box || buscando) return;
-    buscando = true;
-    try {
-      var pos = await posicion();
-      var ref = pos || { lat: -27.17, lon: -65.50 };
-      var lista = todasLasEstaciones().map(function (e) { e.km = km(ref.lat, ref.lon, e.lat, e.lon); return e; }).sort(function (a, b) { return a.km - b.km; });
-      for (var i = 0; i < Math.min(5, lista.length); i++) {
-        try {
-          var e = lista[i], d = await leerEstacion(e);
-          var f = function (v, n) { return v == null || isNaN(v) ? '--' : (+v).toFixed(n || 0); };
-          box.innerHTML =
-            '<div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> ' + (pos ? 'Estación más cercana' : 'Estación de referencia') + '</div>' +
-            '<div class="tv">' + f(d.temp, 1) + '<small>°C</small></div>' +
-            '<div class="ed"><b style="color:#e2e8f0">' + e.nombre + '</b> · ' + (pos ? f(e.km) + ' km de vos' : 'sin tu ubicación') + (d.hora ? ' · ' + d.hora : '') + (d.viejo ? ' · último dato guardado' : '') + '</div></div>' +
-            '<div class="vs"><span><em>Humedad</em><b>' + f(d.hr) + ' %</b></span><span><em>Viento</em><b>' + f(d.viento) + ' km/h</b></span><span><em>Lluvia hoy</em><b>' + f(d.lluvia, 1) + ' mm</b></span>' +
-            (pos ? '' : '<span style="grid-column:1/-1"><button type="button" class="ub" id="mp-ub"><i class="fa-solid fa-location-arrow"></i> Usar mi ubicación</button></span>') + '</div>';
-          var ub = document.getElementById('mp-ub');
-          if (ub) ub.onclick = function () { buscando = false; navigator.geolocation && navigator.geolocation.getCurrentPosition(function () { estacionCercana(); }, function () { alert('Para ver la estación más cercana, permití el acceso a la ubicación en el navegador.'); }); };
-          box.style.cursor = 'pointer';
-          box.onclick = function (ev) { if (ev.target.closest('#mp-ub')) return; tocar("#vista-menu [onclick*=\"vista-telemetria\"]")(); };
-          return;
-        } catch (er) { }
-      }
-      box.innerHTML = '<div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> Estación más cercana</div><div class="ed">Sin datos de estaciones cercanas en este momento.</div></div>';
-    } finally { buscando = false; }
+  function pintarEstacion(e, d, pos) {
+    var box = document.getElementById('mp-est'); if (!box) return;
+    var f = function (v, n) { return v == null || isNaN(v) ? '--' : (+v).toFixed(n || 0); };
+    var prec = pos && pos.prec ? (pos.prec >= 1000 ? ' (ubicación aprox. ±' + Math.round(pos.prec / 1000) + ' km)' : '') : '';
+    box.innerHTML =
+      '<div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> ' + (pos ? 'Estación más cercana' : 'Estación de referencia') + '</div>' +
+      '<div class="tv">' + f(d.temp, 1) + '<small>°C</small></div>' +
+      '<div class="ed"><b style="color:#e2e8f0">' + e.nombre + '</b> · ' + (pos ? (e.km < 1 ? Math.round(e.km * 1000) + ' m' : f(e.km, e.km < 10 ? 1 : 0) + ' km') + ' de vos' + prec : 'sin tu ubicación') +
+      (d.hora ? ' · ' + d.hora : '') + (d.viejo ? ' · último dato guardado' : '') + '</div></div>' +
+      '<div class="vs"><span><em>Humedad</em><b>' + f(d.hr) + ' %</b></span><span><em>Viento</em><b>' + f(d.viento) + ' km/h</b></span><span><em>Lluvia hoy</em><b>' + f(d.lluvia, 1) + ' mm</b></span>' +
+      (pos ? '' : '<span style="grid-column:1/-1"><button type="button" class="ub" id="mp-ub"><i class="fa-solid fa-location-arrow"></i> Usar mi ubicación</button></span>') + '</div>';
+    var ub = document.getElementById('mp-ub');
+    if (ub) ub.onclick = function () {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(function (p) { estacionCercana(guardarPos(p)); afinarUbicacion(); },
+        function () { alert('Para ver la estación más cercana, permití el acceso a la ubicación en el navegador.'); }, { enableHighAccuracy: true, timeout: 15000 });
+    };
+    box.style.cursor = 'pointer';
+    box.onclick = function (ev) { if (ev.target.closest('#mp-ub')) return; tocar("#vista-menu [onclick*=\"vista-telemetria\"]")(); };
+    try { localStorage.setItem('mp_est_ult', JSON.stringify({ e: { nombre: e.nombre, km: e.km }, d: d, pos: pos, t: Date.now() })); } catch (x) { }
+  }
+  var turno = 0;
+  async function estacionCercana(posForzada) {
+    var box = document.getElementById('mp-est'); if (!box) return;
+    var mio = ++turno;
+    if (!posForzada) {                                       // al instante: lo último que se mostró
+      try { var u = JSON.parse(localStorage.getItem('mp_est_ult') || 'null'); if (u && Date.now() - u.t < 3600000 && !box.dataset.ok) pintarEstacion(u.e, u.d, u.pos); } catch (e) { }
+    }
+    var pos = posForzada || await posicionRapida();
+    if (!posForzada) afinarUbicacion();
+    var ref = pos || { lat: -27.17, lon: -65.50 };
+    var lista = todasLasEstaciones().concat(await estacionesDRH())
+      .map(function (e) { e.km = km(ref.lat, ref.lon, e.lat, e.lon); return e; }).sort(function (a, b) { return a.km - b.km; });
+    var cand = lista.slice(0, 6);                             // se consultan juntas; gana la más cercana que responda
+    var res = await Promise.all(cand.map(function (e) { return conTiempo(leerEstacion(e), 9000).then(function (d) { return d; }, function () { return null; }); }));
+    if (mio !== turno) return;                                // llegó una ubicación más precisa mientras tanto
+    for (var i = 0; i < cand.length; i++) {
+      if (res[i]) { box.dataset.ok = '1'; pintarEstacion(cand[i], res[i], pos); return; }
+    }
+    if (!box.dataset.ok) box.innerHTML = '<div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> Estación más cercana</div><div class="ed">Sin datos de estaciones cercanas en este momento.</div></div>';
   }
   async function rayosChip() {
     var c = document.getElementById('mp-rayos'); if (!c) return;
