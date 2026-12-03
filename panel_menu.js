@@ -308,7 +308,7 @@
           box.innerHTML =
             '<div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> ' + (pos ? 'Estación más cercana' : 'Estación de referencia') + '</div>' +
             '<div class="tv">' + f(d.temp, 1) + '<small>°C</small></div>' +
-            '<div class="ed"><b style="color:#e2e8f0">' + e.nombre + '</b> · ' + (pos ? f(e.km) + ' km de vos' : 'Monteros') + (d.hora ? ' · ' + d.hora : '') + (d.viejo ? ' · último dato guardado' : '') + '</div></div>' +
+            '<div class="ed"><b style="color:#e2e8f0">' + e.nombre + '</b> · ' + (pos ? f(e.km) + ' km de vos' : 'sin tu ubicación') + (d.hora ? ' · ' + d.hora : '') + (d.viejo ? ' · último dato guardado' : '') + '</div></div>' +
             '<div class="vs"><span><em>Humedad</em><b>' + f(d.hr) + ' %</b></span><span><em>Viento</em><b>' + f(d.viento) + ' km/h</b></span><span><em>Lluvia hoy</em><b>' + f(d.lluvia, 1) + ' mm</b></span>' +
             (pos ? '' : '<span style="grid-column:1/-1"><button type="button" class="ub" id="mp-ub"><i class="fa-solid fa-location-arrow"></i> Usar mi ubicación</button></span>') + '</div>';
           var ub = document.getElementById('mp-ub');
