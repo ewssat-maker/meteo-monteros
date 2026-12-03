@@ -89,19 +89,27 @@
   .pie { color:#64748b; font-size:11.5px; text-align:center; padding:6px 0 30px; }
   .entra { animation:entra .6s cubic-bezier(.2,.8,.2,1) both; }
   @keyframes entra { from { opacity:0; transform:perspective(900px) rotateX(-12deg) translateY(14px); } to { opacity:1; transform:none; } }
+  .velo { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:3000; padding:20px; text-align:center; }
+  .velo .cj { max-width:400px; width:100%; background:#0a140d; border:1px solid var(--borde); border-radius:18px; padding:24px; }
+  .velo h2 { margin:0 0 6px; font-size:18px; } .velo p { color:var(--sub); font-size:13px; margin:0 0 14px; }
+  .velo input { width:100%; margin-bottom:8px; padding:11px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:var(--txt); font-size:14px; }
+  .velo button { width:100%; padding:11px; border-radius:10px; border:0; background:var(--ac); color:#0b1a0b; font-weight:800; cursor:pointer; }
+  .velo .err { color:#fca5a5; font-size:12px; min-height:16px; margin-bottom:6px; } .velo a { color:var(--ac); }
   @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; } }
 </style>
 </head>
 <body>
+<div id="velo" class="velo"><div class="cj" id="velo-cj"><div class="cargando" style="justify-content:center"><span class="spin"></span>Verificando acceso…</div></div></div>
 <div class="tip" id="tip"></div>
 <div class="barra">
   <div class="logo"><i class="fa-solid fa-spray-can-sparkles"></i></div>
   <h1>Aplicación Precisa<small>Agro Inteligente · Clivanta360</small></h1>
   <div class="esp"></div>
+  <button class="btn" id="b-salir" title="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i></button>
   <a class="btn" href="index.html"><i class="fa-solid fa-chevron-left"></i>Panel</a>
 </div>
 
-<main>
+<main id="app" style="display:none">
   <div class="dos">
     <section class="caja entra">
       <div class="tit"><span class="ico"><i class="fa-solid fa-location-dot"></i></span><h2>Lote</h2>
@@ -206,7 +214,8 @@
   async function cargar() {
     $('estado').innerHTML = '<div class="cargando"><span class="spin"></span>Calculando pronóstico y ventanas…</div>';
     try {
-      var r = await fetch(BACK + '/api/aplicacion?lat=' + E.lat.toFixed(4) + '&lon=' + E.lon.toFixed(4), { cache: 'no-store' });
+      var r = await fetch(BACK + '/api/aplicacion?lat=' + E.lat.toFixed(4) + '&lon=' + E.lon.toFixed(4), { cache: 'no-store', headers: { Authorization: 'Bearer ' + (ls.get('metric_token') || '') } });
+      if (r.status === 401 || r.status === 403) { verificar(); return; }
       var d = await r.json();
       if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
       E.d = d;
@@ -305,9 +314,51 @@
       }).join('');
   }
 
-  iniciarMapa();
-  var u = null; try { u = JSON.parse(ls.get('mp_ap_ult') || 'null'); } catch (e) { }
-  if (u) elegir(u.lat, u.lon, u.nombre); else elegir(-27.17, -65.50, 'Monteros');
+  // ---------------------------------------------------------------- acceso: solo administrador
+  function velo(html) { $('velo').style.display = 'flex'; $('velo-cj').innerHTML = html; }
+  function pedirIngreso(msj) {
+    velo('<h2>🌱 Aplicación Precisa</h2><p>' + (msj || 'Módulo en prueba: acceso solo para el administrador.') + '</p>' +
+      '<form id="f"><input id="em" type="email" placeholder="Correo" autocomplete="username" required>' +
+      '<input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required>' +
+      '<div class="err" id="err"></div><button type="submit" id="ok">Ingresar</button></form><p style="margin:12px 0 0"><a href="index.html">‹ Volver al panel</a></p>');
+    $('em').value = ls.get('metric_email') || '';
+    $('f').onsubmit = async function (e) {
+      e.preventDefault(); $('err').textContent = ''; $('ok').disabled = true; $('ok').textContent = 'Ingresando…';
+      try {
+        var r = await fetch(BACK + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('em').value.trim(), password: $('pw').value }) });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.token) throw new Error(j.error || 'No se pudo ingresar');
+        ls.set('metric_token', j.token); ls.set('metric_email', $('em').value.trim()); verificar();
+      } catch (er) { $('err').textContent = er.message; $('ok').disabled = false; $('ok').textContent = 'Ingresar'; }
+    };
+  }
+  var arrancado = false;
+  async function verificar() {
+    var tk = ls.get('metric_token');
+    if (!tk) return pedirIngreso();
+    velo('<div class="cargando" style="justify-content:center"><span class="spin"></span>Verificando acceso…</div>');
+    try {
+      var r = await fetch(BACK + '/api/aplicacion/acceso', { headers: { Authorization: 'Bearer ' + tk }, cache: 'no-store' });
+      if (r.status === 401) { try { localStorage.removeItem('metric_token'); } catch (e) { } return pedirIngreso('Tu sesión venció. Ingresá de nuevo.'); }
+      if (r.status === 403) {
+        velo('<h2>Módulo en prueba</h2><p>Aplicación Precisa por ahora está disponible solo para el administrador de MetricPoint.</p><button id="otra">Ingresar con otra cuenta</button><p style="margin:12px 0 0"><a href="index.html">‹ Volver al panel</a></p>');
+        $('otra').onclick = function () { try { localStorage.removeItem('metric_token'); } catch (e) { } pedirIngreso(); };
+        return;
+      }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      $('velo').style.display = 'none'; $('app').style.display = '';
+      if (!arrancado) {
+        arrancado = true; iniciarMapa();
+        var u = null; try { u = JSON.parse(ls.get('mp_ap_ult') || 'null'); } catch (e) { }
+        if (u) elegir(u.lat, u.lon, u.nombre); else elegir(-27.17, -65.50, 'Monteros');
+      }
+    } catch (e) {
+      velo('<h2>No se pudo verificar el acceso</h2><p>' + esc(e.message) + '. El servidor puede estar iniciando: probá en un minuto.</p><button id="rei">Reintentar</button>');
+      $('rei').onclick = verificar;
+    }
+  }
+  $('b-salir').onclick = function () { try { localStorage.removeItem('metric_token'); } catch (e) { } location.reload(); };
+  verificar();
   document.addEventListener('touchstart', function (e) { if (!e.target.closest('#grilla')) $('tip').style.display = 'none'; }, { passive: true });
 })();
 </script>

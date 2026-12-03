@@ -169,7 +169,7 @@
       tiles: [
         { nm: 'Riego Inteligente', ds: 'Balance hídrico y decisión de riego', ico: 'fa-droplet', t: '#0ea5e9',
           ir: tocar(function () { return document.getElementById('riegoLiveCard') || document.getElementById('riegoLiveFlot'); }) },
-        { nm: 'Aplicación Precisa', ds: 'Ventanas para pre-emergentes según clima y malezas', ico: 'fa-spray-can-sparkles', t: '#a3e635', nuevo: true, ir: function () { location.href = 'aplicacion.html'; } },
+        { nm: 'Aplicación Precisa', ds: 'Ventanas para pre-emergentes según clima y malezas', ico: 'fa-spray-can-sparkles', t: '#a3e635', lock: true, ir: function () { location.href = 'aplicacion.html'; } },
         { nm: 'Próximamente', ds: 'Nuevos módulos para el productor', ico: 'fa-wheat-awn', t: '#84cc16', off: true }
       ] },
     { id: 'mineria', c: '#f59e0b', ico: 'fa-helmet-safety', tit: 'Minería Inteligente', sub: 'Rayos, semáforos y satélite para operaciones mineras',
