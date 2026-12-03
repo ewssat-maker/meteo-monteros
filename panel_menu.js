@@ -361,11 +361,16 @@
     var lista = todasLasEstaciones().concat(await estacionesDRH())
       .map(function (e) { e.km = km(ref.lat, ref.lon, e.lat, e.lon); return e; }).sort(function (a, b) { return a.km - b.km; });
     var cand = lista.slice(0, 6);                             // se consultan juntas; gana la más cercana que responda
-    var res = await Promise.all(cand.map(function (e) { return conTiempo(leerEstacion(e), 9000).then(function (d) { return d; }, function () { return null; }); }));
+    var res = await Promise.all(cand.map(function (e) { return conTiempo(leerEstacion(e), 12000).then(function (d) { return d; }, function () { return null; }); }));
     if (mio !== turno) return;                                // llegó una ubicación más precisa mientras tanto
+    // gana la más cercana; una estación con datos completos (humedad y viento) se prefiere si está a menos de 3 km más
+    var mejor = -1, pm = 1e9;
     for (var i = 0; i < cand.length; i++) {
-      if (res[i]) { box.dataset.ok = '1'; pintarEstacion(cand[i], res[i], pos); return; }
+      if (!res[i]) continue;
+      var p = cand[i].km + (res[i].hr == null ? 3 : 0);
+      if (p < pm) { pm = p; mejor = i; }
     }
+    if (mejor >= 0) { box.dataset.ok = '1'; pintarEstacion(cand[mejor], res[mejor], pos); return; }
     if (!box.dataset.ok) box.innerHTML = '<div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> Estación más cercana</div><div class="ed">Sin datos de estaciones cercanas en este momento.</div></div>';
   }
   async function rayosChip() {
