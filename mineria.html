@@ -194,6 +194,7 @@
         <span><i class="p" style="background:#f97316"></i>&lt; 30 min</span><span><i class="p" style="background:#991b1b"></i>&lt; 60 min</span>
         <span style="margin-left:auto">Anillos del sitio: 10 · 20 · 40 km</span>
       </div>
+      <div id="ley-capa" style="display:none;margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid rgba(245,158,11,.4);background:rgba(245,158,11,.08);font-size:12.5px"></div>
     </section>
 
     <section class="caja entra" id="rayos">
@@ -687,10 +688,33 @@
           alert(!E.sat ? 'Las capas satelitales todavía se están procesando (1-3 min).' : err ? 'No se pudo generar esta capa: ' + err : 'Esta capa no está disponible para el sitio.');
         }
       }
-      else if (typeof url === 'object' && url.png) { E.geeSel = c; E.capaGee = L.imageOverlay(url.png, url.bounds, { opacity: c === 'color' ? 1 : .85, attribution: 'Google Earth Engine' }).addTo(E.mapa); }
+      else if (typeof url === 'object' && url.png) {
+        E.geeSel = c;
+        E.capaGee = L.layerGroup([
+          L.imageOverlay(url.png, url.bounds, { opacity: c === 'color' ? 1 : .9, attribution: 'Google Earth Engine' }),
+          L.rectangle(url.bounds, { color: '#f59e0b', weight: 1.5, dashArray: '6 5', fill: false, interactive: false })
+        ]).addTo(E.mapa);
+        if (!refrescar) E.mapa.fitBounds(url.bounds, { padding: [10, 10] });
+      }
       else { E.geeSel = c; E.capaGee = L.tileLayer(url, { opacity: c === 'color' ? 1 : .85, maxZoom: 18, attribution: 'Google Earth Engine' }).addTo(E.mapa); }
     }
     [].forEach.call(document.querySelectorAll('#capas button[data-c]:not([data-c="rayos"])'), function (b) { b.classList.toggle('on', b.dataset.c === E.geeSel); });
+    leyenda();
+  }
+
+  function leyenda() {
+    var el = $('ley-capa'); if (!el) return;
+    var c = E.geeSel, S = E.sat || {};
+    if (!c) { el.style.display = 'none'; return; }
+    var sw = function (col) { return '<i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:' + col + ';vertical-align:-2px;margin-right:4px"></i>'; };
+    var t = {
+      color: '<b>Color real</b> · Sentinel-2' + (S.color_fecha ? ' del ' + S.color_fecha : '') + '. El recuadro naranja marca el área analizada.',
+      nieve: '<b>Nieve</b> ' + sw('#ffffff') + 'cubierta (MODIS) · ' + ((S.nieve || {}).pct ? r0(S.nieve.pct, 1) + ' % del radio' : 'no se detectó nieve en el área') + ((S.nieve || {}).fecha ? ' · ' + S.nieve.fecha : ''),
+      agua: '<b>Agua y salmuera</b> ' + sw('#22d3ee') + 'piletas y lagunas · ' + ((S.agua || {}).actual_km2 != null ? r0(S.agua.actual_km2, 2) + ' km² en el radio' : 'sin datos'),
+      vegas: '<b>Vegas</b> ' + sw('#15803d') + 'más verde ' + sw('#f8fafc') + 'igual ' + sw('#b91c1c') + 'más seca que 2019-2023' + ((S.vegas || {}).ha_actual != null ? ' · ' + r0(S.vegas.ha_actual) + ' ha verdes' : ''),
+      cambios: '<b>Cambios de superficie</b> ' + sw('#dc2626') + 'más reflectivo ' + sw('#2563eb') + 'menos reflectivo (últimas 2 semanas) · ' + ((S.cambios || {}).pct != null ? r0(S.cambios.pct, 1) + ' % del área' : '')
+    }[c] || '';
+    el.innerHTML = t; el.style.display = '';
   }
 
   // ---------------------------------------------------------------- historial y sitios propios
