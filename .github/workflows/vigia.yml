@@ -1,0 +1,97 @@
+# Vigía externo de MetricPoint: cada 15 minutos consulta el servidor desde GitHub (fuera de Render).
+# Si el servidor no responde, o el vigía interno informa un estado crítico, abre un aviso (issue) en este repositorio:
+# GitHub manda un correo al dueño del repositorio. Cuando todo vuelve a la normalidad, comenta "recuperado" y lo cierra.
+name: Vigía externo
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: vigia
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Consultar el estado del servidor
+        id: salud
+        run: |
+          URL="https://metricmoisture-backend.onrender.com/api/salud"
+          codigo=000
+          for intento in 1 2 3; do
+            codigo=$(curl -s -o salud.json -w "%{http_code}" --max-time 60 "$URL" || echo 000)
+            [ "$codigo" = "200" ] && break
+            sleep 60
+          done
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          if [ "$codigo" != "200" ]; then
+            echo "estado=caido" >> "$GITHUB_OUTPUT"
+            echo "detalle=El servidor no respondió en 3 intentos (último código HTTP $codigo)." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          estado=$(jq -r '.estado' salud.json)
+          atrasado=$(jq -r '.vigia_atrasado' salud.json)
+          fallas=$(jq -r '[.componentes | to_entries[] | select(.value.estado=="falla") | "- " + .value.nombre + ": " + .value.detalle] | join("\n")' salud.json)
+          if [ "$estado" = "critico" ]; then
+            echo "estado=critico" >> "$GITHUB_OUTPUT"
+          elif [ "$atrasado" = "true" ]; then
+            echo "estado=vigia_detenido" >> "$GITHUB_OUTPUT"
+            fallas="El servidor responde, pero el vigía interno no revisa hace más de 15 minutos (sus procesos de fondo pueden estar detenidos)."
+          else
+            echo "estado=ok" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "detalle<<FIN"
+            echo "$fallas"
+            echo "FIN"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Abrir, actualizar o cerrar el aviso
+        uses: actions/github-script@v7
+        env:
+          ESTADO: ${{ steps.salud.outputs.estado }}
+          DETALLE: ${{ steps.salud.outputs.detalle }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const estado = process.env.ESTADO, detalle = process.env.DETALLE || '';
+            const hora = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: 'vigia' });
+            } catch (e) {
+              await github.rest.issues.createLabel({ owner, repo, name: 'vigia', color: 'd73a4a', description: 'Avisos automáticos del vigía de MetricPoint' });
+            }
+            const abiertos = (await github.rest.issues.listForRepo({ owner, repo, labels: 'vigia', state: 'open' })).data;
+            const titulos = {
+              caido: '🚨 MetricPoint: el servidor no responde',
+              critico: '⚠️ MetricPoint: falla en el sistema',
+              vigia_detenido: '⚠️ MetricPoint: el vigía interno no está revisando'
+            };
+            if (estado === 'ok') {
+              for (const i of abiertos) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: i.number, body: `✅ Recuperado (${hora}). El sistema volvió a estar en orden.` });
+                await github.rest.issues.update({ owner, repo, issue_number: i.number, state: 'closed' });
+              }
+              return;
+            }
+            const cuerpo = `**${titulos[estado]}** · ${hora}\n\n${detalle}\n\n` +
+              `Estado completo: https://metricmoisture-backend.onrender.com/api/salud\n` +
+              `Panel de Render: https://dashboard.render.com\n\n@${owner}`;
+            const mismo = abiertos.find(i => i.title === titulos[estado]);
+            if (mismo) {
+              // ya avisado: solo se agrega una línea cada hora como máximo para no llenar el correo
+              const coms = (await github.rest.issues.listComments({ owner, repo, issue_number: mismo.number, per_page: 100 })).data;
+              const ult = coms.length ? new Date(coms[coms.length - 1].created_at) : new Date(mismo.created_at);
+              if (Date.now() - ult.getTime() > 60 * 60 * 1000) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: mismo.number, body: `Sigue el problema (${hora}).\n\n${detalle}` });
+              }
+              return;
+            }
+            await github.rest.issues.create({ owner, repo, title: titulos[estado], body: cuerpo, labels: ['vigia'] });

@@ -139,6 +139,21 @@
 
     <!-- ============ SISTEMA ============ -->
     <section id="tab-sistema" class="hidden space-y-3">
+      <div id="vig" class="bg-slate-900 border border-slate-700 rounded-2xl p-4 text-xs text-slate-300">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <p class="font-black text-sm"><i class="fa-solid fa-heart-pulse mr-1 text-emerald-400"></i>Vigía del sistema</p>
+          <span id="vig-gral" class="rounded-full px-2 py-0.5 text-[10px] font-black bg-slate-700">…</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mb-2">Revisa cada 5 minutos estaciones, radar, rayos e informes; corrige solo lo que puede y te avisa al celular cuando algo falla y cuando se recupera.</p>
+        <div id="vig-comp" class="space-y-1"></div>
+        <div class="grid grid-cols-3 gap-2 mt-3">
+          <button id="vig-sub" class="btn bg-emerald-700 text-white rounded-lg py-2 text-[11px] font-bold"><i class="fa-solid fa-bell mr-1"></i>Avisarme en este dispositivo</button>
+          <button id="vig-prueba" class="btn bg-sky-700 text-white rounded-lg py-2 text-[11px] font-bold"><i class="fa-solid fa-paper-plane mr-1"></i>Probar aviso</button>
+          <button id="vig-rev" class="btn bg-slate-700 text-white rounded-lg py-2 text-[11px] font-bold"><i class="fa-solid fa-rotate mr-1"></i>Revisar ahora</button>
+        </div>
+        <p id="vig-msg" class="text-[11px] text-slate-300 mt-2"></p>
+        <div id="vig-hist" class="mt-2 space-y-1 text-[11px]"></div>
+      </div>
       <div id="sis" class="bg-slate-900 border border-slate-700 rounded-2xl p-4 text-xs text-slate-300">Cargando…</div>
     </section>
   </div>
@@ -484,7 +499,56 @@ async function cargarSol(silencioso) {
 }
 
 // ---------------------------------------------------------------- sistema
+// ---------------------------------------------------------------- vigía del sistema
+const VCOL = { ok: 'bg-emerald-600', degradado: 'bg-amber-500', falla: 'bg-red-600', critico: 'bg-red-600' };
+const VTXT = { ok: 'OK', degradado: 'Atención', falla: 'Falla', critico: 'Crítico' };
+async function cargarVigia() {
+  const r = await fetch(BASE + '/api/salud', { cache: 'no-store' });
+  const d = await r.json();
+  $('vig-gral').className = 'rounded-full px-2 py-0.5 text-[10px] font-black text-white ' + (VCOL[d.estado] || 'bg-slate-600');
+  $('vig-gral').textContent = (VTXT[d.estado] || d.estado) + (d.vigia_atrasado ? ' · vigía sin revisar' : '');
+  const c = d.componentes || {};
+  $('vig-comp').innerHTML = Object.keys(c).length ? Object.values(c).map(x => `<div class="flex items-start gap-2 border-t border-slate-800 pt-1">
+      <span class="mt-0.5 shrink-0 rounded px-1.5 text-[10px] font-black text-white ${VCOL[x.estado] || 'bg-slate-600'}">${VTXT[x.estado] || esc(x.estado)}</span>
+      <span><b class="text-slate-200">${esc(x.nombre)}</b> · ${esc(x.detalle)}</span></div>`).join('')
+    : '<p class="text-slate-500">Todavía no hay revisiones (la primera corre 2 minutos después de arrancar el servidor).</p>';
+}
+async function suscripcionPush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('Este navegador no admite notificaciones push.');
+  const permiso = await Notification.requestPermission();
+  if (permiso !== 'granted') throw new Error('Tenés que permitir las notificaciones de este sitio.');
+  const reg = await navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready);
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const k = await (await fetch(BASE + '/api/push/clave')).json();
+    const b = atob(k.publicKey.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - k.publicKey.length % 4) % 4));
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(b, ch => ch.charCodeAt(0)) });
+  }
+  return sub.toJSON();
+}
+$('vig-sub').onclick = async () => {
+  $('vig-msg').textContent = 'Registrando este dispositivo…';
+  try { const d = await api('/api/vigia/suscribir', { subscription: await suscripcionPush() }); $('vig-msg').textContent = `Listo: ${d.dispositivos} dispositivo(s) reciben los avisos del sistema. Probá con «Probar aviso».`; }
+  catch (e) { $('vig-msg').textContent = 'No se pudo: ' + e.message; }
+};
+$('vig-prueba').onclick = async () => {
+  try { const d = await api('/api/vigia/probar', {}); $('vig-msg').textContent = d.enviados ? `Aviso enviado a ${d.enviados} dispositivo(s).` : 'No se envió: ' + ((d.errores || []).join(' · ') || 'sin dispositivos'); }
+  catch (e) { $('vig-msg').textContent = e.message; }
+};
+$('vig-rev').onclick = async () => {
+  $('vig-msg').textContent = 'Revisando…';
+  try {
+    const d = await api('/api/vigia/revisar');
+    const cor = d.correcciones && Object.keys(d.correcciones).length ? ' Correcciones: ' + Object.values(d.correcciones).join(' · ') : '';
+    $('vig-msg').textContent = 'Revisión hecha. ' + (d.dispositivos_registrados || 0) + ' dispositivo(s) registrados para avisos.' + cor;
+    $('vig-hist').innerHTML = (d.historial || []).length ? '<p class="font-bold text-slate-200 mt-2">Historial</p>' + d.historial.map(h =>
+      `<div class="border-t border-slate-800 pt-1"><span class="text-slate-500">${esc(h.cuando)}</span> · <b>${esc(h.componente)}</b> · ${esc(h.evento)} — ${esc(h.detalle)}</div>`).join('') : '';
+    await cargarVigia();
+  } catch (e) { $('vig-msg').textContent = e.message; }
+};
+
 async function cargarSistema() {
+  cargarVigia().catch(e => { $('vig-comp').textContent = 'No se pudo leer el estado: ' + e.message; });
   const d = await api('/api/admin/sistema');
   const barra = d.bd_pct != null ? `<div class="h-2 bg-slate-800 rounded-full overflow-hidden mt-1"><div class="h-full ${d.bd_pct > 80 ? 'bg-red-500' : d.bd_pct > 50 ? 'bg-amber-400' : 'bg-emerald-500'}" style="width:${Math.min(100, d.bd_pct)}%"></div></div>` : '';
   $('sis').innerHTML = `<p class="font-black text-sm mb-2">Estado del sistema</p>
