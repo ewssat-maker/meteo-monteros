@@ -1497,6 +1497,36 @@
             circulo.addTo(mapRadar);
             SIN_RADAR[code] = { circulo, desde: r.registro ? new Date(r.registro.observation_time) : null };
         }
+        // Imagen del mismo radar desde el visor oficial del SINARAME (Recursos Hídricos) cuando WebMet no lo entrega
+        const REEMP = {};                                                   // code -> {capa, info, t}
+        const REEMP_MAX_MIN = 70;                                           // más vieja que esto no sirve como reemplazo
+        async function pedirReemplazo(code) {
+            const x = REEMP[code] || (REEMP[code] = { capa: null, info: null, t: 0, pidiendo: false });
+            if (x.pidiendo || (x.t && Date.now() - x.t < 4 * 60000)) return;
+            x.pidiendo = true;
+            try {
+                const r = await fetch(`https://metricmoisture-backend.onrender.com/api/radar_sinarame/${code}/ultima`);
+                const d = await r.json();
+                x.t = Date.now();
+                if (!r.ok || !d.url || d.edad_min > REEMP_MAX_MIN || !RADARES[code].activo || !radarCaido(code)) { quitarReemplazo(code, true); return; }
+                if (!x.info || x.info.url !== d.url) {
+                    const nueva = L.imageOverlay(d.url, d.bounds, { pane: 'radarPane', opacity: radarOpacidad, interactive: false }).addTo(mapRadar);
+                    if (x.capa) mapRadar.removeLayer(x.capa);
+                    x.capa = nueva;
+                }
+                x.info = d;
+                avisoExterno(true);
+            } catch (e) { console.warn('Respaldo SINARAME', code, e.message); }
+            finally { x.pidiendo = false; }
+        }
+        function quitarReemplazo(code, mantenerPedido) {
+            const x = REEMP[code]; if (!x) return;
+            if (x.capa) { try { mapRadar.removeLayer(x.capa); } catch (e) { } }
+            x.capa = null; x.info = null;
+            if (!mantenerPedido) { delete REEMP[code]; ocultarSimple(code, false); }      // vuelve a verse la imagen de WebMet
+        }
+        const reemplazado = c => !!(REEMP[c] && REEMP[c].capa && REEMP[c].info);
+
         // Estimación satelital dentro de la zona sin radar (GOES-19 infrarrojo + rayos, calibrada con pluviómetros)
         const SAT = { capa: null, pidiendo: false, t: 0, info: null };
         async function capaSatelital() {
@@ -1567,9 +1597,29 @@
             const caidos = act.filter(radarCaido);
             Object.keys(SIN_RADAR).forEach(c => { if (!RADARES[c].activo || !radarCaido(c)) quitarSinRadar(c); });
             if (!Object.keys(SIN_RADAR).length && SAT.capa) capaSatelital();
+            Object.keys(REEMP).forEach(c => { if (!RADARES[c].activo || !radarCaido(c)) quitarReemplazo(c); });
+            caidos.forEach(c => pedirReemplazo(c));
+            // 1) Si el visor del SINARAME tiene la imagen del mismo radar, se usa esa (sin zona gris ni satélite)
+            const conReemplazo = caidos.filter(reemplazado);
+            conReemplazo.forEach(c => { ocultarSimple(c, true); if (SIN_RADAR[c]) { try { mapRadar.removeLayer(SIN_RADAR[c].circulo); } catch (e) { } delete SIN_RADAR[c]; ocultarSimple(c, true); } });
+            const sinReemplazo = caidos.filter(c => !reemplazado(c));
+            if (conReemplazo.length && !sinReemplazo.length) {
+                const hh = iso => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+                el.textContent = '⚠ ' + conReemplazo.map(c => `${c} ${RADAR_NOMBRE[c] || ''}`).join(' y ') + ' no llega por WebMet. Se muestra la imagen del mismo radar ' +
+                    'desde el visor oficial del SINARAME (Subsecretaría de Recursos Hídricos): ' +
+                    conReemplazo.map(c => `imagen de las ${hh(REEMP[c].info.hora)} (hace ${REEMP[c].info.edad_min} min)`).join(', ') +
+                    '. Tiene unos 20-30 min de demora y usa la escala de colores del SINARAME. Vuelve a la normal sola cuando WebMet responda.';
+                el.classList.remove('hidden');
+                desactivarRespaldoSMN();
+                if (!Object.keys(SIN_RADAR).length && SAT.capa) capaSatelital();
+                if (Object.keys(RADARES).some(c => RADARES[c].auto)) Object.keys(RADARES).forEach(c => {
+                    if (RADARES[c].auto) { RADARES[c].auto = false; const k = document.getElementById('chk-' + c); if (k) k.checked = false; toggleRadar(c, false); }
+                });
+                return;
+            }
             if (caidos.length && (!caido || Object.keys(RADARES).some(c => !RADARES[c].activo && !RADARES[c].fallo))) {
                 const vecinos = new Set();
-                caidos.forEach(c => { marcarSinRadar(c); encenderVecinos(c).forEach(v => vecinos.add(v)); });
+                sinReemplazo.forEach(c => { marcarSinRadar(c); encenderVecinos(c).forEach(v => vecinos.add(v)); });
                 if (vecinos.size) {
                     const hh = d => d ? d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : '';
                     const txt = caidos.map(c => `${c} ${RADAR_NOMBRE[c] || ''}` + (SIN_RADAR[c] && SIN_RADAR[c].desde ? ` (sin imágenes desde las ${hh(SIN_RADAR[c].desde)})` : '')).join(' y ');
@@ -1613,7 +1663,8 @@
         let RA = null;
         function ocultarSimple(code, ocultar) {
             const r = RADARES[code]; if (!r) return;
-            if (typeof SIN_RADAR !== 'undefined' && SIN_RADAR[code]) ocultar = true;      // radar fuera de servicio: su imagen vieja nunca se muestra
+            if (typeof SIN_RADAR !== 'undefined' && SIN_RADAR[code]) ocultar = true;
+            if (typeof REEMP !== 'undefined' && REEMP[code] && REEMP[code].capa) ocultar = true;      // radar fuera de servicio: su imagen vieja nunca se muestra
             r.oculto = ocultar;
             if (r.capa) r.capa.setOpacity(ocultar ? 0 : radarOpacidad);
         }
@@ -1623,6 +1674,7 @@
             if (manual) r.auto = false;
             r.activo = activo;
             if (!activo && SIN_RADAR[code]) { try { mapRadar.removeLayer(SIN_RADAR[code].circulo); } catch (e) { } delete SIN_RADAR[code]; }
+            if (!activo && typeof REEMP !== 'undefined' && REEMP[code]) quitarReemplazo(code);
             actualizarLeyenda();
             if (!activo) {
                 if (r.capa) mapRadar.removeLayer(r.capa);
@@ -1642,6 +1694,7 @@
             radarOpacidad = valor / 100;
             Object.values(RADARES).forEach(r => { if (r.capa && !r.oculto) r.capa.setOpacity(RESPALDO.activo ? 0 : radarOpacidad); });
             Object.values(RESPALDO.capas).forEach(c => c.setOpacity(radarOpacidad));
+            Object.values(REEMP).forEach(x => { if (x.capa) x.capa.setOpacity(radarOpacidad); });
             if (RA) RA.setOpacidad();
         }
 
