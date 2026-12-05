@@ -1684,7 +1684,7 @@
                 RA = RadarAnim.crear({
                     map: mapRadar, pane: 'radarPane', contenedor: document.getElementById('radar-anim'),
                     backend: RADAR_PROXY, webmet: RADAR_WEBMET,
-                    activos: () => Object.keys(RADARES).filter(c => RADARES[c].activo),
+                    activos: () => { const a = Object.keys(RADARES).filter(c => RADARES[c].activo); const v = a.filter(c => !radarCaido(c)); return v.length ? v : a; },   // un radar caído no entra a la animación
                     campo: () => RADAR_CAMPO, opacidad: () => radarOpacidad, respaldoActivo, ocultarSimple
                 });
             } catch (e) {
