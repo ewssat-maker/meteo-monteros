@@ -1501,7 +1501,7 @@
             const x = SIN_RADAR[code]; if (!x) return;
             try { mapRadar.removeLayer(x.circulo); } catch (e) { }
             delete SIN_RADAR[code];
-            ocultarSimple(code, false);
+            ocultarSimple(code, false);      // (ya no está en SIN_RADAR: se puede volver a mostrar)
             // se apagan los vecinos que se encendieron solos (si nadie más los necesita)
             if (!Object.keys(SIN_RADAR).length) Object.keys(RADARES).forEach(c => {
                 if (RADARES[c].auto) { RADARES[c].auto = false; const k = document.getElementById('chk-' + c); if (k) k.checked = false; toggleRadar(c, false); }
@@ -1580,6 +1580,7 @@
         let RA = null;
         function ocultarSimple(code, ocultar) {
             const r = RADARES[code]; if (!r) return;
+            if (typeof SIN_RADAR !== 'undefined' && SIN_RADAR[code]) ocultar = true;      // radar fuera de servicio: su imagen vieja nunca se muestra
             r.oculto = ocultar;
             if (r.capa) r.capa.setOpacity(ocultar ? 0 : radarOpacidad);
         }
