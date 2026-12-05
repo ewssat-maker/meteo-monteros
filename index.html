@@ -1497,6 +1497,37 @@
             circulo.addTo(mapRadar);
             SIN_RADAR[code] = { circulo, desde: r.registro ? new Date(r.registro.observation_time) : null };
         }
+        // Estimación satelital dentro de la zona sin radar (GOES-19 infrarrojo + rayos, calibrada con pluviómetros)
+        const SAT = { capa: null, pidiendo: false, t: 0, info: null };
+        async function capaSatelital() {
+            const caidos = Object.keys(SIN_RADAR);
+            if (!caidos.length || !mapRadar) { if (SAT.capa) { try { mapRadar.removeLayer(SAT.capa); } catch (e) { } SAT.capa = null; SAT.info = null; } return; }
+            if (SAT.pidiendo || (SAT.capa && Date.now() - SAT.t < 5 * 60000)) return;
+            SAT.pidiendo = true;
+            try {
+                const c = s => { const x = radarSitio(s); return x ? `${x.lat.toFixed(3)},${x.lon.toFixed(3)},${Math.round(x.km)}` : null; };
+                const inc = caidos.map(c).filter(Boolean).join(';');
+                const exc = Object.keys(RADARES).filter(k => RADARES[k].activo && !radarCaido(k)).map(c).filter(Boolean).join(';');
+                const r = await fetch(`https://metricmoisture-backend.onrender.com/api/satlluvia?incluir=${encodeURIComponent(inc)}&excluir=${encodeURIComponent(exc)}`);
+                const d = await r.json();
+                if (!r.ok || !d.png) throw new Error(d.error || 'HTTP ' + r.status);
+                if (!Object.keys(SIN_RADAR).length) return;
+                if (!mapRadar.getPane('satLluviaPane')) { const p = mapRadar.createPane('satLluviaPane'); p.style.zIndex = 395; p.style.pointerEvents = 'none'; }
+                const nueva = L.imageOverlay(d.png, d.bounds, { pane: 'satLluviaPane', opacity: 0.85 }).addTo(mapRadar);
+                if (SAT.capa) mapRadar.removeLayer(SAT.capa);
+                SAT.capa = nueva; SAT.t = Date.now(); SAT.info = d;
+                avisoExterno(true);
+            } catch (e) { console.warn('Estimación satelital:', e.message); }
+            finally { SAT.pidiendo = false; }
+        }
+        function textoSatelital() {
+            const d = SAT.info; if (!d) return '';
+            const h = new Date(d.hora).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+            const cal = d.calibracion && d.calibracion.n >= 5 ? `, calibrada con ${d.calibracion.n} pluviómetros` : ', todavía sin calibrar con pluviómetros';
+            return ` Dentro del área gris se muestra una ESTIMACIÓN SATELITAL de lluvia (GOES-19 infrarrojo + rayos${cal}; imagen de las ${h}): ` +
+                `orientativa, menos precisa que un radar — celeste débil, azul 2 mm/h, verde 5, amarillo 10, naranja 20, rojo 35+.`;
+        }
+
         function quitarSinRadar(code) {
             const x = SIN_RADAR[code]; if (!x) return;
             try { mapRadar.removeLayer(x.circulo); } catch (e) { }
@@ -1535,6 +1566,7 @@
             // Caída parcial: algún radar activo no responde y otro sí -> mosaico con los vecinos y zona rayada
             const caidos = act.filter(radarCaido);
             Object.keys(SIN_RADAR).forEach(c => { if (!RADARES[c].activo || !radarCaido(c)) quitarSinRadar(c); });
+            if (!Object.keys(SIN_RADAR).length && SAT.capa) capaSatelital();
             if (caidos.length && (!caido || Object.keys(RADARES).some(c => !RADARES[c].activo && !RADARES[c].fallo))) {
                 const vecinos = new Set();
                 caidos.forEach(c => { marcarSinRadar(c); encenderVecinos(c).forEach(v => vecinos.add(v)); });
@@ -1543,9 +1575,10 @@
                     const txt = caidos.map(c => `${c} ${RADAR_NOMBRE[c] || ''}` + (SIN_RADAR[c] && SIN_RADAR[c].desde ? ` (sin imágenes desde las ${hh(SIN_RADAR[c].desde)})` : '')).join(' y ');
                     el.textContent = `⚠ Radar ${txt} fuera de servicio en la red nacional (WebMet/SMN): no depende de MetricPoint. ` +
                         `Para cubrir la zona se muestran ${[...vecinos].map(v => `${v} ${RADAR_NOMBRE[v] || ''}`).join(' y ')}. ` +
-                        `El área gris rayada queda sin cobertura de radar: ahí no se puede asegurar si llueve o no; consultá las estaciones. Vuelve a la normalidad sola.`;
+                        `El área gris queda sin cobertura de radar.` + (SAT.info ? textoSatelital() : ' Consultá las estaciones.') + ` Vuelve a la normalidad sola.`;
                     el.classList.remove('hidden');
                     desactivarRespaldoSMN();
+                    capaSatelital();
                     return;
                 }
             }
