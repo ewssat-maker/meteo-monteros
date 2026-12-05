@@ -1519,8 +1519,54 @@
             } catch (e) { console.warn('Respaldo SINARAME', code, e.message); }
             finally { x.pidiendo = false; }
         }
+        // Animación de las últimas 6 imágenes del SINARAME (en el lugar del radar caído)
+        const ANIM_SIN = { timer: null, i: 0, cuadros: {}, t: 0 };
+        async function cargarCuadrosSinarame() {
+            const codes = Object.keys(REEMP).filter(reemplazado);
+            if (!codes.length || Date.now() - ANIM_SIN.t < 4 * 60000) return;
+            ANIM_SIN.t = Date.now();
+            for (const c of codes) {
+                try {
+                    const d = await (await fetch(`https://metricmoisture-backend.onrender.com/api/radar_sinarame/${c}/cuadros?n=6`)).json();
+                    if (d.cuadros && d.cuadros.length) {
+                        ANIM_SIN.cuadros[c] = d.cuadros;
+                        d.cuadros.forEach(q => { const im = new Image(); im.src = q.url; });          // precarga
+                    }
+                } catch (e) { console.warn('Cuadros SINARAME', c, e.message); }
+            }
+        }
+        function animarSinarame(btn) {
+            if (ANIM_SIN.timer) { pararAnimSinarame(); return; }
+            const codes = Object.keys(ANIM_SIN.cuadros).filter(c => reemplazado(c));
+            if (!codes.length) { cargarCuadrosSinarame().then(() => { if (Object.keys(ANIM_SIN.cuadros).length) animarSinarame(btn); }); return; }
+            const n = Math.max(...codes.map(c => ANIM_SIN.cuadros[c].length));
+            ANIM_SIN.i = 0;
+            const paso = () => {
+                const hh = iso => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+                let txt = '';
+                codes.forEach(c => {
+                    const l = ANIM_SIN.cuadros[c], q = l[Math.min(ANIM_SIN.i, l.length - 1)];
+                    if (REEMP[c] && REEMP[c].capa) REEMP[c].capa.setUrl(q.url);
+                    txt = hh(q.hora);
+                });
+                const et = document.getElementById('anim-sin-hora'); if (et) et.textContent = `${txt} (${ANIM_SIN.i + 1}/${n})`;
+                ANIM_SIN.i = (ANIM_SIN.i + 1) % n;
+            };
+            paso();
+            ANIM_SIN.timer = setInterval(paso, 800);
+            if (btn) btn.textContent = '⏸ Pausar';
+        }
+        function pararAnimSinarame() {
+            if (ANIM_SIN.timer) clearInterval(ANIM_SIN.timer);
+            ANIM_SIN.timer = null;
+            Object.keys(REEMP).forEach(c => { const x = REEMP[c]; if (x && x.capa && x.info) x.capa.setUrl(x.info.url); });   // vuelve a la última
+            const b = document.getElementById('anim-sin-btn'); if (b) b.textContent = '▶ Animar últimas 6';
+            const et = document.getElementById('anim-sin-hora'); if (et) et.textContent = '';
+        }
+
         function quitarReemplazo(code, mantenerPedido) {
             const x = REEMP[code]; if (!x) return;
+            if (!mantenerPedido) { pararAnimSinarame(); delete ANIM_SIN.cuadros[code]; }
             if (x.capa) { try { mapRadar.removeLayer(x.capa); } catch (e) { } }
             x.capa = null; x.info = null;
             if (!mantenerPedido) { delete REEMP[code]; ocultarSimple(code, false); }      // vuelve a verse la imagen de WebMet
@@ -1605,10 +1651,19 @@
             const sinReemplazo = caidos.filter(c => !reemplazado(c));
             if (conReemplazo.length && !sinReemplazo.length) {
                 const hh = iso => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
-                el.textContent = '⚠ ' + conReemplazo.map(c => `${c} ${RADAR_NOMBRE[c] || ''}`).join(' y ') + ' no llega por WebMet. Se muestra la imagen del mismo radar ' +
+                if (!ANIM_SIN.timer) el.textContent = '⚠ ' + conReemplazo.map(c => `${c} ${RADAR_NOMBRE[c] || ''}`).join(' y ') + ' no llega por WebMet. Se muestra la imagen del mismo radar ' +
                     'desde el visor oficial del SINARAME (Subsecretaría de Recursos Hídricos): ' +
                     conReemplazo.map(c => `imagen de las ${hh(REEMP[c].info.hora)} (hace ${REEMP[c].info.edad_min} min)`).join(', ') +
-                    '. Tiene unos 20-30 min de demora y usa la escala de colores del SINARAME. Vuelve a la normal sola cuando WebMet responda.';
+                    '. Tiene unos 20-30 min de demora y usa la escala de colores del SINARAME. Vuelve a la normal sola cuando WebMet responda. ';
+                if (!ANIM_SIN.timer) {
+                    const b = document.createElement('button');
+                    b.id = 'anim-sin-btn'; b.type = 'button'; b.textContent = '▶ Animar últimas 6';
+                    b.style.cssText = 'margin-top:6px;padding:4px 10px;border-radius:8px;border:1px solid rgba(253,230,138,.6);background:rgba(245,158,11,.25);color:#fde68a;font-weight:700;font-size:11px;cursor:pointer';
+                    b.onclick = () => animarSinarame(b);
+                    const h = document.createElement('span'); h.id = 'anim-sin-hora'; h.style.cssText = 'margin-left:8px;font-family:monospace';
+                    el.appendChild(document.createElement('br')); el.appendChild(b); el.appendChild(h);
+                }
+                cargarCuadrosSinarame();
                 el.classList.remove('hidden');
                 desactivarRespaldoSMN();
                 if (!Object.keys(SIN_RADAR).length && SAT.capa) capaSatelital();
