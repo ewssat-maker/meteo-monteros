@@ -446,21 +446,21 @@
                     <div class="px-3 pb-2 pt-2 flex flex-col gap-2 border-t border-slate-700/50">
                         <div class="flex justify-between items-center">
                             <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                                <input type="checkbox" id="chk-RMA11" onchange="toggleRadar('RMA11', this.checked)" class="accent-sky-500 w-4 h-4">
+                                <input type="checkbox" id="chk-RMA11" onchange="toggleRadar('RMA11', this.checked, true)" class="accent-sky-500 w-4 h-4">
                                 <span class="font-bold">Termas de Río Hondo</span>
                             </label>
                             <span id="rad-estado-RMA11" class="text-[9px] font-mono text-slate-400">Inactivo</span>
                         </div>
                         <div class="flex justify-between items-center border-t border-slate-700/50 pt-2">
                             <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                                <input type="checkbox" id="chk-RMA20" onchange="toggleRadar('RMA20', this.checked)" class="accent-sky-500 w-4 h-4">
+                                <input type="checkbox" id="chk-RMA20" onchange="toggleRadar('RMA20', this.checked, true)" class="accent-sky-500 w-4 h-4">
                                 <span class="font-bold">Las Lajitas</span>
                             </label>
                             <span id="rad-estado-RMA20" class="text-[9px] font-mono text-slate-400">Inactivo</span>
                         </div>
                         <div class="flex justify-between items-center border-t border-slate-700/50 pt-2">
                             <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                                <input type="checkbox" id="chk-RMA15" onchange="toggleRadar('RMA15', this.checked)" class="accent-sky-500 w-4 h-4">
+                                <input type="checkbox" id="chk-RMA15" onchange="toggleRadar('RMA15', this.checked, true)" class="accent-sky-500 w-4 h-4">
                                 <span class="font-bold">Patquía (La Rioja)</span>
                             </label>
                             <span id="rad-estado-RMA15" class="text-[9px] font-mono text-slate-400">Inactivo</span>
@@ -1465,6 +1465,66 @@
             if (RA) RA.setOpacidad();
         }
 
+        // ---- Un radar fuera de servicio mientras los demás funcionan (p. ej. RMA11 inactivo en WebMet) ----
+        // 1) su imagen vieja se oculta (no se muestra lluvia "congelada" como si fuera actual);
+        // 2) se encienden solos los radares vecinos que cubren parte de su zona (mosaico);
+        // 3) su área queda rayada en gris con la leyenda "sin cobertura de radar" y se avisa arriba del mapa.
+        const RADAR_NOMBRE = { RMA11: 'Termas de Río Hondo', RMA20: 'Las Lajitas', RMA15: 'Patquía' };
+        const RADAR_SITIO = { RMA11: { lat: -27.48, lon: -64.91, km: 236 }, RMA20: { lat: -24.73, lon: -64.25, km: 236 }, RMA15: { lat: -30.05, lon: -66.88, km: 236 } };          // respaldo si nunca llegó una imagen
+        const SIN_RADAR = {};                                                           // code -> {circulo, desde}
+        function radarSitio(code) {
+            const g = RADARES[code] && RADARES[code].registro;
+            if (g && g.bbox) return { lat: (g.bbox.min_lat + g.bbox.max_lat) / 2, lon: (g.bbox.min_lon + g.bbox.max_lon) / 2, km: (g.radar_coverage_m || 236000) / 1000 };
+            return RADAR_SITIO[code] || null;
+        }
+        function radarCaido(code) {
+            const r = RADARES[code]; if (!r) return false;
+            const e = r.registro ? (Date.now() - new Date(r.registro.observation_time).getTime()) / 60000 : null;
+            return !!(r.fallo || (e !== null && e > RADAR_CAIDA_MIN));
+        }
+        function distKm(a, b) {
+            const R = Math.PI / 180, x = (b.lon - a.lon) * R * Math.cos((a.lat + b.lat) / 2 * R), y = (b.lat - a.lat) * R;
+            return 6371 * Math.hypot(x, y);
+        }
+        function marcarSinRadar(code) {
+            const r = RADARES[code], sitio = radarSitio(code);
+            ocultarSimple(code, true);
+            if (SIN_RADAR[code] || !sitio || !mapRadar) return;
+            const circulo = L.circle([sitio.lat, sitio.lon], {
+                radius: sitio.km * 1000, pane: 'radarPane', color: '#94a3b8', weight: 1.5, dashArray: '6 6',
+                fillColor: '#475569', fillOpacity: 0.22, interactive: true
+            }).bindTooltip(`Sin cobertura de radar: ${code} (${RADAR_NOMBRE[code] || code}) fuera de servicio. Aquí no se puede asegurar si llueve o no.`, { sticky: true });
+            circulo.addTo(mapRadar);
+            SIN_RADAR[code] = { circulo, desde: r.registro ? new Date(r.registro.observation_time) : null };
+        }
+        function quitarSinRadar(code) {
+            const x = SIN_RADAR[code]; if (!x) return;
+            try { mapRadar.removeLayer(x.circulo); } catch (e) { }
+            delete SIN_RADAR[code];
+            ocultarSimple(code, false);
+            // se apagan los vecinos que se encendieron solos (si nadie más los necesita)
+            if (!Object.keys(SIN_RADAR).length) Object.keys(RADARES).forEach(c => {
+                if (RADARES[c].auto) { RADARES[c].auto = false; const k = document.getElementById('chk-' + c); if (k) k.checked = false; toggleRadar(c, false); }
+            });
+        }
+        function encenderVecinos(code) {
+            const s = radarSitio(code); if (!s) return [];
+            const usados = [];
+            Object.keys(RADARES).forEach(c => {
+                if (c === code || radarCaido(c)) return;
+                const o = radarSitio(c) || (RADARES[c].registro ? radarSitio(c) : null);
+                const lejos = o ? distKm(s, o) > s.km + o.km : false;                    // no se toca la zona: no sirve de respaldo
+                if (lejos) return;
+                usados.push(c);
+                if (!RADARES[c].activo) {
+                    RADARES[c].auto = true;
+                    const k = document.getElementById('chk-' + c); if (k) k.checked = true;
+                    toggleRadar(c, true);
+                }
+            });
+            return usados;
+        }
+
         // Aviso cuando WebMet (fuente externa) no entrega imágenes nuevas: se sigue mostrando la última recibida.
         function avisoExterno(desdeRespaldo) {
             const el = document.getElementById('rad-aviso-externo');
@@ -1472,6 +1532,23 @@
             const act = Object.keys(RADARES).filter(c => RADARES[c].activo);
             const edad = c => { const g = RADARES[c].registro; return g ? (Date.now() - new Date(g.observation_time).getTime()) / 60000 : null; };
             const caido = act.length > 0 && act.every(c => RADARES[c].fallo || (edad(c) !== null && edad(c) > RADAR_CAIDA_MIN));
+            // Caída parcial: algún radar activo no responde y otro sí -> mosaico con los vecinos y zona rayada
+            const caidos = act.filter(radarCaido);
+            Object.keys(SIN_RADAR).forEach(c => { if (!RADARES[c].activo || !radarCaido(c)) quitarSinRadar(c); });
+            if (caidos.length && (!caido || Object.keys(RADARES).some(c => !RADARES[c].activo && !RADARES[c].fallo))) {
+                const vecinos = new Set();
+                caidos.forEach(c => { marcarSinRadar(c); encenderVecinos(c).forEach(v => vecinos.add(v)); });
+                if (vecinos.size) {
+                    const hh = d => d ? d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : '';
+                    const txt = caidos.map(c => `${c} ${RADAR_NOMBRE[c] || ''}` + (SIN_RADAR[c] && SIN_RADAR[c].desde ? ` (sin imágenes desde las ${hh(SIN_RADAR[c].desde)})` : '')).join(' y ');
+                    el.textContent = `⚠ Radar ${txt} fuera de servicio en la red nacional (WebMet/SMN): no depende de MetricPoint. ` +
+                        `Para cubrir la zona se muestran ${[...vecinos].map(v => `${v} ${RADAR_NOMBRE[v] || ''}`).join(' y ')}. ` +
+                        `El área gris rayada queda sin cobertura de radar: ahí no se puede asegurar si llueve o no; consultá las estaciones. Vuelve a la normalidad sola.`;
+                    el.classList.remove('hidden');
+                    desactivarRespaldoSMN();
+                    return;
+                }
+            }
             if (!caido) { el.classList.add('hidden'); el.textContent = ''; desactivarRespaldoSMN(); return; }
             const regs = act.map(c => RADARES[c].registro).filter(Boolean);
             let ult = '';
@@ -1507,9 +1584,11 @@
             if (r.capa) r.capa.setOpacity(ocultar ? 0 : radarOpacidad);
         }
 
-        async function toggleRadar(code, activo) {
+        async function toggleRadar(code, activo, manual) {
             const r = RADARES[code];
+            if (manual) r.auto = false;
             r.activo = activo;
+            if (!activo && SIN_RADAR[code]) { try { mapRadar.removeLayer(SIN_RADAR[code].circulo); } catch (e) { } delete SIN_RADAR[code]; }
             actualizarLeyenda();
             if (!activo) {
                 if (r.capa) mapRadar.removeLayer(r.capa);
@@ -1517,12 +1596,12 @@
                 estadoRadar(code, 'Inactivo');
                 avisoExterno();
                 if (RA) RA.sincronizar();
-                if (r.centrar) { try { mapRadar.setView(RADAR_VISTA_INICIAL.centro, RADAR_VISTA_INICIAL.zoom); } catch (e) {} }
+                if (r.centrar && !r.auto) { try { mapRadar.setView(RADAR_VISTA_INICIAL.centro, RADAR_VISTA_INICIAL.zoom); } catch (e) {} }
                 return;
             }
             estadoRadar(code, 'Cargando…');
             await cargarRadar(code);
-            if (r.centrar && r.activo && r.bounds) { try { mapRadar.fitBounds(r.bounds, { padding: [10, 10] }); } catch (e) {} }
+            if (r.centrar && !r.auto && r.activo && r.bounds) { try { mapRadar.fitBounds(r.bounds, { padding: [10, 10] }); } catch (e) {} }
         }
 
         function cambiarOpacidadRadar(valor) {
