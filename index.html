@@ -1505,10 +1505,15 @@
             if (x.pidiendo || (x.t && Date.now() - x.t < 4 * 60000)) return;
             x.pidiendo = true;
             try {
-                const r = await fetch(`https://metricmoisture-backend.onrender.com/api/radar_sinarame/${code}/ultima`);
+                const r = await fetch(`https://metricmoisture-backend.onrender.com/api/radar_sinarame/${code}/ultima`, { signal: AbortSignal.timeout(20000) });
                 const d = await r.json();
                 x.t = Date.now();
-                if (!r.ok || !d.url || d.edad_min > REEMP_MAX_MIN || !RADARES[code].activo || !radarCaido(code)) { quitarReemplazo(code, true); return; }
+                if (!r.ok || !d.url || d.edad_min > REEMP_MAX_MIN || !RADARES[code].activo || !radarCaido(code)) {
+                    quitarReemplazo(code, true);
+                    if (!x.sinImagen) { x.sinImagen = true; avisoExterno(true); }       // SINARAME no tiene imagen -> pasa al 2º respaldo (GOES-19)
+                    return;
+                }
+                x.sinImagen = false;
                 if (!x.info || x.info.url !== d.url) {
                     const nueva = L.imageOverlay(d.url, d.bounds, { pane: 'radarPane', opacity: radarOpacidad, interactive: false }).addTo(mapRadar);
                     if (x.capa) mapRadar.removeLayer(x.capa);
@@ -1516,7 +1521,11 @@
                 }
                 x.info = d;
                 avisoExterno(true);
-            } catch (e) { console.warn('Respaldo SINARAME', code, e.message); }
+            } catch (e) {
+                console.warn('Respaldo SINARAME', code, e.message);
+                x.t = Date.now();
+                if (!x.sinImagen) { x.sinImagen = true; x.pidiendo = false; avisoExterno(true); }
+            }
             finally { x.pidiendo = false; }
         }
         // Animación de las últimas 6 imágenes del SINARAME (en el lugar del radar caído)
@@ -1649,6 +1658,15 @@
             const conReemplazo = caidos.filter(reemplazado);
             conReemplazo.forEach(c => { ocultarSimple(c, true); if (SIN_RADAR[c]) { try { mapRadar.removeLayer(SIN_RADAR[c].circulo); } catch (e) { } delete SIN_RADAR[c]; ocultarSimple(c, true); } });
             const sinReemplazo = caidos.filter(c => !reemplazado(c));
+            // Orden de respaldo: 1º SINARAME, 2º GOES-19. Mientras no se sepa si el SINARAME tiene la imagen, no se muestra el satélite.
+            const esperando = sinReemplazo.filter(c => !(REEMP[c] && REEMP[c].sinImagen));
+            if (esperando.length) {
+                el.textContent = '⚠ ' + esperando.map(c => `${c} ${RADAR_NOMBRE[c] || ''}`).join(' y ') + ' no llega por WebMet. ' +
+                    'Buscando la imagen del mismo radar en el visor del SINARAME (1er respaldo). Si no está, se usa la estimación satelital GOES-19 (2do respaldo)…';
+                el.classList.remove('hidden');
+                desactivarRespaldoSMN();
+                return;
+            }
             if (conReemplazo.length && !sinReemplazo.length) {
                 const hh = iso => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
                 if (!ANIM_SIN.timer) el.textContent = '⚠ ' + conReemplazo.map(c => `${c} ${RADAR_NOMBRE[c] || ''}`).join(' y ') + ' no llega por WebMet. Se muestra la imagen del mismo radar ' +
