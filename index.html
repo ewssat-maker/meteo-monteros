@@ -119,6 +119,8 @@
         .rad-chip-ok{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);color:#6ee7b7}.rad-chip-ok .rad-dot{background:#10b981;box-shadow:0 0 8px #10b981}
         .rad-chip-atraso{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.5);color:#fcd34d}.rad-chip-atraso .rad-dot{background:#f59e0b}
         .rad-chip-off{background:rgba(100,116,139,.12);border:1px solid #334155;color:#94a3b8}.rad-chip-off .rad-dot{background:#64748b}
+        .rad-compartir{color:#6ee7b7!important;border-color:rgba(52,211,153,.5)!important;background:rgba(16,185,129,.12)!important;cursor:pointer}
+        @media(max-width:420px){.rad-compartir span{display:none}}
         .rad-3d{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#c4b5fd;padding:7px 12px;border-radius:10px;border:1px solid rgba(167,139,250,.5);background:rgba(139,92,246,.12);text-decoration:none;min-height:34px}
         #rad-mapa-caja{height:68vh;min-height:420px;border:1px solid #1e3350;border-radius:16px;background:#05080f;box-shadow:0 0 0 1px rgba(34,211,238,.08),0 12px 40px rgba(0,0,0,.45)}
         #rad-leyenda{position:absolute;left:10px;bottom:10px;z-index:500;width:min(360px,calc(100% - 70px));background:rgba(7,12,22,.88);border:1px solid #1e3350;border-radius:12px;backdrop-filter:blur(8px);pointer-events:none}
@@ -428,6 +430,7 @@
                 </div>
                 <span class="flex-1"></span>
                 <span id="rad-live" class="rad-chip rad-chip-off" role="status"><span class="rad-dot"></span><span id="rad-live-txt">Sin radar activo</span></span>
+                <button type="button" class="rad-3d rad-compartir" onclick="MPCompartirRadar.abrir(mapRadar)" title="Compartir la imagen del radar tal como la ves" aria-label="Compartir imagen del radar"><i class="fa-solid fa-share-nodes"></i><span>Compartir</span></button>
                 <a href="radar3d.html" class="rad-3d"><i class="fa-solid fa-mountain-sun"></i><span>3D</span></a>
             </div>
             
@@ -564,6 +567,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="embed_vista.js?v=3"></script>
     <script src="radar_anim.js?v=8"></script>
+    <script src="compartir_radar.js?v=1"></script>
     <script src="goes_live.js?v=2" defer></script>
     <script>
         // ==========================================
