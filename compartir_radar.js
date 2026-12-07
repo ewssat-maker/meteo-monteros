@@ -24,17 +24,34 @@
       im.src = src;
     });
   }
-  function imagenSegura(url) {
+  // Sitios que no permiten leer sus imágenes desde otra página (CORS): van directo por el servidor propio
+  var SIN_CORS = /(^|\.)(hidricosargentina\.gob\.ar|webmet\.ohmc\.ar)$/i;
+  function pausa(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  async function porServidor(url) {
+    for (var i = 0; i < 3; i++) {                       // 3 intentos: el servidor gratuito a veces tarda o se reinicia
+      try {
+        var r = await fetch(BACK + '/api/img_proxy?u=' + encodeURIComponent(url), { cache: 'no-store' });
+        if (r.ok) {
+          var b = await r.blob();
+          if (b.size) { var im = await cargar(URL.createObjectURL(b), false); if (im) return im; }
+        }
+      } catch (e) { }
+      await pausa(1500 * (i + 1));
+    }
+    return null;
+  }
+  async function imagenSegura(url) {
     if (cacheImg[url]) return cacheImg[url];
-    cacheImg[url] = (async function () {
-      if (/^(data|blob):/.test(url)) return cargar(url, false);
+    var im = null;
+    if (/^(data|blob):/.test(url)) im = await cargar(url, false);
+    else {
       var a = document.createElement('a'); a.href = url;
-      if (a.origin === location.origin) return cargar(url, false);
-      var im = await cargar(url + (url.indexOf('?') < 0 ? '?' : '&') + '_mpc=1', true);   // pedido nuevo con CORS (no el de la caché sin CORS)
-      if (im) return im;
-      return cargar(BACK + '/api/img_proxy?u=' + encodeURIComponent(url), true);
-    })();
-    return cacheImg[url];
+      if (a.origin === location.origin) im = await cargar(url, false);
+      else if (SIN_CORS.test(a.hostname)) im = await porServidor(url);
+      else im = (await cargar(url + (url.indexOf('?') < 0 ? '?' : '&') + '_mpc=1', true)) || (await porServidor(url));
+    }
+    if (im) cacheImg[url] = im;                         // los fallos no quedan guardados: se reintenta la próxima vez
+    return im;
   }
   function cargarH2C() {
     if (window.html2canvas) return Promise.resolve(window.html2canvas);
@@ -262,7 +279,7 @@
       var copiar = !!(navigator.clipboard && window.ClipboardItem);
       cj.querySelector('.mpr-cargando').outerHTML =
         '<img class="mpr-img" alt="Captura del radar" src="' + url + '">' +
-        (res.faltan ? '<p class="mpr-nota">Algunas partes del mapa no se pudieron incluir (' + res.faltan + ').</p>' : '') +
+        (res.faltan ? '<p class="mpr-nota" style="color:#fbbf24">No se pudo incluir ' + res.faltan + ' parte(s) del mapa (probablemente la imagen del radar). Cerrá y volvé a tocar Compartir en unos segundos.</p>' : '') +
         '<div class="mpr-bs">' +
         (nativo ? '<a class="mpr-b pri" data-a="nativo" href="#"><i class="fa-solid fa-share-from-square"></i> Compartir imagen (WhatsApp, Instagram, X…)</a>' : '') +
         '<a class="mpr-b" data-a="wa" href="#"><i class="fa-brands fa-whatsapp" style="color:#25d366"></i>WhatsApp</a>' +
