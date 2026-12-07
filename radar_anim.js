@@ -214,8 +214,11 @@
       ui.panel.style.display = 'none';
       if (!E.seguir) return;
       let mejor = null;
-      activos().forEach(code => {
+      const sinC = (cfg.sinarame && cfg.sinarame()) || [];
+      [...new Set(activos().concat(sinC))].forEach(code => {
         const s = E.seg[code]; if (!s) return;
+        (s.ecos_nuevos_sin_confirmar || []).forEach(e => L.circleMarker([e.lat, e.lon], { radius: 8, color: '#ffffff', weight: 2, dashArray: '3 4', fillOpacity: 0 })
+          .bindTooltip(`Eco nuevo · ${e.max_dbz} dBZ<br>Se toma como tormenta si se repite en la próxima imagen`).addTo(E.overlay));
         (s.ecos_fijos || []).forEach(e => L.circleMarker([e.lat, e.lon], { radius: 6, color: '#94a3b8', weight: 2, dashArray: '2 3', fillOpacity: 0, pane: 'markerPane' })
           .bindTooltip(`Eco fijo · ${e.max_dbz} dBZ<br>${esc(e.nota)}`).addTo(E.overlay));
         (s.otras_celdas || []).forEach(c => L.circleMarker([c.lat, c.lon], { radius: 5, color: COLOR_CLASE[c.clase] || '#f59e0b', weight: 2, fillOpacity: .2 })
@@ -271,12 +274,13 @@
           .bindTooltip(`${CLASES[c.clase === 'tormenta_severa' ? 'severa' : c.clase].txt} · ${c.max_dbz} dBZ · núcleo ≈ ${Math.round(c.area_km2 || 0)} km²`).addTo(E.overlay);
       });
       if (!mejor) {
-        const msg = activos().map(c => E.seg[c] && E.seg[c].mensaje).filter(Boolean)[0];
+        const msg = [...new Set(activos().concat(sinC))].map(c => E.seg[c] && E.seg[c].mensaje && ((E.seg[c].fuente === 'SINARAME' ? nom(c) + ' (SINARAME): ' : '') + E.seg[c].mensaje)).filter(Boolean)[0];
         if (msg) { ui.panel.style.display = 'block'; ui.panel.style.borderColor = 'rgba(148,163,184,.4)'; ui.panel.textContent = msg; }
         return;
       }
       const c = mejor.celda, col = COLOR_CLASE[c.clase] || '#f59e0b';
       const filas = [];
+      if (mejor.s.fuente === 'SINARAME') filas.push('<span style="color:#fde68a;font-size:10px">Imagen del SINARAME (WebMet sin este radar) · ecos de antes filtrados · confirmada con 2 imágenes seguidas</span>');
       filas.push(`<b style="color:${col}">${esc(nom(mejor.code))} · ${esc(CLASES[c.clase === 'tormenta_severa' ? 'severa' : c.clase].txt)} · ${c.max_dbz} dBZ</b>${c.granizo_posible ? ' <span style="color:#e879f9">· granizo posible</span>' : ''}`);
       if (c.velocidad_kmh === null || c.velocidad_kmh === undefined) {
         filas.push('Movimiento: todavía no se puede estimar (hacen falta al menos 2 imágenes seguidas).');
@@ -306,6 +310,7 @@
     async function sincronizar() {
       const ver = ++E.ver;
       const lista = cfg.activos() || [], campo = cfg.campo();
+      const sinC = (cfg.sinarame && cfg.sinarameBackend && cfg.sinarame()) || [];
       // Clasificación por dBZ y seguimiento de celdas solo valen para los campos de reflectividad (COLMAX, Z@0.5);
       // con ZDR/KDP se muestra la animación con los colores originales de WebMet.
       const esDbz = campo === 'COLMAX' || campo === 'DBZH';
@@ -329,8 +334,13 @@
           }
           cfg.ocultarSimple(code, h.observaciones.length >= 2);
         } catch (e) { console.warn('Radar animación', code, e.message); cfg.ocultarSimple(code, false); }
-        if (esDbz) try { const s = await json(`${cfg.backend}/${code}/seguimiento`); if (ver === E.ver) E.seg[code] = s; } catch (e) { /* sin seguimiento */ }
+        if (esDbz && !sinC.includes(code)) try { const s = await json(`${cfg.backend}/${code}/seguimiento`); if (ver === E.ver) E.seg[code] = s; } catch (e) { /* sin seguimiento */ }
       }));
+      // Radares que WebMet no entrega y se ven con la imagen del SINARAME: el seguimiento sale de esas imágenes
+      if (esDbz) await Promise.all(sinC.map(async code => {
+        try { const s = await json(`${cfg.sinarameBackend}/${code}/seguimiento`); if (ver === E.ver) E.seg[code] = s; } catch (e) { delete E.seg[code]; }
+      }));
+      Object.keys(E.seg).forEach(c => { if (!lista.includes(c) && !sinC.includes(c)) delete E.seg[c]; });
       if (ver !== E.ver) return;
       const n = maxBack();
       ui.slider.max = n; ui.slider.disabled = n < 1; ui.play.disabled = n < 1;

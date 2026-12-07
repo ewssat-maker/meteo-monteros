@@ -563,7 +563,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="embed_vista.js?v=3"></script>
-    <script src="radar_anim.js?v=7b"></script>
+    <script src="radar_anim.js?v=8"></script>
     <script src="goes_live.js?v=2" defer></script>
     <script>
         // ==========================================
@@ -1519,8 +1519,10 @@
                     if (x.capa) mapRadar.removeLayer(x.capa);
                     x.capa = nueva;
                 }
+                const nuevoReemp = !x.info;
                 x.info = d;
                 avisoExterno(true);
+                if (nuevoReemp) { try { if (RA) RA.sincronizar(); } catch (e) { } }
             } catch (e) {
                 console.warn('Respaldo SINARAME', code, e.message);
                 x.t = Date.now();
@@ -1845,7 +1847,9 @@
                     map: mapRadar, pane: 'radarPane', contenedor: document.getElementById('radar-anim'),
                     backend: RADAR_PROXY, webmet: RADAR_WEBMET,
                     activos: () => { const a = Object.keys(RADARES).filter(c => RADARES[c].activo); const v = a.filter(c => !radarCaido(c)); return v.length ? v : a; },   // un radar caído no entra a la animación
-                    campo: () => RADAR_CAMPO, opacidad: () => radarOpacidad, respaldoActivo, ocultarSimple
+                    campo: () => RADAR_CAMPO, opacidad: () => radarOpacidad, respaldoActivo, ocultarSimple,
+                    sinarame: () => Object.keys(REEMP).filter(reemplazado),          // seguimiento con imágenes del SINARAME mientras WebMet no entrega el radar
+                    sinarameBackend: 'https://metricmoisture-backend.onrender.com/api/radar_sinarame'
                 });
             } catch (e) {
                 console.warn('Animación del radar no disponible:', e.message);
