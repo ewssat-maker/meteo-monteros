@@ -566,8 +566,8 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="embed_vista.js?v=3"></script>
-    <script src="radar_anim.js?v=10"></script>
-    <script src="compartir_radar.js?v=2"></script>
+    <script src="radar_anim.js?v=11"></script>
+    <script src="compartir_radar.js?v=3"></script>
     <script src="goes_live.js?v=2" defer></script>
     <script>
         // ==========================================
@@ -1850,7 +1850,7 @@
                 RA = RadarAnim.crear({
                     map: mapRadar, pane: 'radarPane', contenedor: document.getElementById('radar-anim'),
                     backend: RADAR_PROXY, webmet: RADAR_WEBMET,
-                    activos: () => { const a = Object.keys(RADARES).filter(c => RADARES[c].activo); const v = a.filter(c => !radarCaido(c)); return v.length ? v : a; },   // un radar caído no entra a la animación
+                    activos: () => Object.keys(RADARES).filter(c => RADARES[c].activo && !radarCaido(c) && !reemplazado(c)),   // un radar caído (o reemplazado por el SINARAME) no entra a la animación de WebMet, aunque sea el único encendido
                     campo: () => RADAR_CAMPO, opacidad: () => radarOpacidad, respaldoActivo, ocultarSimple,
                     sinarame: () => Object.keys(REEMP).filter(reemplazado),          // seguimiento con imágenes del SINARAME mientras WebMet no entrega el radar
                     sinarameBackend: 'https://metricmoisture-backend.onrender.com/api/radar_sinarame'

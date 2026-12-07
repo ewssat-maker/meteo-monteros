@@ -86,6 +86,7 @@
     mapPane.querySelectorAll('img, canvas, svg').forEach(function (el) {
       if (el.tagName.toLowerCase() === 'svg' && el.parentElement.closest('svg')) return;          // svg dentro de otro svg
       if (el.closest('.leaflet-marker-icon') && el.tagName !== 'IMG') return;                     // dibujos dentro de íconos HTML: van con html2canvas
+      if (el.tagName === 'IMG' && (!el.complete || !el.naturalWidth)) return;                    // imagen que no se ve en pantalla (no cargó)
       var r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || r.right < R.left || r.left > R.right || r.bottom < R.top || r.top > R.bottom) return;
       var o = opacidad(el, cont);
