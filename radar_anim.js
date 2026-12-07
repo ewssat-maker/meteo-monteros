@@ -85,7 +85,7 @@
     const urlProxy = (id, z, x, y) => `${cfg.backend}/tile/${id}/${z}/${x}/${y}.png`;
 
     async function json(url) {
-      const r = await fetch(url);
+      const r = await fetch(url, (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? { signal: AbortSignal.timeout(45000) } : undefined);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     }
@@ -356,21 +356,7 @@
           }
           cfg.ocultarSimple(code, h.observaciones.length >= 2);
         } catch (e) { console.warn('Radar animación', code, e.message); cfg.ocultarSimple(code, false); }
-        if (esDbz && !sinC.includes(code)) try {
-          let s = await json(`${cfg.backend}/${code}/seguimiento`);
-          const fr = (s && s.frames) || [];
-          const viejo = (E.servidorAtrasado && E.servidorAtrasado[code]) || (fr.length && Date.now() - new Date(fr[fr.length - 1].hora) > 40 * 60000);
-          if (viejo && cfg.sinarameBackend) {          // el servidor no recibe WebMet: el seguimiento sale de las imágenes del SINARAME
-            try { s = await json(`${cfg.sinarameBackend}/${code}/seguimiento`); } catch (e) { s = null; }
-          }
-          if (ver === E.ver) { if (s) E.seg[code] = s; else delete E.seg[code]; }
-        } catch (e) { /* sin seguimiento */ }
       }));
-      // Radares que WebMet no entrega y se ven con la imagen del SINARAME: el seguimiento sale de esas imágenes
-      if (esDbz) await Promise.all(sinC.map(async code => {
-        try { const s = await json(`${cfg.sinarameBackend}/${code}/seguimiento`); if (ver === E.ver) E.seg[code] = s; } catch (e) { delete E.seg[code]; }
-      }));
-      Object.keys(E.seg).forEach(c => { if (!lista.includes(c) && !sinC.includes(c)) delete E.seg[c]; });
       if (ver !== E.ver) return;
       const n = maxBack();
       ui.slider.max = n; ui.slider.disabled = n < 1; ui.play.disabled = n < 1;
@@ -385,6 +371,24 @@
       mostrar();
       if (n >= 1 && E.hist[h0] && E.hist[h0].obs.length >= 2 && E.back === 0 && !E.playing) { /* queda en la última */ }
       dibujarSeguimiento();
+      // El seguimiento se pide DESPUÉS de mostrar la animación (el del SINARAME puede tardar en calcularse)
+      if (esDbz) {
+        await Promise.all(lista.map(async code => {
+        if (esDbz && !sinC.includes(code)) try {
+          let s = await json(`${cfg.backend}/${code}/seguimiento`);
+          const fr = (s && s.frames) || [];
+          const viejo = (E.servidorAtrasado && E.servidorAtrasado[code]) || (fr.length && Date.now() - new Date(fr[fr.length - 1].hora) > 40 * 60000);
+          if (viejo && cfg.sinarameBackend) {          // el servidor no recibe WebMet: el seguimiento sale de las imágenes del SINARAME
+            try { s = await json(`${cfg.sinarameBackend}/${code}/seguimiento`); } catch (e) { s = null; }
+          }
+          if (ver === E.ver) { if (s) E.seg[code] = s; else delete E.seg[code]; }
+        } catch (e) { /* sin seguimiento */ }
+        }).concat(sinC.map(async code => {      // radares que se ven con la imagen del SINARAME
+          try { const s = await json(`${cfg.sinarameBackend}/${code}/seguimiento`); if (ver === E.ver) E.seg[code] = s; } catch (e) { delete E.seg[code]; }
+        })));
+        Object.keys(E.seg).forEach(c => { if (!lista.includes(c) && !sinC.includes(c)) delete E.seg[c]; });
+        if (ver === E.ver) dibujarSeguimiento();
+      }
     }
 
     // ---------- controles ----------
