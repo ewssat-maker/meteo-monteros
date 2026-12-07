@@ -90,6 +90,22 @@
       return r.json();
     }
 
+    // Historial directo desde WebMet (lo pide el navegador del usuario, igual que el visor de WebMet). Se usa cuando el
+    // servidor propio no tiene imágenes recientes (p. ej. WebMet no le responde al servidor): así la animación nunca
+    // queda con imágenes de horas o días atrás mientras la "última imagen" es de hace minutos.
+    async function historialDirecto(code, campo) {
+      if (campo !== 'COLMAX' && campo !== 'DBZH') return null;
+      const d = await json(`${cfg.webmet}/api/v1/cogs?radar_code=${code}&product_key=${campo}&vol_nr=01&vol_nr=02&strategy=0315&page_size=10`);
+      let l = (d.cogs || []).filter(o => o.radar_code === code && o.product_key === campo && o.tile_url && o.bbox)
+        .map(o => ({ id: o.id, observation_time: o.observation_time, bbox: o.bbox, tile_url: o.tile_url, radar_coverage_m: o.radar_coverage_m, vol_nr: o.vol_nr }))
+        .sort((a, b) => new Date(a.observation_time) - new Date(b.observation_time));
+      if (!l.length) return null;
+      const tope = new Date(l[l.length - 1].observation_time).getTime() - 90 * 60000;
+      l = l.filter(o => new Date(o.observation_time).getTime() >= tope).slice(-6);
+      return { observaciones: l, completo: l.length >= 6, fuente: 'webmet-directo' };
+    }
+    const nuevo = h => { const o = h && h.observaciones; return o && o.length ? new Date(o[o.length - 1].observation_time).getTime() : 0; };
+
     // ---------- capas de animación ----------
     function limpiarCapas(code) {
       (E.capas[code] || []).forEach(l => map.removeLayer(l));
@@ -324,8 +340,14 @@
       Object.keys(E.capas).forEach(code => { if (!lista.includes(code)) { limpiarCapas(code); delete E.hist[code]; delete E.seg[code]; cfg.ocultarSimple(code, false); } });
       await Promise.all(lista.map(async code => {
         try {
-          const h = await json(`${cfg.backend}/${code}/historial?campo=${campo}`);
+          const [hs, hd] = await Promise.all([
+            json(`${cfg.backend}/${code}/historial?campo=${campo}`).catch(() => null),
+            historialDirecto(code, campo).catch(() => null)]);
           if (ver !== E.ver) return;
+          const h = nuevo(hd) > nuevo(hs) + 5 * 60000 ? hd : hs;      // la serie más nueva (el servidor puede haber quedado atrasado)
+          if (!h) throw new Error('sin historial');
+          E.servidorAtrasado = E.servidorAtrasado || {};
+          E.servidorAtrasado[code] = !!(hd && h === hd && Date.now() - nuevo(hs) > 40 * 60000);
           const previo = E.hist[code];
           const clave = h.observaciones.map(o => o.id).join(',');
           if (!previo || previo.campo !== campo || previo.clave !== clave) {
@@ -334,7 +356,15 @@
           }
           cfg.ocultarSimple(code, h.observaciones.length >= 2);
         } catch (e) { console.warn('Radar animación', code, e.message); cfg.ocultarSimple(code, false); }
-        if (esDbz && !sinC.includes(code)) try { const s = await json(`${cfg.backend}/${code}/seguimiento`); if (ver === E.ver) E.seg[code] = s; } catch (e) { /* sin seguimiento */ }
+        if (esDbz && !sinC.includes(code)) try {
+          let s = await json(`${cfg.backend}/${code}/seguimiento`);
+          const fr = (s && s.frames) || [];
+          const viejo = (E.servidorAtrasado && E.servidorAtrasado[code]) || (fr.length && Date.now() - new Date(fr[fr.length - 1].hora) > 40 * 60000);
+          if (viejo && cfg.sinarameBackend) {          // el servidor no recibe WebMet: el seguimiento sale de las imágenes del SINARAME
+            try { s = await json(`${cfg.sinarameBackend}/${code}/seguimiento`); } catch (e) { s = null; }
+          }
+          if (ver === E.ver) { if (s) E.seg[code] = s; else delete E.seg[code]; }
+        } catch (e) { /* sin seguimiento */ }
       }));
       // Radares que WebMet no entrega y se ven con la imagen del SINARAME: el seguimiento sale de esas imágenes
       if (esDbz) await Promise.all(sinC.map(async code => {
