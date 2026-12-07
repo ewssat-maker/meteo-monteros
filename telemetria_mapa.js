@@ -89,6 +89,7 @@
     if (!con.length) { c.className = 'rad-chip rad-chip-off'; t.textContent = 'Buscando datos del día…'; return; }
     var mx = con.reduce(function (a, id) { return datos[id].max > datos[a].max ? id : a; }, con[0]);
     var ll = con.reduce(function (s, id) { return Math.max(s, datos[id].lluvia || 0); }, 0);
+    try { (typeof window.__mpTelExtraItems === 'function' ? (window.__mpTelExtraItems() || []) : []).forEach(function (x) { if (x.apta) ll = Math.max(ll, x.lluvia || 0); }); } catch (e) { }   // DRH
     c.className = 'rad-chip rad-chip-ok';
     t.textContent = 'HOY · máx ' + Math.round(datos[mx].max) + '° · lluvia máx ' + ll.toFixed(1) + ' mm · ' + con.length + '/' + ids.length + ' estaciones';
   }
@@ -101,7 +102,7 @@
   function cargar() {
     clearTimeout(timer);
     var ids = lista().map(function (it) { return partes(it.val); })
-      .filter(function (p) { return p.fuente === 'WU' || p.fuente === 'SNIH'; })
+      .filter(function (p) { return p.fuente === 'WU' || p.fuente === 'SNIH' || p.fuente === 'EEAOC'; })
       .map(function (p) { return p.id + ':' + p.fuente; });
     if (!ids.length) return;
     fetch(BACK + '/api/tiempo_real/resumen?ids=' + encodeURIComponent(ids.join(',')), { cache: 'no-store' })
@@ -110,7 +111,7 @@
         Object.assign(datos, (j && j.estaciones) || {});
         ordenarVisibles();
         // mientras el servidor junta los datos, se vuelve a pedir; después, cada 5 minutos
-        var espera = (j && j.pendientes && intentos < 8) ? 15000 : 300000;
+        var espera = (j && j.pendientes && intentos < 8) ? 15000 : 180000;
         intentos = (j && j.pendientes) ? intentos + 1 : 0;
         timer = setTimeout(function () { if (visible()) cargar(); }, espera);
       })
