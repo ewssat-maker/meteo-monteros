@@ -186,7 +186,12 @@
       try { var h2c = await cargarH2C(); leyCv = await h2c(leyenda, { backgroundColor: '#0b1220', scale: esc_, logging: false }); } catch (e) { }
     }
     var leyH = leyCv ? leyCv.height / esc_ : 0;
-    var pieH = 46 + capas.length * lin + (leyH ? leyH + 6 : 0) + 26;
+    var fuenteTxt = 'Fuentes: SMN/SINARAME (WebMet-OHMC, visor SSRH), NOAA GOES-19. Orientativo, no reemplaza avisos oficiales.';
+    var medir = document.createElement('canvas').getContext('2d'); medir.font = '500 10px Inter,system-ui,sans-serif';
+    var renglones = [], act = '';
+    fuenteTxt.split(' ').forEach(function (p) { var t = act ? act + ' ' + p : p; if (medir.measureText(t).width > W - 2 * pad && act) { renglones.push(act); act = p; } else act = t; });
+    if (act) renglones.push(act);
+    var pieH = 46 + capas.length * lin + (leyH ? leyH + 6 : 0) + 14 + renglones.length * 12;
     var cv = document.createElement('canvas');
     cv.width = W * esc_; cv.height = (m.H + pieH) * esc_;
     var c = cv.getContext('2d');
@@ -211,8 +216,8 @@
     var y = y0 + 46 + capas.length * lin;
     if (leyCv) { c.drawImage(leyCv, pad, y, Math.min(W - 2 * pad, leyCv.width / esc_), leyH); y += leyH + 6; }
     c.font = '500 10px Inter,system-ui,sans-serif'; c.fillStyle = '#64748b';
-    c.fillText('Fuentes: SMN/SINARAME (WebMet-OHMC, visor SSRH), NOAA GOES-19. Orientativo, no reemplaza avisos oficiales.', pad, y + 12);
-    c.fillStyle = '#34d399'; c.fillText(SITIO.replace('https://', ''), pad, y + 24);
+    renglones.forEach(function (r, k) { c.fillText(r, pad, y + 12 + k * 12); });
+    c.fillStyle = '#34d399'; c.fillText(SITIO.replace('https://', ''), pad, y + 12 + renglones.length * 12);
     return { canvas: cv, capas: capas, faltan: m.faltan };
   }
 
@@ -260,7 +265,7 @@
         '<div class="mpr-bs">' +
         (nativo ? '<a class="mpr-b pri" data-a="nativo" href="#"><i class="fa-solid fa-share-from-square"></i> Compartir imagen (WhatsApp, Instagram, X…)</a>' : '') +
         '<a class="mpr-b" data-a="wa" href="#"><i class="fa-brands fa-whatsapp" style="color:#25d366"></i>WhatsApp</a>' +
-        '<a class="mpr-b" data-a="x" href="#"><i class="fa-brands fa-x-twitter"></i>X</a>' +
+        '<a class="mpr-b" data-a="x" href="#"><b style="font-size:20px;line-height:1">𝕏</b>X (Twitter)</a>' +
         '<a class="mpr-b" data-a="fb" href="#"><i class="fa-brands fa-facebook" style="color:#3b82f6"></i>Facebook</a>' +
         '<a class="mpr-b" data-a="bajar" href="#"><i class="fa-solid fa-download" style="color:#fbbf24"></i>Descargar</a>' +
         (copiar ? '<a class="mpr-b" data-a="copiar" href="#"><i class="fa-solid fa-copy"></i>Copiar imagen</a>' : '') +
