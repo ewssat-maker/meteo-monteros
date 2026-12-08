@@ -124,7 +124,7 @@
       const bb = o.bbox;
       const [x0, y1] = tileXY(bb.min_lat, bb.min_lon, SEG_Z), [x1, y0] = tileXY(bb.max_lat, bb.max_lon, SEG_Z);
       const nx = x1 - x0 + 1, ny = y1 - y0 + 1;
-      if (nx * ny > 36) return null;
+      if (nx * ny > 36) { E.diagNav = 'área grande'; return null; }
       const W = nx * 256, H = ny * 256, dbz = new Float32Array(W * H).fill(NaN);
       const cv = document.createElement('canvas'); cv.width = cv.height = 256;
       const ctx = cv.getContext('2d', { willReadFrequently: true });
@@ -137,7 +137,7 @@
         if (!im) { fallas++; continue; }
         ctx.clearRect(0, 0, 256, 256); ctx.drawImage(im, 0, 0);
         let d;
-        try { d = ctx.getImageData(0, 0, 256, 256).data; } catch (e) { return null; }      // sin permiso de lectura
+        try { d = ctx.getImageData(0, 0, 256, 256).data; } catch (e) { E.diagNav = 'WebMet no permite leer la imagen'; return null; }
         for (let py = 0; py < 256; py++) for (let px = 0; px < 256; px++) {
           const k = (py * 256 + px) * 4;
           if (d[k + 3] < 40) continue;
@@ -145,7 +145,7 @@
           if (v !== null) dbz[(j * 256 + py) * W + i * 256 + px] = v;
         }
       }
-      if (fallas > nx * ny / 2) return null;
+      if (fallas > nx * ny / 2) { E.diagNav = `no cargaron ${fallas} de ${nx * ny} teselas (${plantilla.slice(0, 60)})`; return null; }
       const visto = new Uint8Array(W * H), celdas = [];
       for (let p0 = 0; p0 < W * H; p0++) {
         if (visto[p0] || !(dbz[p0] >= UMB_T)) continue;
@@ -181,7 +181,8 @@
       for (const o of h.obs) { const c = await celdasDe(o); if (c === null) return null; celdas[o.id] = c; }
       const r = await fetch(`${cfg.backend}/${code}/seguimiento_cliente`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ obs: h.obs.map(o => ({ id: o.id, observation_time: o.observation_time, bbox: o.bbox })), celdas }) });
-      return r.ok ? r.json() : null;
+      if (!r.ok) { E.diagNav = 'servidor ' + r.status; return null; }
+      return r.json();
     }
     const nuevo = h => { const o = h && h.observaciones; return o && o.length ? new Date(o[o.length - 1].observation_time).getTime() : 0; };
 
@@ -378,7 +379,7 @@
       todas.slice().reverse().forEach(t => dibujarCelda(t.celda, t === mejor ? COL_PRINCIPAL : COL_OTRA, t === mejor, t.code));
       if (!mejor) {
         const msg = [...new Set(activos().concat(sinC))].map(c => E.seg[c] && E.seg[c].mensaje && ((E.seg[c].fuente === 'SINARAME' ? nom(c) + ' (SINARAME): ' : '') + E.seg[c].mensaje)).filter(Boolean)[0];
-        if (msg) { ui.panel.style.display = 'block'; ui.panel.style.borderColor = 'rgba(148,163,184,.4)'; ui.panel.textContent = msg; }
+        if (msg) { ui.panel.style.display = 'block'; ui.panel.style.borderColor = 'rgba(148,163,184,.4)'; ui.panel.textContent = msg + (E.diagNav ? ` [detección local: ${E.diagNav}]` : ''); }
         return;
       }
       const c = mejor.celda, col = COL_PRINCIPAL;
@@ -471,7 +472,7 @@
           const fr = (s && s.frames) || [];
           const viejo = (E.servidorAtrasado && E.servidorAtrasado[code]) || !fr.length || Date.now() - new Date(fr[fr.length - 1].hora) > 40 * 60000;
           if (viejo) {                                  // WebMet no le responde al servidor: las celdas las detecta este navegador
-            const sn = await seguimientoNavegador(code).catch(() => null);
+            const sn = await seguimientoNavegador(code).catch(e => { E.diagNav = String(e && e.message || e); return null; });
             if (sn && (sn.frames || []).length) s = sn;
           }
           const fr2 = (s && s.frames) || [];
