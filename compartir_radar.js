@@ -24,8 +24,9 @@
       im.src = src;
     });
   }
-  // Sitios que no permiten leer sus imágenes desde otra página (CORS): van directo por el servidor propio
-  var SIN_CORS = /(^|\.)(hidricosargentina\.gob\.ar|webmet\.ohmc\.ar)$/i;
+  // Sitios que no permiten leer sus imágenes desde otra página (CORS): van directo por el servidor propio.
+  // WebMet NO va acá: sus teselas se leen bien desde el navegador, y a nuestro servidor WebMet le responde 403.
+  var SIN_CORS = /(^|\.)hidricosargentina\.gob\.ar$/i;
   function pausa(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   async function porServidor(url) {
     for (var i = 0; i < 3; i++) {                       // 3 intentos: el servidor gratuito a veces tarda o se reinicia
