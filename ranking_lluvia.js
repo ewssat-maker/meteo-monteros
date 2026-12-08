@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var BACK = (window.METRIC_BACKEND || 'https://metricmoisture-backend.onrender.com');
-  var REFRESCO_MS = 5 * 60 * 1000;
+  var REFRESCO_MS = 2 * 60 * 1000;      // el servidor arma el listado con lo último guardado de cada red
   var NOMBRE = { tucuman: 'Tucumán', salta: 'Salta', catamarca: 'Catamarca' };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -49,6 +49,14 @@
     }
   }
 
+  // hora (Argentina) del último dato guardado de la estación, y aviso si tiene más de 90 min
+  function horaDato(iso) {
+    if (!iso) return '';
+    var t = new Date(iso); if (isNaN(t)) return '';
+    var ar = new Date(t.getTime() - 3 * 3600 * 1000), min = Math.round((Date.now() - t.getTime()) / 60000);
+    var hh = ('0' + ar.getUTCHours()).slice(-2) + ':' + ('0' + ar.getUTCMinutes()).slice(-2);
+    return ' · ' + hh + (min > 90 ? ' <span style="color:#fbbf24">(hace ' + Math.floor(min / 60) + ' h)</span>' : '');
+  }
   function color(mm) {
     return mm >= 50 ? '#a855f7' : mm >= 30 ? '#ef4444' : mm >= 15 ? '#f97316' : mm >= 5 ? '#eab308' : '#22d3ee';
   }
@@ -69,7 +77,7 @@
       return '<button type="button" data-k="' + k + '" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:4px 2px;border-bottom:1px solid rgba(148,163,184,.12);background:transparent">' +
         '<span style="width:16px;color:#64748b;font:700 10px ui-monospace,monospace;text-align:right">' + (k + 1) + '</span>' +
         '<span style="flex:1;min-width:0"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e2e8f0;font-weight:600">' + esc(e.nombre) +
-          ' <span style="color:#64748b;font-size:9px;font-weight:500">' + esc(e.fuente) + '</span></span>' +
+          ' <span style="color:#64748b;font-size:9px;font-weight:500">' + esc(e.fuente) + horaDato(e.ultimo_dato) + '</span></span>' +
           '<span style="display:block;height:4px;border-radius:3px;margin-top:3px;background:' + c + ';width:' + w + '%"></span></span>' +
         '<span style="font:800 12px ui-monospace,monospace;color:' + c + ';min-width:54px;text-align:right">' + e.mm.toFixed(1) + ' mm</span></button>';
     }).join('');

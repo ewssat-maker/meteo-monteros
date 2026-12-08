@@ -387,6 +387,13 @@
     return { temp: (im.temp - 32) * 5 / 9, hr: o.humidity, viento: im.windSpeed != null ? im.windSpeed * 1.60934 : null, lluvia: im.precipTotal != null ? im.precipTotal * 25.4 : null,
              hora: (o.obsTimeLocal || '').slice(11, 16), viejo: w.stale };
   }
+  // "hace N min" a partir de la hora local HH:MM de la última lectura
+  function hace(hhmm) {
+    var m = /^(\d{1,2}):(\d{2})/.exec(hhmm || ''); if (!m) return '';
+    var ar = new Date(Date.now() - 3 * 3600 * 1000), ahora = ar.getUTCHours() * 60 + ar.getUTCMinutes();
+    var min = ahora - (+m[1] * 60 + +m[2]); if (min < 0) min += 1440;
+    return min < 1 ? ' (recién)' : min < 60 ? ' (hace ' + min + ' min)' : ' (hace ' + Math.floor(min / 60) + ' h ' + (min % 60) + ' min)';
+  }
   function pintarEstacion(e, d, pos) {
     var box = document.getElementById('mp-est'); if (!box) return;
     var f = function (v, n) { return v == null || isNaN(v) ? '--' : (+v).toFixed(n || 0); };
@@ -395,7 +402,7 @@
       '<div><div class="en"><i class="fa-solid fa-location-crosshairs"></i> ' + (pos ? 'Estación más cercana' : 'Estación de referencia') + '</div>' +
       '<div class="tv">' + f(d.temp, 1) + '<small>°C</small></div>' +
       '<div class="ed"><b style="color:#e2e8f0">' + e.nombre + '</b> · ' + (pos ? (e.km < 1 ? Math.round(e.km * 1000) + ' m' : f(e.km, e.km < 10 ? 1 : 0) + ' km') + ' de vos' + prec : 'sin tu ubicación') +
-      (d.hora ? ' · ' + d.hora : '') + (d.viejo ? ' · último dato guardado' : '') + '</div></div>' +
+      (d.hora ? ' · act. ' + d.hora + hace(d.hora) : '') + (d.viejo ? ' · último dato guardado' : '') + '</div></div>' +
       '<div class="vs"><span><em>Humedad</em><b>' + f(d.hr) + ' %</b></span><span><em>Viento</em><b>' + f(d.viento) + ' km/h</b></span><span><em>Lluvia hoy</em><b>' + f(d.lluvia, 1) + ' mm</b></span>' +
       (pos ? '' : '<span style="grid-column:1/-1"><button type="button" class="ub" id="mp-ub"><i class="fa-solid fa-location-arrow"></i> Usar mi ubicación</button></span>') + '</div>';
     var ub = document.getElementById('mp-ub');
