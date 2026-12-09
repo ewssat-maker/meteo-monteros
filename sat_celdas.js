@@ -5,7 +5,7 @@
 (function () {
     const API = 'https://metricmoisture-backend.onrender.com/api/satceldas';
     const CADA_MS = 3 * 60000;
-    const COL = { principal: '#ef4444', otra: '#f97316', desarrollo: '#facc15' };
+    const COL = { principal: '#ef4444', otra: '#f97316', marcada: '#94a3b8', desarrollo: '#facc15' };
     const S = { capa: null, timer: null, datos: null, activo: true };
     try { S.activo = localStorage.getItem('mp_sat_celdas') !== '0'; } catch (e) { }
 
@@ -14,11 +14,13 @@
     const gradC = k => Math.round(k - 273.15);
     const mapa = () => (typeof mapRadar !== 'undefined' && mapRadar) ? mapRadar : null;
 
-    function color(c) { return c.clase === 'en desarrollo' ? COL.desarrollo : (c.principal ? COL.principal : COL.otra); }
+    function color(c) { return c.clase === 'en desarrollo' ? COL.desarrollo : (c.seguida === false ? COL.marcada : (c.principal ? COL.principal : COL.otra)); }
 
     function detalle(c) {
         const l = [];
         l.push(`<b style="color:${color(c)}">Celda satelital ${c.principal ? '(la más intensa)' : ''}</b> · ${esc(c.clase)}`);
+        if (c.seguida === false) l.push(`<span style="color:#cbd5e1">Marcada, sin seguimiento: ${esc(c.motivo_sin_seguimiento)}.</span>`);
+        if (c.yunque_tmed_k != null) l.push(`Yunque: ${Math.round(c.yunque_km2)} km², tope medio ${gradC(c.yunque_tmed_k)} °C`);
         l.push(`Tope de la nube: <b>${gradC(c.tmin_k)} °C</b> · núcleo ${Math.round(c.area_km2)} km²`);
         if (c.overshooting) l.push(`★ Tope que sobresale (${esc(c.ot_dif_k)} °C más frío que el yunque): corriente ascendente muy fuerte`);
         l.push(`Rayos: ${c.rayos_min} por minuto` + (c.salto_rayos ? ` · <b style="color:#fde047">⚡ salto de rayos</b>: ${esc(c.salto_motivo)}` : ''));
@@ -38,7 +40,7 @@
         const g = L.layerGroup();
         const pane = 'satCeldasPane';
         d.celdas.slice().reverse().forEach(c => {          // la principal se dibuja al final (arriba)
-            const col = color(c), des = c.clase === 'en desarrollo';
+            const col = color(c), des = c.clase === 'en desarrollo' || c.seguida === false;
             if (c.trayectoria && c.trayectoria.length > 1)
                 L.polyline(c.trayectoria.map(p => [p.lat, p.lon]), { pane, color: col, weight: 1.5, opacity: 0.55, dashArray: '2 4', interactive: false }).addTo(g);
             L.polygon(c.contorno, { pane, color: col, weight: c.principal ? 3 : (des ? 1.2 : 2), dashArray: des ? '4 4' : null, fill: true, fillOpacity: des ? 0.04 : 0.10 })
@@ -48,7 +50,7 @@
                 L.polyline([[c.lat, c.lon], [f.lat, f.lon]], { pane, color: col, weight: 2, opacity: 0.9, interactive: false }).addTo(g);
                 L.circle([f.lat, f.lon], { pane, radius: f.incertidumbre_km * 1000, color: col, weight: 1, dashArray: '3 5', fill: false, interactive: false }).addTo(g);
             }
-            if (!des) {
+            if (c.clase !== 'en desarrollo') {
                 const marcas = (c.overshooting ? '★' : '') + (c.salto_rayos ? '⚡' : '');
                 const html = `<div style="transform:translate(-50%,-50%);white-space:nowrap;font:700 10px system-ui;color:#fff;background:${col};` +
                     `border-radius:8px;padding:1px 5px;box-shadow:0 0 0 1px rgba(0,0,0,.5)">🛰 ${gradC(c.tmin_k)}°${marcas ? ' ' + marcas : ''}</div>`;
@@ -64,13 +66,13 @@
         if (!S.activo) { el.textContent = 'Desactivadas.'; return; }
         if (!d) { el.textContent = 'Esperando la primera imagen procesada…'; return; }
         if (d.error) { el.textContent = d.error; return; }
-        const conv = d.celdas.filter(c => c.clase !== 'en desarrollo');
+        const conv = d.celdas.filter(c => c.seguida !== false && c.clase !== 'en desarrollo');
         const desa = d.celdas.length - conv.length;
         let t = `Imagen GOES-19 de las ${hora(d.hora)} (hace ${Math.round(d.edad_min)} min). `;
-        if (!conv.length) t += 'Sin celdas convectivas en el NOA' + (desa ? `; ${desa} nube(s) en desarrollo.` : '.');
+        if (!conv.length) t += 'Ninguna celda en seguimiento (con rayos y yunque definido)' + (desa ? `; ${desa} marcada(s) sin seguimiento.` : '.');
         else {
             const p = conv[0];
-            t += `${conv.length} celda(s) convectiva(s)` + (desa ? ` y ${desa} en desarrollo` : '') + '. ';
+            t += `${conv.length} celda(s) en seguimiento` + (desa ? ` y ${desa} marcada(s) sin seguimiento` : '') + '. ';
             t += `La más intensa: tope ${gradC(p.tmin_k)} °C, ${p.clase}` + (p.overshooting ? ', ★ tope que sobresale' : '') +
                 (p.salto_rayos ? ', ⚡ salto de rayos' : '') + (p.rayos_min ? `, ${p.rayos_min} rayos/min` : '') +
                 (p.velocidad_kmh != null && p.rumbo_grados != null ? `, ${p.rumbo_texto} a ${p.velocidad_kmh} km/h` : '') + '.';

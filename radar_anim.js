@@ -361,6 +361,9 @@
           .bindTooltip(`Eco nuevo · ${e.max_dbz} dBZ<br>Se toma como tormenta si se repite en la próxima imagen`).addTo(E.overlay));
         (s.ecos_fijos || []).forEach(e => L.circleMarker([e.lat, e.lon], { radius: 6, color: '#94a3b8', weight: 2, dashArray: '2 3', fillOpacity: 0, pane: 'markerPane' })
           .bindTooltip(`Eco fijo · ${e.max_dbz} dBZ<br>${esc(e.nota)}`).addTo(E.overlay));
+        (s.actividad_electrica || []).forEach(e => L.marker([e.lat, e.lon], { pane: 'markerPane', icon: L.divIcon({ className: '', iconSize: [0, 0],
+            html: '<span style="position:absolute;transform:translate(-50%,-50%);font:900 15px system-ui;color:#fde047;text-shadow:0 0 3px #000,0 0 6px #000">⚡</span>' }) })
+          .bindTooltip(`Actividad eléctrica · ${e.max_dbz} dBZ · ${e.rayos} rayo(s)<br>${esc(e.nota)}`).addTo(E.overlay));
         (s.otras_celdas || []).forEach(c => otrasSueltas.push(c));
         ((s.rotacion && s.rotacion.firmas) || []).forEach(f => {
           const col = { fuerte: '#e879f9', moderada: '#fb923c', 'débil': '#facc15' }[f.intensidad] || '#fb923c';

@@ -487,10 +487,10 @@
                         <input type="checkbox" id="chk-sat-celdas" checked class="accent-rose-500 w-4 h-4">
                         <i class="fa-solid fa-satellite text-rose-400"></i>
                         <span class="font-bold">Celdas por satélite</span>
-                        <span class="text-[10px] text-slate-400">GOES-19 · <span style="color:#ef4444">●</span> más intensa <span style="color:#f97316">●</span> otras <span style="color:#facc15">●</span> en desarrollo</span>
+                        <span class="text-[10px] text-slate-400">GOES-19 · <span style="color:#ef4444">●</span> más intensa <span style="color:#f97316">●</span> otras en seguimiento <span style="color:#94a3b8">●</span> solo marcadas <span style="color:#facc15">●</span> en desarrollo</span>
                     </label>
                     <p id="sat-celdas-info" class="text-[10px] text-slate-300 leading-snug mt-1">Cargando…</p>
-                    <p class="text-[9px] text-slate-500 leading-snug mt-1">Propio de MetricPoint, no depende de los radares. ★ tope que sobresale (ascenso muy fuerte) · ⚡ salto de rayos (suele anticipar granizo y viento). Orientativo: el satélite ve el tope de la nube, no la lluvia en superficie.</p>
+                    <p class="text-[9px] text-slate-500 leading-snug mt-1">Propio de MetricPoint, no depende de los radares. Se siguen solo las celdas con rayos y yunque definido; las demás se marcan con su descripción. ★ tope que sobresale (ascenso muy fuerte) · ⚡ salto de rayos (suele anticipar granizo y viento). Orientativo: el satélite ve el tope de la nube, no la lluvia en superficie.</p>
                 </div>
                 <div class="mt-1">
                     <label for="sel-campo" class="text-[10px] text-slate-400 uppercase tracking-wider block mb-1.5">Vista del radar</label>
@@ -576,10 +576,10 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="embed_vista.js?v=3"></script>
-    <script src="radar_anim.js?v=13"></script>
+    <script src="radar_anim.js?v=14"></script>
     <script src="compartir_radar.js?v=5"></script>
     <script src="goes_live.js?v=2" defer></script>
-    <script src="sat_celdas.js?v=2" defer></script>
+    <script src="sat_celdas.js?v=3" defer></script>
     <script>
         // ==========================================
         // DATA DE ESTACIONES METEOROLÓGICAS
