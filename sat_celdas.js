@@ -1,0 +1,107 @@
+/* Celdas convectivas por satélite (GOES-19 + rayos GLM), procesadas por MetricPoint.
+   No depende de ningún radar: sirve siempre y es el respaldo cuando un radar no entrega datos.
+   Rojo: la más intensa · naranja: otras convectivas · amarillo: nubes en desarrollo.
+   ★ tope que sobresale (corriente ascendente muy fuerte) · ⚡ salto de rayos (suele anticipar granizo y viento). */
+(function () {
+    const API = 'https://metricmoisture-backend.onrender.com/api/satceldas';
+    const CADA_MS = 3 * 60000;
+    const COL = { principal: '#ef4444', otra: '#f97316', desarrollo: '#facc15' };
+    const S = { capa: null, timer: null, datos: null, activo: true };
+    try { S.activo = localStorage.getItem('mp_sat_celdas') !== '0'; } catch (e) { }
+
+    const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+    const hora = iso => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+    const gradC = k => Math.round(k - 273.15);
+    const mapa = () => (typeof mapRadar !== 'undefined' && mapRadar) ? mapRadar : null;
+
+    function color(c) { return c.clase === 'en desarrollo' ? COL.desarrollo : (c.principal ? COL.principal : COL.otra); }
+
+    function detalle(c) {
+        const l = [];
+        l.push(`<b style="color:${color(c)}">Celda satelital ${c.principal ? '(la más intensa)' : ''}</b> · ${esc(c.clase)}`);
+        l.push(`Tope de la nube: <b>${gradC(c.tmin_k)} °C</b> · núcleo ${Math.round(c.area_km2)} km²`);
+        if (c.overshooting) l.push(`★ Tope que sobresale (${esc(c.ot_dif_k)} °C más frío que el yunque): corriente ascendente muy fuerte`);
+        l.push(`Rayos: ${c.rayos_min} por minuto` + (c.salto_rayos ? ` · <b style="color:#fde047">⚡ salto de rayos</b>: ${esc(c.salto_motivo)}` : ''));
+        if (c.tendencia) l.push(`Tendencia: ${esc(c.tendencia)}` + (c.enfriamiento_k10 != null ? ` (el tope ${c.enfriamiento_k10 >= 0 ? 'se enfrió' : 'se calentó'} ${Math.abs(c.enfriamiento_k10)} °C en 10 min)` : ''));
+        if (c.velocidad_kmh != null) l.push(`Movimiento: ${esc(c.rumbo_texto)}${c.rumbo_grados != null ? ` a ${c.velocidad_kmh} km/h` : ''} · confianza ${esc(c.confianza)}`);
+        if (c.podria_alcanzar && c.podria_alcanzar.length) l.push('Podría alcanzar: ' + c.podria_alcanzar.map(x => `${esc(x.localidad)} (~${x.en_min} min)`).join(', '));
+        return l.join('<br>');
+    }
+
+    function dibujar() {
+        const m = mapa(); if (!m) return;
+        if (S.capa) { m.removeLayer(S.capa); S.capa = null; }
+        const d = S.datos;
+        if (!S.activo || !d || !d.celdas) return;
+        if (!m.getPane('satCeldasPane')) { const p = m.createPane('satCeldasPane'); p.style.zIndex = 430; }
+        const g = L.layerGroup();
+        const pane = 'satCeldasPane';
+        d.celdas.slice().reverse().forEach(c => {          // la principal se dibuja al final (arriba)
+            const col = color(c), des = c.clase === 'en desarrollo';
+            if (c.trayectoria && c.trayectoria.length > 1)
+                L.polyline(c.trayectoria.map(p => [p.lat, p.lon]), { pane, color: col, weight: 1.5, opacity: 0.55, dashArray: '2 4', interactive: false }).addTo(g);
+            L.polygon(c.contorno, { pane, color: col, weight: c.principal ? 3 : (des ? 1.2 : 2), dashArray: des ? '4 4' : null, fill: true, fillOpacity: des ? 0.04 : 0.10 })
+                .bindPopup(detalle(c), { maxWidth: 300 }).addTo(g);
+            if (c.pronostico && c.pronostico.length && !des) {
+                const f = c.pronostico[c.pronostico.length - 1];
+                L.polyline([[c.lat, c.lon], [f.lat, f.lon]], { pane, color: col, weight: 2, opacity: 0.9, interactive: false }).addTo(g);
+                L.circle([f.lat, f.lon], { pane, radius: f.incertidumbre_km * 1000, color: col, weight: 1, dashArray: '3 5', fill: false, interactive: false }).addTo(g);
+            }
+            if (!des) {
+                const marcas = (c.overshooting ? '★' : '') + (c.salto_rayos ? '⚡' : '');
+                const html = `<div style="transform:translate(-50%,-50%);white-space:nowrap;font:700 10px system-ui;color:#fff;background:${col};` +
+                    `border-radius:8px;padding:1px 5px;box-shadow:0 0 0 1px rgba(0,0,0,.5)">🛰 ${gradC(c.tmin_k)}°${marcas ? ' ' + marcas : ''}</div>`;
+                L.marker([c.lat, c.lon], { pane, icon: L.divIcon({ className: '', html, iconSize: [0, 0] }) }).bindPopup(detalle(c), { maxWidth: 300 }).addTo(g);
+            }
+        });
+        S.capa = g.addTo(m);
+    }
+
+    function panel() {
+        const el = document.getElementById('sat-celdas-info'); if (!el) return;
+        const d = S.datos;
+        if (!S.activo) { el.textContent = 'Desactivadas.'; return; }
+        if (!d) { el.textContent = 'Esperando la primera imagen procesada…'; return; }
+        if (d.error) { el.textContent = d.error; return; }
+        const conv = d.celdas.filter(c => c.clase !== 'en desarrollo');
+        const desa = d.celdas.length - conv.length;
+        let t = `Imagen GOES-19 de las ${hora(d.hora)} (hace ${Math.round(d.edad_min)} min). `;
+        if (!conv.length) t += 'Sin celdas convectivas en el NOA' + (desa ? `; ${desa} nube(s) en desarrollo.` : '.');
+        else {
+            const p = conv[0];
+            t += `${conv.length} celda(s) convectiva(s)` + (desa ? ` y ${desa} en desarrollo` : '') + '. ';
+            t += `La más intensa: tope ${gradC(p.tmin_k)} °C, ${p.clase}` + (p.overshooting ? ', ★ tope que sobresale' : '') +
+                (p.salto_rayos ? ', ⚡ salto de rayos' : '') + (p.rayos_min ? `, ${p.rayos_min} rayos/min` : '') +
+                (p.velocidad_kmh != null && p.rumbo_grados != null ? `, ${p.rumbo_texto} a ${p.velocidad_kmh} km/h` : '') + '.';
+            if (p.podria_alcanzar && p.podria_alcanzar.length) t += ' Podría alcanzar ' + p.podria_alcanzar.slice(0, 3).map(x => `${x.localidad} (~${x.en_min} min)`).join(', ') + '.';
+        }
+        el.textContent = t;
+    }
+
+    async function cargar() {
+        if (!S.activo) return;
+        try {
+            const r = await fetch(API, { cache: 'no-store' });
+            const d = await r.json();
+            S.datos = r.ok ? d : { error: d.error || ('sin datos (HTTP ' + r.status + ')') };
+        } catch (e) { S.datos = S.datos || { error: 'no se pudo consultar el servidor' }; }
+        if (S.datos && !S.datos.error) dibujar();
+        panel();
+    }
+
+    function activar(v) {
+        S.activo = !!v;
+        try { localStorage.setItem('mp_sat_celdas', v ? '1' : '0'); } catch (e) { }
+        if (S.timer) { clearInterval(S.timer); S.timer = null; }
+        if (S.activo) { cargar(); S.timer = setInterval(cargar, CADA_MS); } else { dibujar(); panel(); }
+    }
+
+    function iniciar() {
+        if (!mapa()) { setTimeout(iniciar, 1500); return; }
+        const chk = document.getElementById('chk-sat-celdas');
+        if (chk) { chk.checked = S.activo; chk.addEventListener('change', () => activar(chk.checked)); }
+        activar(S.activo);
+    }
+    window.SatCeldas = { recargar: cargar, activar };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();

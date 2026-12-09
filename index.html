@@ -482,6 +482,16 @@
                         resumen();
                     })();
                 </script>
+                <div class="rounded-lg border border-rose-500/30 bg-slate-900/70 px-3 py-2 mt-2">
+                    <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                        <input type="checkbox" id="chk-sat-celdas" checked class="accent-rose-500 w-4 h-4">
+                        <i class="fa-solid fa-satellite text-rose-400"></i>
+                        <span class="font-bold">Celdas por satélite</span>
+                        <span class="text-[10px] text-slate-400">GOES-19 · <span style="color:#ef4444">●</span> más intensa <span style="color:#f97316">●</span> otras <span style="color:#facc15">●</span> en desarrollo</span>
+                    </label>
+                    <p id="sat-celdas-info" class="text-[10px] text-slate-300 leading-snug mt-1">Cargando…</p>
+                    <p class="text-[9px] text-slate-500 leading-snug mt-1">Propio de MetricPoint, no depende de los radares. ★ tope que sobresale (ascenso muy fuerte) · ⚡ salto de rayos (suele anticipar granizo y viento). Orientativo: el satélite ve el tope de la nube, no la lluvia en superficie.</p>
+                </div>
                 <div class="mt-1">
                     <label for="sel-campo" class="text-[10px] text-slate-400 uppercase tracking-wider block mb-1.5">Vista del radar</label>
                     <select id="sel-campo" onchange="cambiarCampoRadar(this.value)" class="w-full bg-slate-900 text-slate-100 text-xs rounded-lg border border-sky-500/40 px-3 py-2 focus:outline-none focus:border-sky-400">
@@ -569,6 +579,7 @@
     <script src="radar_anim.js?v=13"></script>
     <script src="compartir_radar.js?v=5"></script>
     <script src="goes_live.js?v=2" defer></script>
+    <script src="sat_celdas.js?v=1" defer></script>
     <script>
         // ==========================================
         // DATA DE ESTACIONES METEOROLÓGICAS
