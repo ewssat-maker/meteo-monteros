@@ -22,6 +22,7 @@
         l.push(`Tope de la nube: <b>${gradC(c.tmin_k)} °C</b> · núcleo ${Math.round(c.area_km2)} km²`);
         if (c.overshooting) l.push(`★ Tope que sobresale (${esc(c.ot_dif_k)} °C más frío que el yunque): corriente ascendente muy fuerte`);
         l.push(`Rayos: ${c.rayos_min} por minuto` + (c.salto_rayos ? ` · <b style="color:#fde047">⚡ salto de rayos</b>: ${esc(c.salto_motivo)}` : ''));
+        if (c.rayos_30min === 0 && c.clase !== 'en desarrollo') l.push('<i>Sin rayos en los últimos 30 min: puede ser solo un yunque o cirros fríos, no necesariamente tormenta activa.</i>');
         if (c.tendencia) l.push(`Tendencia: ${esc(c.tendencia)}` + (c.enfriamiento_k10 != null ? ` (el tope ${c.enfriamiento_k10 >= 0 ? 'se enfrió' : 'se calentó'} ${Math.abs(c.enfriamiento_k10)} °C en 10 min)` : ''));
         if (c.velocidad_kmh != null) l.push(`Movimiento: ${esc(c.rumbo_texto)}${c.rumbo_grados != null ? ` a ${c.velocidad_kmh} km/h` : ''} · confianza ${esc(c.confianza)}`);
         if (c.podria_alcanzar && c.podria_alcanzar.length) l.push('Podría alcanzar: ' + c.podria_alcanzar.map(x => `${esc(x.localidad)} (~${x.en_min} min)`).join(', '));
