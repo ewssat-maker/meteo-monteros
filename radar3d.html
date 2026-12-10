@@ -87,6 +87,7 @@
   <div class="fila"><span>Altura de la tormenta (sobre el relieve)</span><input id="rng-hs" type="range" min="0.6" max="3" step="0.1" value="1.4"><span id="v-hs" style="width:28px;text-align:right">1.4×</span></div>
   <div class="fila"><span>Eco del radar en el suelo</span><input id="chk-sup" type="checkbox" style="accent-color:#38bdf8"></div>
   <div class="fila"><span>Núcleos del modelo (conos)</span><input id="chk-conos" type="checkbox" style="accent-color:#38bdf8"></div>
+  <div class="fila"><span>Nubes de tormenta (satélite)</span><input id="chk-sat3d" type="checkbox" checked style="accent-color:#ef4444"></div>
   <div class="fila"><span>Lluvia acumulada</span>
     <select id="sel-lluvia" style="flex:1"><option value="0">Apagada</option><option value="3">Últimas 3 h</option><option value="6">Últimas 6 h</option><option value="12">Últimas 12 h</option><option value="24">Últimas 24 h</option></select></div>
 </div>
@@ -345,7 +346,7 @@ const S = {
   exag: 4, hs: 1.4, op: 0.85, usaBase: MODO_INICIAL !== 'rel', fondo: MODO_INICIAL === 'rel' ? 'sat' : MODO_INICIAL, anillos: true, etiquetas: true, limites: true, contornos: null, lineasLim: null,
   lluvia: { horas: 0, tex: null, datos: null, img: null, aviso: '' },
   cam: { yaw: 0, pitch: 0.9, dist: 400, tx: 0, tz: 0 },
-  vol: null, volOn: true, conosOn: false, supOn: false, modelo: null, est: null, celdasEst: null, radCnv: null, radCampo: null,
+  vol: null, volOn: true, conosOn: false, sat3d: null, sat3dOn: true, supOn: false, modelo: null, est: null, celdasEst: null, radCnv: null, radCampo: null,
   sucio: false
 };
 
@@ -613,6 +614,14 @@ function dibujar() {
     for (let k = 0; k < e.n; k++) { gl.uniform1f(uE.alt, e.alt0 + (e.alt1 - e.alt0) * (k + 0.5) / e.n); gl.drawElements(gl.TRIANGLES, S.estQuadN, gl.UNSIGNED_SHORT, 0); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE0);
   }
+  if (S.sat3dOn && S.sat3d && S.sat3d.length) {    // nubes del satélite: prismas translúcidos hasta la altura del tope
+    gl.useProgram(progVol); gl.uniformMatrix4fv(uV.mvp, false, mvp); gl.uniform1f(uV.exag, S.exag); gl.uniform1f(uV.hs, S.hs);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    S.sat3d.forEach(o => { gl.bindVertexArray(o.vao); gl.drawArrays(gl.TRIANGLES, 0, o.n); });
+    gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.useProgram(progLinea); gl.uniformMatrix4fv(uL.mvp, false, mvp); gl.uniform1f(uL.exag, S.exag * S.hs);
+    S.sat3d.forEach(o => { if (!o.lin) return; gl.uniform4f(uL.col, o.c[0], o.c[1], o.c[2], 1); gl.bindVertexArray(o.lin.vao); gl.drawArrays(gl.LINES, 0, o.lin.n); });
+  }
   if (S.conosOn && S.vol && S.vol.length) {         // núcleos de las celdas del modelo: cascarón translúcido + aros
     gl.useProgram(progVol); gl.uniformMatrix4fv(uV.mvp, false, mvp); gl.uniform1f(uV.exag, S.exag); gl.uniform1f(uV.hs, S.hs);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -735,6 +744,7 @@ async function cargarTodo(completo) {
     actualizarLeyenda(); pedirDibujo();
     cargarAnimacion(code, campo, rg, trabajo);      // segundo plano: 6 imágenes + seguimiento
     cargarModelo(code, rg, trabajo);                // segundo plano: estructura 3D estimada de las celdas
+    cargarSat3d(rg, trabajo);                       // nubes de tormenta del satélite GOES-19 (alto según la temperatura del tope)
   } catch (err) {
     if (trabajo !== S.trabajo) return;
     console.error(err); $('estado').textContent = 'No se pudo cargar: ' + String(err.message || err).slice(0, 120); $('estado').style.color = '#f87171';
@@ -1121,6 +1131,41 @@ function construirVolumen(cel, rg) {
   const col = COL_CLASE[cel.max_dbz >= UMB.severa ? 'tormenta_severa' : (cel.max_dbz >= UMB.tormenta ? 'tormenta' : 'lluvia')];
   return { vao, vb, n: tri.length / 7, c: col, lin: lin.length ? crearLineas(lin) : null };
 }
+/* Nubes de tormenta del satélite (GOES-19, procesadas por MetricPoint): el contorno de cada núcleo frío se levanta desde la
+   base típica de las nubes convectivas (~2 km) hasta la altura del tope, estimada con su temperatura (≈ 6,5 °C menos por km
+   desde unos 27 °C en superficie). Rojo: la más intensa · naranja: otras en seguimiento · gris: solo marcadas. Orientativo. */
+const SAT_API = 'https://metricmoisture-backend.onrender.com/api/satceldas';
+function topeKm(tk) { return clamp(0.5 + (300 - tk) / 6.5, 3, 17); }
+function construirSat3d(c, rg) {
+  if (!c.contorno || c.contorno.length < 3 || c.clase === 'en desarrollo') return null;
+  const pts = c.contorno.map(p => aKm(rg, p[0], p[1]));
+  const y0 = 2.0, y1 = topeKm(c.tmin_k), tri = [], lin = [];
+  const rgb = c.seguida === false ? [0.58, 0.64, 0.72] : (c.principal ? [0.94, 0.27, 0.27] : [0.98, 0.45, 0.09]);
+  const al = c.seguida === false ? 0.10 : 0.22, cen = pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, z: a.z + p.z / pts.length }), { x: 0, z: 0 });
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    tri.push(a.x, y0, a.z, ...rgb, al * 0.5, b.x, y0, b.z, ...rgb, al * 0.5, a.x, y1, a.z, ...rgb, al,
+             b.x, y0, b.z, ...rgb, al * 0.5, b.x, y1, b.z, ...rgb, al, a.x, y1, a.z, ...rgb, al);
+    tri.push(cen.x, y1, cen.z, ...rgb, al * 1.4, a.x, y1, a.z, ...rgb, al * 1.4, b.x, y1, b.z, ...rgb, al * 1.4);   // tapa (tope)
+    lin.push(a.x, y1, a.z, b.x, y1, b.z);
+    if (i % Math.max(1, Math.floor(pts.length / 4)) === 0) lin.push(a.x, y0, a.z, a.x, y1, a.z);
+  }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tri), gl.STATIC_DRAW);
+  const lp = gl.getAttribLocation(progVol, 'a_p'), lc = gl.getAttribLocation(progVol, 'a_c');
+  gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(lc); gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 28, 12);
+  return { vao, vb, n: tri.length / 7, c: rgb, lin: crearLineas(lin), tope: y1 };
+}
+async function cargarSat3d(rg, trabajo) {
+  try {
+    const r = await fetch(SAT_API, { cache: 'no-store' }); if (!r.ok) return;
+    const d = await r.json(); if (trabajo !== S.trabajo) return;
+    (S.sat3d || []).forEach(o => { gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.vb); if (o.lin) { gl.deleteVertexArray(o.lin.vao); gl.deleteBuffer(o.lin.vb); } });
+    const dentro = c => { const p = aKm(rg, c.lat, c.lon); return p.px >= 0 && p.py >= 0 && p.px < rg.W && p.py < rg.H; };
+    S.sat3d = (d.celdas || []).filter(dentro).slice(0, 20).map(c => construirSat3d(c, rg)).filter(Boolean);
+    pedirDibujo();
+  } catch (e) { console.error('sat3d:', e); }
+}
 async function cargarModelo(code, rg, trabajo) {
   const mi = $('m-info');
   try {
@@ -1246,6 +1291,7 @@ $('chk-vol').addEventListener('change', e => { S.volOn = e.target.checked; refIn
 $('chk-sup').addEventListener('change', e => { S.supOn = e.target.checked; actualizarLeyenda(); pedirDibujo(); });
 $('chk-conos').addEventListener('change', e => { S.conosOn = e.target.checked; refInfo(); });
 $('chk-lim').addEventListener('change', e => { S.limites = e.target.checked; pedirDibujo(); });
+$('chk-sat3d').addEventListener('change', e => { S.sat3dOn = e.target.checked; pedirDibujo(); });
 const params = new URLSearchParams(location.search);
 if (RADAR_OK(params.get('radar'))) $('sel-radar').value = params.get('radar');
 function RADAR_OK(c) { return ['RMA11', 'RMA20', 'RMA15'].includes(c); }
