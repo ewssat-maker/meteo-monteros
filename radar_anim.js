@@ -333,17 +333,17 @@
           L.polyline(fut, { color: col, weight: 5, dashArray: '10 7', opacity: 1, interactive: false }).addTo(E.overlay);
           const rf = rumbo(fut[fut.length - 2], fin);
           L.marker(fin, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0],
-            html: `<svg width="34" height="34" viewBox="-17 -17 34 34" style="position:absolute;left:-17px;top:-17px;transform:rotate(${rf}deg);filter:drop-shadow(0 1px 3px #000a)"><path d="M0,-15 L11,11 L0,5 L-11,11 Z" fill="${col}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>` }) }).addTo(E.overlay);
+            html: `<svg width="22" height="22" viewBox="-17 -17 34 34" style="position:absolute;left:-11px;top:-11px;transform:rotate(${rf}deg);filter:drop-shadow(0 1px 3px #000a)"><path d="M0,-15 L11,11 L0,5 L-11,11 Z" fill="${col}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>` }) }).addTo(E.overlay);
         }
         // núcleo actual: área aproximada de la celda
         L.circle([c.lat, c.lon], { radius: r0 * 1000, color: col, weight: 3, opacity: 1, fillColor: col, fillOpacity: .30, interactive: false }).addTo(E.overlay);
-        (c.pronostico || []).forEach(p => {
+        (c.pronostico || []).filter(p => principal ? (p.min === 30 || p.min === 60) : p.min === 60).forEach(p => {   // menos etiquetas: mapa más limpio
           L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [0, 0],
-            html: `<span style="position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:800 12px system-ui;color:#fff;background:${col};padding:2px 7px;border-radius:9px;border:2px solid #fff;box-shadow:0 1px 4px #000a">+${p.min}′</span>` }),
+            html: `<span style="position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:800 9px system-ui;color:#fff;background:${col};padding:0 4px;border-radius:7px;border:1px solid #fff;box-shadow:0 1px 3px #000a">+${p.min}′</span>` }),
             interactive: false }).addTo(E.overlay);
         });
         L.marker([c.lat, c.lon], { icon: L.divIcon({ className: '', iconSize: [0, 0],
-          html: `<span style="position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;border:3px solid #fff;background:${col};box-shadow:0 0 0 5px ${col}66,0 0 14px #000b;display:block"></span>` }) })
+          html: `<span style="position:absolute;transform:translate(-50%,-50%);width:15px;height:15px;border-radius:50%;border:2px solid #fff;background:${col};box-shadow:0 0 0 3px ${col}66,0 0 8px #000b;display:block"></span>` }) })
           .bindTooltip(`${principal ? 'Celda más intensa' : 'Celda'} · ${esc(nom(code))}<br>${CLASES[c.clase === 'tormenta_severa' ? 'severa' : c.clase].txt} · ${c.max_dbz} dBZ · núcleo ≈ ${Math.round(c.area_km2 || 0)} km²${c.velocidad_kmh != null ? `<br>${c.velocidad_kmh} km/h ${esc(c.rumbo_texto || '')}` : ''}`).addTo(E.overlay);
     }
 
