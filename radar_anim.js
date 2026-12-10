@@ -50,7 +50,7 @@
       seg: {},           // code -> resultado de /seguimiento
       back: 0,           // 0 = última imagen; 5 = la más vieja
       playing: false, timer: null,
-      clasificar: false, filtro: 'todo', seguir: true, claseCapa: null,
+      clasificar: false, filtro: 'todo', seguir: (function () { try { return localStorage.getItem('mp_seguir_radar') !== '0'; } catch (e) { return true; } })(), claseCapa: null,
       umbrales: { lluvia: 20, tormenta: 40, severa: 50, granizo: 55 },
       overlay: L.layerGroup().addTo(map), ver: 0, ultimaClave: ''
     };
@@ -515,7 +515,17 @@
       if (!E.clasificar) quitarClases();
       mostrar();
     };
-    ui.seg.onchange = () => { E.seguir = ui.seg.checked; dibujarSeguimiento(); };
+    ui.seg.checked = E.seguir;
+    ui.seg.onchange = () => {
+      E.seguir = ui.seg.checked; dibujarSeguimiento();
+      try { localStorage.setItem('mp_seguir_radar', E.seguir ? '1' : '0'); } catch (e) { }
+      window.dispatchEvent(new CustomEvent('mp-seguir-radar', { detail: { on: E.seguir, desde: 'panel' } }));
+    };
+    window.addEventListener('mp-seguir-radar', ev => {       // interruptor del mapa (o de otro radar)
+      const on = !!(ev.detail && ev.detail.on);
+      if (E.seguir === on) return;
+      E.seguir = on; ui.seg.checked = on; dibujarSeguimiento();
+    });
 
     cargarUmbrales();
     return { sincronizar, setOpacidad: mostrar, parar, estado: () => E };

@@ -50,10 +50,10 @@
                 L.polyline([[c.lat, c.lon], [f.lat, f.lon]], { pane, color: col, weight: 2, opacity: 0.9, interactive: false }).addTo(g);
                 L.circle([f.lat, f.lon], { pane, radius: f.incertidumbre_km * 1000, color: col, weight: 1, dashArray: '3 5', fill: false, interactive: false }).addTo(g);
             }
-            if (c.clase !== 'en desarrollo') {
+            if (c.clase !== 'en desarrollo' && c.seguida !== false) {   // solo las seguidas llevan etiqueta: el mapa queda limpio
                 const marcas = (c.overshooting ? '★' : '') + (c.salto_rayos ? '⚡' : '');
-                const html = `<div style="transform:translate(-50%,-50%);white-space:nowrap;font:700 10px system-ui;color:#fff;background:${col};` +
-                    `border-radius:8px;padding:1px 5px;box-shadow:0 0 0 1px rgba(0,0,0,.5)">🛰 ${gradC(c.tmin_k)}°${marcas ? ' ' + marcas : ''}</div>`;
+                const html = `<div style="transform:translate(-50%,-50%);white-space:nowrap;font:700 9px system-ui;color:#fff;background:${col};` +
+                    `border-radius:7px;padding:0 4px;box-shadow:0 0 0 1px rgba(0,0,0,.5)">🛰 ${gradC(c.tmin_k)}°${marcas ? ' ' + marcas : ''}</div>`;
                 L.marker([c.lat, c.lon], { pane, icon: L.divIcon({ className: '', html, iconSize: [0, 0] }) }).bindPopup(detalle(c), { maxWidth: 300 }).addTo(g);
             }
         });
@@ -99,12 +99,49 @@
         if (S.activo) { cargar(); S.timer = setInterval(cargar, CADA_MS); } else { dibujar(); panel(); }
     }
 
+    function avisar() { window.dispatchEvent(new CustomEvent('mp-seguir-sat-estado', { detail: { on: S.activo } })); }
+
+    /* Interruptor en el propio mapa: seguimiento de celdas del radar y del satélite, cada uno se prende o apaga aparte. */
+    function controlMapa(m) {
+        const leer = (k) => { try { return localStorage.getItem(k) !== '0'; } catch (e) { return true; } };
+        const Ctl = L.Control.extend({ options: { position: 'topright' }, onAdd: function () {
+            const d = L.DomUtil.create('div');
+            d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Seguimiento de celdas');
+            d.style.cssText = 'display:flex;align-items:center;gap:3px;padding:3px 4px;border-radius:9px;background:rgba(15,23,42,.85);' +
+                'border:1px solid rgba(56,189,248,.35);font:700 9.5px Inter,system-ui,sans-serif;color:#cbd5e1;backdrop-filter:blur(6px)';
+            d.innerHTML = '<span style="padding:0 3px;letter-spacing:.04em">Seguir celdas</span>' +
+                '<button type="button" data-k="radar" title="Seguimiento de celdas del radar">📡 Radar</button>' +
+                '<button type="button" data-k="sat" title="Celdas por satélite (GOES-19)">🛰 Satélite</button>';
+            const pintar = (b, on) => { b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                b.style.cssText = 'font:700 9.5px Inter,system-ui,sans-serif;padding:3px 7px;border-radius:6px;cursor:pointer;border:1px solid ' +
+                    (on ? '#ef4444' : '#334155') + ';background:' + (on ? 'rgba(239,68,68,.18)' : 'transparent') + ';color:' + (on ? '#fecaca' : '#64748b'); };
+            const bR = d.querySelector('[data-k=radar]'), bS = d.querySelector('[data-k=sat]');
+            pintar(bR, leer('mp_seguir_radar')); pintar(bS, S.activo);
+            bR.onclick = () => { const on = bR.getAttribute('aria-pressed') !== 'true';
+                try { localStorage.setItem('mp_seguir_radar', on ? '1' : '0'); } catch (e) { }
+                pintar(bR, on); window.dispatchEvent(new CustomEvent('mp-seguir-radar', { detail: { on, desde: 'mapa' } })); };
+            bS.onclick = () => { const on = !S.activo; pintar(bS, on); window.dispatchEvent(new CustomEvent('mp-seguir-sat', { detail: { on } })); };
+            window.addEventListener('mp-seguir-radar', ev => pintar(bR, !!(ev.detail && ev.detail.on)));
+            window.addEventListener('mp-seguir-sat-estado', ev => pintar(bS, !!(ev.detail && ev.detail.on)));
+            L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+            return d;
+        } });
+        new Ctl().addTo(m);
+    }
+
     function iniciar() {
         if (!mapa()) { setTimeout(iniciar, 1500); return; }
+        controlMapa(mapa());
         const chk = document.getElementById('chk-sat-celdas');
-        if (chk) { chk.checked = S.activo; chk.addEventListener('change', () => activar(chk.checked)); }
+        if (chk) { chk.checked = S.activo; chk.addEventListener('change', () => { activar(chk.checked); avisar(); }); }
+        window.addEventListener('mp-seguir-sat', ev => {         // interruptor del mapa
+            const on = !!(ev.detail && ev.detail.on);
+            if (on === S.activo) return;
+            if (chk) chk.checked = on;
+            activar(on); avisar();
+        });
         activar(S.activo);
     }
-    window.SatCeldas = { recargar: cargar, activar };
+    window.SatCeldas = { recargar: cargar, activar, activo: () => S.activo };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

@@ -16,16 +16,16 @@
     if (document.getElementById('rayos-live-css')) return;
     var st = document.createElement('style'); st.id = 'rayos-live-css';
     st.textContent =
-      '.ry-btn{display:flex;align-items:center;gap:6px;background:rgba(7,12,22,.88);color:#e2e8f0;border:1px solid #1e3350;border-radius:10px;padding:6px 10px;font:700 12px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}' +
+      '.ry-btn{display:flex;align-items:center;gap:5px;background:rgba(7,12,22,.88);color:#e2e8f0;border:1px solid #1e3350;border-radius:9px;padding:3px 8px;font:700 10.5px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}' +
       '.ry-btn.on{border-color:#facc15;color:#fde047;box-shadow:0 0 0 1px rgba(250,204,21,.35),0 4px 14px rgba(0,0,0,.4)}' +
       '.ry-btn b{font-family:ui-monospace,monospace}' +
-      '.ry-pan{background:rgba(7,12,22,.92);border:1px solid #1e3350;border-radius:12px;padding:8px 10px;color:#e2e8f0;font:500 11.5px Inter,system-ui,sans-serif;max-width:260px;box-shadow:0 6px 20px rgba(0,0,0,.45)}' +
-      '.ry-pan h4{margin:0 0 4px;font:800 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fde047;display:flex;gap:6px;align-items:center}' +
+      '.ry-pan{background:rgba(7,12,22,.92);border:1px solid #1e3350;border-radius:12px;padding:5px 8px;color:#e2e8f0;font:500 10px Inter,system-ui,sans-serif;max-width:210px;box-shadow:0 6px 20px rgba(0,0,0,.45)}' +
+      '.ry-pan h4{margin:0 0 3px;font:800 9.5px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fde047;display:flex;gap:6px;align-items:center}' +
       '.ry-pan .l{display:flex;align-items:center;gap:6px;padding:3px 0;border-top:1px solid rgba(148,163,184,.12)}' +
       '.ry-pan .l i{width:9px;height:9px;border-radius:50%;flex-shrink:0}' +
       '.ry-pan .l span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.ry-pan .l small{color:#94a3b8;font-family:ui-monospace,monospace}' +
-      '.ry-pan .nota{color:#64748b;font-size:10px;margin-top:4px}' +
+      '.ry-pan .nota{display:none}' + '.ry-pan .lista{max-height:110px;overflow:auto}' +
       '@media (max-width:640px){.ry-pan{max-width:200px;font-size:10.5px}.ry-pan .lista{max-height:96px;overflow:auto}}';
     document.head.appendChild(st);
   }
@@ -46,6 +46,9 @@
           l.n10 + ' a ≤10 km · ' + l.n20 + ' a ≤20 km · ' + l.n40 + ' a ≤40 km (30 min)').addTo(M.capa);
     });
     var g = datos.glm || {};
+    M.boton.title = 'Rayos GOES-19 GLM · ' + (datos.total_15 || 0) + ' en 15 min, ' + (datos.total_60 || 0) + ' en 1 h · ' +
+      (g.atraso_min != null ? 'dato de hace ' + Math.round(g.atraso_min) + ' min' : 'iniciando') + ' · puntos: blanco <5, amarillo <15, naranja <30, rojo <60 min';
+    if (!locs.length) { M.panel.style.display = 'none'; M.boton.innerHTML = '⚡ Rayos <b>' + (datos.total_15 || 0) + '</b>'; return; }   // sin localidades afectadas: solo el botón
     M.panel.style.display = '';
     M.panel.innerHTML = '<h4>⚡ Rayos NOA <small style="margin-left:auto;color:#94a3b8;font-weight:600;letter-spacing:0">' + (datos.total_15 || 0) + ' en 15 min · ' + (datos.total_60 || 0) + ' en 1 h</small></h4>' +
       (locs.length ? '<div class="lista">' + locs.slice(0, 8).map(function (l) {
