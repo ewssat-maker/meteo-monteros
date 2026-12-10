@@ -57,6 +57,12 @@
                 L.marker([c.lat, c.lon], { pane, icon: L.divIcon({ className: '', html, iconSize: [0, 0] }) }).bindPopup(detalle(c), { maxWidth: 300 }).addTo(g);
             }
         });
+        const P = S.pron;                                      // inicio de convección: nubes que se enfrían rápido (posible tormenta en 30-60 min)
+        if (P && P.inicio_conveccion) P.inicio_conveccion.forEach(ci => {
+            L.circleMarker([ci.lat, ci.lon], { pane, radius: 5, color: '#a3e635', weight: 1.5, dashArray: '2 2', fill: false })
+                .bindPopup(`<b style="color:#a3e635">Posible inicio de tormenta</b><br>El tope se enfrió ${ci.enfriamiento_C_20min} °C en 20 min (ahora ${ci.tope_C} °C).<br>Puede convertirse en tormenta en 30 a 60 min. Orientativo.`)
+                .addTo(g);
+        });
         S.capa = g.addTo(m);
     }
 
@@ -78,11 +84,22 @@
                 (p.velocidad_kmh != null && p.rumbo_grados != null ? `, ${p.rumbo_texto} a ${p.velocidad_kmh} km/h` : '') + '.';
             if (p.podria_alcanzar && p.podria_alcanzar.length) t += ' Podría alcanzar ' + p.podria_alcanzar.slice(0, 3).map(x => `${x.localidad} (~${x.en_min} min)`).join(', ') + '.';
         }
+        const P = S.pron;
+        if (P && !P.error) {
+            if (P.movimiento_medio) t += ` Nubes ${P.movimiento_medio.rumbo_texto}${P.movimiento_medio.vel_kmh ? ' a ' + P.movimiento_medio.vel_kmh + ' km/h' : ''}.`;
+            if (P.localidades_en_riesgo && P.localidades_en_riesgo.length)
+                t += ' Podría llegar tormenta a ' + P.localidades_en_riesgo.slice(0, 4).map(x => `${x.localidad} (~${x.en_min} min)`).join(', ') + '.';
+            if (P.inicio_conveccion && P.inicio_conveccion.length) t += ` ${P.inicio_conveccion.length} zona(s) con posible inicio de tormenta (círculo verde).`;
+        }
         el.textContent = t;
     }
 
     async function cargar() {
         if (!S.activo) return;
+        try {
+            const rp = await fetch(API + '/pronostico', { cache: 'no-store' });
+            S.pron = rp.ok ? await rp.json() : null;
+        } catch (e) { S.pron = null; }
         try {
             const r = await fetch(API, { cache: 'no-store' });
             const d = await r.json();
