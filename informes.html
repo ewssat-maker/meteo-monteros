@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Informes Agrometeorológicos · MetricPoint</title>
+<title>Informes técnicos · MetricPoint</title>
 <link rel="icon" href="logo.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -61,7 +61,7 @@
 <div id="velo" class="velo" style="display:none"><div class="cj" id="velo-cj"></div></div>
 <div class="barra">
   <div class="logo"><i class="fa-solid fa-file-signature"></i></div>
-  <h1>Informes técnicos<small>Agrometeorología · MetricPoint</small></h1>
+  <h1>Informes técnicos<small>Meteorología · MetricPoint</small></h1>
   <div class="esp"></div>
   <button class="btn" id="b-salir" style="display:none" title="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i></button>
   <a class="btn" href="index.html"><i class="fa-solid fa-chevron-left"></i>Panel</a>
@@ -69,9 +69,9 @@
 <main id="main">
   <aside class="caja" id="lista" style="display:none">
     <h2><i class="fa-solid fa-location-dot"></i> Sitio</h2>
-    <select id="sitio"><option value="">Todos mis sitios</option></select>
+    <select id="sitio"><option value="">Todos los informes</option></select>
     <div id="admin" style="display:none;margin-top:10px;display:none">
-      <button class="btn" id="b-gen" style="width:100%;justify-content:center"><i class="fa-solid fa-bolt"></i>Generar informe ahora</button>
+      <button class="btn" id="b-gen" style="width:100%;justify-content:center"><i class="fa-solid fa-bolt"></i>Generar informe meteorológico ahora</button>
       <button class="btn" id="b-prof" style="width:100%;justify-content:center;margin-top:6px"><i class="fa-solid fa-user-tie"></i>Profesional responsable</button>
       <div id="gen-msg" style="color:var(--sub);font-size:11.5px;margin-top:6px"></div>
     </div>
@@ -153,13 +153,13 @@
       var s = $('sitio').value;
       var j = await api('/api/informes' + (s ? '?sitio=' + encodeURIComponent(s) : ''));
       E.lista = j.informes; E.admin = j.admin;
-      if ($('sitio').options.length <= 1) $('sitio').innerHTML = '<option value="">Todos mis sitios</option>' + j.sitios.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nombre) + '</option>'; }).join('');
+      if ($('sitio').options.length <= 1) $('sitio').innerHTML = '<option value="">Todos los informes</option><option value="PROV-TUC">Provincia de Tucumán</option><option value="PROV-SAL">Provincia de Salta</option>' + j.sitios.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nombre) + '</option>'; }).join('');
       $('admin').style.display = j.admin ? 'block' : 'none';
       $('ronda').textContent = 'Se emiten todos los días a las 0' + j.hora_emision + ':00 h.' + (j.ultima_ronda ? ' Última ronda: ' + new Date(j.ultima_ronda.t).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + ' · ' + j.ultima_ronda.nota : '');
       $('items').innerHTML = E.lista.length ? E.lista.map(function (x) {
-        return '<button class="it' + (E.sel === x.codigo ? ' sel' : '') + '" data-c="' + x.codigo + '"><b>' + esc(x.sitio_nombre) + '</b>' + new Date(x.emitido).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) +
+        return '<button class="it' + (E.sel === x.codigo ? ' sel' : '') + '" data-c="' + x.codigo + '"><b>' + (x.tipo === 'meteorologico' ? '🗺 Informe meteorológico · ' : '') + esc(x.sitio_nombre) + '</b>' + new Date(x.emitido).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) +
           ' · ' + (x.firmado_en ? '<span class="ok">✔ firmado</span>' : '<span class="pend">sin firma</span>') + '<br><small>' + x.codigo + '</small>' + (x.email ? '<br><small>' + esc(x.email) + '</small>' : '') + '</button>';
-      }).join('') : '<div style="color:var(--sub);font-size:12.5px">Todavía no hay informes. Se generan a las 6:00 para cada sitio de Pronóstico Inteligente y cada lote de Riego Inteligente.</div>';
+      }).join('') : '<div style="color:var(--sub);font-size:12.5px">Todavía no hay informes. El informe meteorológico provincial (Tucumán y Salta) se emite todos los días a las 6:00.</div>';
       [].forEach.call($('items').querySelectorAll('.it'), function (b) { b.onclick = function () { abrir(b.dataset.c); }; });
       var q = new URLSearchParams(location.search).get('codigo');
       if (!E.sel && (q || E.lista[0])) abrir(q || E.lista[0].codigo);
@@ -184,7 +184,8 @@
     [].forEach.call(document.querySelectorAll('#tabs [data-t]'), function (b) { b.classList.toggle('on', b.dataset.t === E.tab); });
     var a = actual(); if (!a) return;
     $('b-firmar').style.display = E.admin && E.tab === 'pronostico' && !(a.firma && a.firma.en) ? '' : 'none';
-    $('doc').innerHTML = E.tab === 'pronostico' ? docInforme(a) : docVerif(a, E.docs[E.sel]);
+    var met = (E.docs[E.sel] || {}).tipo === 'meteorologico';
+    $('doc').innerHTML = met ? (E.tab === 'pronostico' ? docMet(a) : docVerMet(a, E.docs[E.sel])) : (E.tab === 'pronostico' ? docInforme(a) : docVerif(a, E.docs[E.sel]));
     var q = $('qr'); if (q && window.QRCode) new QRCode(q, { text: BASE + '?verificar=' + a.codigo, width: 208, height: 208, correctLevel: QRCode.CorrectLevel.M });
   }
 
@@ -193,9 +194,9 @@
     return '<div class="cab"><div><h1>' + titulo + '</h1><div class="meta"><b>Código de documento:</b> ' + esc(a.codigo) + ' &nbsp;|&nbsp; <b>Versión:</b> ' + esc(d.version || '1.0') + '<br>' +
       '<b>Fecha y hora de emisión:</b> ' + esc(d.emitido_txt) + (extra || '') + '</div></div><div id="qr" class="qr" title="Verificar autenticidad"></div></div>';
   }
-  function firma(a) {
+  function firma(a, num) {
     var d = a.datos, f = a.firma && a.firma.por, p = d.profesional || {};
-    return '<h2>7. Validación y firma del profesional responsable</h2><div class="caja-f"><div>' +
+    return '<h2>' + (num || 7) + '. Validación y firma del profesional responsable</h2><div class="caja-f"><div>' +
       (f ? '<b class="ok">✔ Validado y firmado electrónicamente</b><br>Elaborado por: <b>' + esc(f.nombre) + '</b><br>Título habilitante: ' + esc(f.titulo) + '<br>Matrícula profesional N°: ' + esc(f.matricula) + (f.colegio ? ' (' + esc(f.colegio) + ')' : '') +
             '<br>Fecha de validación: ' + new Date(a.firma.en).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + '<br><span class="hash">Huella de firma: ' + esc(a.firma.hash) + '</span>'
          : '<b class="pend" style="color:#b45309">Emitido automáticamente por el sistema · pendiente de validación profesional</b><br>Elaborado por: ' + esc(p.nombre || '[profesional responsable]') + '<br>Título habilitante: ' + esc(p.titulo || '—') + '<br>Matrícula profesional N°: ' + esc(p.matricula || '—')) +
@@ -254,6 +255,108 @@
     return o + '<p class="nota"><span style="color:#dc2626">■</span> T. máx cruda &nbsp; <span style="color:#16a34a">■</span> T. máx corregida &nbsp; <span style="color:#2563eb">■</span> T. mín cruda &nbsp; <span style="color:#0891b2">■</span> T. mín corregida</p>';
   }
 
+
+  // ==================== Informe meteorológico provincial ====================
+  var nv = function (n) { return '<span class="nivel n-' + esc(n) + '">' + esc(n) + '</span>'; };
+  function docMet(a) {
+    var d = a.datos, R = d.riesgos || {}, S = d.suelo || {}, sr = S.resumen || {}, red = d.red || {};
+    var cab7 = (d.pronostico_provincial || []).map(function (x) { return '<th class="num">' + esc(x.fecha_txt) + '</th>'; }).join('');
+    var mods = d.pronostico_provincial && d.pronostico_provincial[0] ? Object.keys(d.pronostico_provincial[0].modelos || {}) : [];
+    var h48 = (d.pronostico_48h || []);
+    var dias48 = h48[0] ? h48[0].dias.map(function (x) { return x.f; }) : [];
+    return '<div class="doc">' + cab('INFORME METEOROLÓGICO TÉCNICO · ' + esc((d.provincia || '').toUpperCase()), a,
+        '<br><b>Validez:</b> ' + esc(d.validez) + ' · desde ' + esc(d.valido_desde) + ' hasta ' + esc(d.valido_hasta) + '<br><b>Archivo:</b> ' + esc(d.archivo) + ' &nbsp;|&nbsp; <b>Verificación:</b> ' + esc(d.verificacion)) +
+      '<h2>1. Red de observación usada</h2><p>' + (red.usadas || 0) + ' estaciones usadas de ' + (red.estaciones_activas || 0) + ' activas (' + (red.validas || 0) + ' con la serie de 72 h validada) · redes ' + esc((red.redes || []).join(', ')) +
+        '. ' + ((red.en_cuarentena_lluvia || []).length ? 'Pluviómetros en revisión (su lluvia no se usa): ' + red.en_cuarentena_lluvia.length + '.' : 'Sin pluviómetros en revisión.') + '</p>' +
+      '<h2>2. Descripción sinóptica</h2><p>' + esc(d.sinoptico) + '</p>' +
+      '<h2>3. Situación actual</h2><ul><li><b>Lluvia en las últimas 24 h:</b> ' + (d.actual.estaciones_con_lluvia_24h || 0) + ' estaciones con 1 mm o más' +
+        (d.actual.lluvia_24h_max && d.actual.lluvia_24h_max.lluvia_24h ? '; máximo ' + r1(d.actual.lluvia_24h_max.lluvia_24h) + ' mm en ' + esc(d.actual.lluvia_24h_max.nombre) : '') + '.</li>' +
+        '<li><b>Actividad eléctrica (GOES-19 GLM):</b> ' + (d.actual.rayos_60min_provincia == null ? 'sin dato' : d.actual.rayos_60min_provincia + ' rayos en la provincia en la última hora') + '.</li></ul>' +
+      '<h2>4. Pronóstico provincial a 7 días (corregido con las estaciones)</h2><div style="overflow-x:auto"><table><tr><th>Variable</th>' + cab7 + '</tr>' +
+        '<tr><th>T. máx corregida · mediana (rango)</th>' + d.pronostico_provincial.map(function (x) { return '<td class="num"><b>' + r1(x.tmax_mediana, 0) + '</b><br><small>' + r1(x.tmax_min, 0) + '–' + r1(x.tmax_max, 0) + '</small></td>'; }).join('') + '</tr>' +
+        '<tr><th>T. mín corregida · mediana (rango)</th>' + d.pronostico_provincial.map(function (x) { return '<td class="num"><b>' + r1(x.tmin_mediana, 0) + '</b><br><small>' + r1(x.tmin_min, 0) + '–' + r1(x.tmin_max, 0) + '</small></td>'; }).join('') + '</tr>' +
+        '<tr><th>Modelo sin corregir (máx / mín)</th>' + d.pronostico_provincial.map(function (x) { return '<td class="num">' + r1(x.tmax_modelo_mediana, 0) + ' / ' + r1(x.tmin_modelo_mediana, 0) + '</td>'; }).join('') + '</tr>' +
+        mods.map(function (m) { return '<tr><th>' + esc(m) + ' (máx / mín · lluvia)</th>' + d.pronostico_provincial.map(function (x) { var v = x.modelos[m] || {}; return '<td class="num">' + r1(v.tmax, 0) + ' / ' + r1(v.tmin, 0) + '<br><small>' + r1(v.lluvia) + ' mm</small></td>'; }).join('') + '</tr>'; }).join('') +
+        '<tr><th>Lluvia media / máx (mm)</th>' + d.pronostico_provincial.map(function (x) { return '<td class="num">' + r1(x.lluvia_media) + ' / ' + r1(x.lluvia_max) + '</td>'; }).join('') + '</tr>' +
+        '<tr><th>Estaciones con ≥ 10 mm</th>' + d.pronostico_provincial.map(function (x) { return '<td class="num">' + (x.est_lluvia_10mm || 0) + '</td>'; }).join('') + '</tr>' +
+        '<tr><th>Prob. máx (%) · ráfaga máx (km/h)</th>' + d.pronostico_provincial.map(function (x) { return '<td class="num">' + r1(x.prob_max, 0) + ' · ' + r1(x.rafaga_max, 0) + '</td>'; }).join('') + '</tr>' +
+        '</table></div><p class="nota">Medianas sobre las estaciones de la provincia. Las temperaturas corregidas aplican el sesgo aprendido en cada estación y plazo; los modelos globales se muestran sin corregir para comparar.</p>' +
+      '<h2>5. Pronóstico corregido a 48 h por estación</h2><div style="overflow-x:auto"><table><tr><th>Estación</th><th>Corrección</th>' +
+        dias48.map(function (f, i) { return '<th class="num">' + (i === 0 ? 'Hoy' : f.slice(8, 10) + '/' + f.slice(5, 7)) + '<br><small>mín / máx (modelo) · lluvia</small></th>'; }).join('') + '</tr>' +
+        h48.map(function (e) {
+          return '<tr><td>' + esc(e.nombre) + ' <small class="nota">' + esc(e.red) + '</small></td><td class="nota">' + esc(e.nivel || '—') + (e.n ? ' (' + e.n + ' d)' : '') + '</td>' +
+            e.dias.map(function (x) { return '<td class="num"><b>' + r1(x.tmin, 0) + ' / ' + r1(x.tmax, 0) + '</b> <small>(' + r1(x.tmin_modelo, 0) + '/' + r1(x.tmax_modelo, 0) + ')</small><br>' + r1(x.lluvia) + ' mm · ' + r1(x.prob, 0) + ' %</td>'; }).join('') + '</tr>';
+        }).join('') + '</table></div>' +
+      '<h2>6. Pronóstico corregido a 7 días por estación (mín / máx °C · lluvia mm)</h2><div style="overflow-x:auto"><table><tr><th>Estación</th>' + cab7 + '</tr>' +
+        (d.pronostico_7d || []).map(function (e) { return '<tr><td>' + esc(e.nombre) + '</td>' + e.dias.map(function (x) { return '<td class="num">' + r1(x.tmin, 0) + '/' + r1(x.tmax, 0) + (x.lluvia >= 1 ? '<br><small>' + r1(x.lluvia, 0) + ' mm</small>' : '') + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
+      '<h2>7. Riesgos meteorológicos (provincia)</h2><ul>' +
+        (R.tormentas ? '<li><b>Tormentas / granizo:</b> ' + nv(R.tormentas.nivel) + ' ' + esc(R.tormentas.detalle) + '</li>' : '') +
+        (R.heladas ? '<li><b>Heladas:</b> ' + nv(R.heladas.nivel) + ' ' + esc(R.heladas.detalle) + '</li>' : '') +
+        (R.estres ? '<li><b>Calor:</b> ' + nv(R.estres.termico) + ' ' + esc(R.estres.detalle) + '</li>' : '') + '</ul>' +
+      '<h2>8. Humedad de suelo en las estaciones</h2><p><b>Resumen:</b> agua útil mediana ' + r1(sr.agua_util_mediana_pct, 0) + ' % en ' + (sr.estaciones || 0) + ' estaciones · ' + (sr.escasa || 0) + ' con humedad escasa (&lt; 35 %), ' + (sr.adecuada || 0) + ' adecuada (60–100 %), ' + (sr.excesos || 0) + ' con excesos. Satélite: ' + esc(sr.satelite) + '.</p>' +
+        '<div style="overflow-x:auto"><table><tr><th>Estación</th><th class="num">Modelo 0–7 / 7–28 cm</th><th class="num">Satélite SMAP</th><th class="num">Lluvia 7 d medida / modelo</th><th class="num">Ajuste lluvia</th><th class="num">Sesgo aprendido (días)</th><th class="num">Corregida (m³/m³)</th><th class="num">Agua útil</th><th>Estado · tendencia 7 d</th></tr>' +
+        (S.estaciones || []).map(function (x) {
+          if (x.error) return '<tr><td>' + esc(x.nombre) + '</td><td colspan="8" class="nota">' + esc(x.error) + '</td></tr>';
+          return '<tr><td>' + esc(x.nombre) + '</td><td class="num">' + r1(x.sm_0_7_modelo, 2) + ' / ' + r1(x.sm_7_28_modelo, 2) + '</td><td class="num">' + r1(x.sm_satelite, 2) + '</td><td class="num">' + r1(x.lluvia_obs_7d) + ' / ' + r1(x.lluvia_modelo_7d) + '</td>' +
+            '<td class="num">' + (x.ajuste_lluvia == null ? '—' : (x.ajuste_lluvia > 0 ? '+' : '') + r1(x.ajuste_lluvia, 3)) + '</td><td class="num">' + (x.sesgo_aprendido == null ? '—' : r1(x.sesgo_aprendido, 3)) + ' (' + (x.dias_aprendizaje || 0) + ')</td>' +
+            '<td class="num"><b>' + r1(x.sm_corregida, 3) + '</b>' + (x.campo ? '<br><small>campo ' + r1(x.campo.vwc, 2) + '</small>' : '') + '</td><td class="num"><b>' + r1(x.agua_util_pct, 0) + ' %</b></td><td>' + esc(x.estado || '—') + (x.tendencia_7d ? ' · ' + esc(x.tendencia_7d) : '') + '</td></tr>';
+        }).join('') + '</table></div><p class="nota">' + esc(S.metodo || '') + '</p>' +
+      '<h2>9. Fuentes y alcance</h2><ul>' + Object.keys(d.fuentes || {}).map(function (k) { return '<li><b>' + esc(k) + ':</b> ' + esc(d.fuentes[k]) + '</li>'; }).join('') + '</ul><p class="nota" style="font-size:11.5px;color:#222">' + esc(d.alcance) + '</p>' +
+      firma(a, 10) + '</div>';
+  }
+
+  function tabMet(m) {
+    if (!m) return '';
+    var mej = function (p) { return p == null ? '—' : (p > 0 ? '<b class="ok">−' + p + ' %</b>' : '<b class="mal">+' + Math.abs(p) + ' %</b>'); };
+    return '<td class="num">' + r1(m.mae_tmax_modelo, 2) + '</td><td class="num"><b>' + r1(m.mae_tmax_corregido, 2) + '</b></td><td class="num">' + mej(m.mejora_tmax_pct) + '</td>' +
+      '<td class="num">' + r1(m.mae_tmin_modelo, 2) + '</td><td class="num"><b>' + r1(m.mae_tmin_corregido, 2) + '</b></td><td class="num">' + mej(m.mejora_tmin_pct) + '</td>' +
+      '<td class="num">' + r1(m.sesgo_tmax_modelo, 2) + ' / ' + r1(m.sesgo_tmin_modelo, 2) + '</td><td class="num">' + (m.lluvia_detectada_pct == null ? '—' : m.lluvia_detectada_pct + ' %') + ' / ' + (m.lluvia_falsas_pct == null ? '—' : m.lluvia_falsas_pct + ' %') + '</td><td class="num">' + (m.n || 0) + '</td>';
+  }
+  var CAB_MET = '<th class="num">MAE máx modelo</th><th class="num">MAE máx corregida</th><th class="num">Mejora</th><th class="num">MAE mín modelo</th><th class="num">MAE mín corregida</th><th class="num">Mejora</th><th class="num">Sesgo modelo máx / mín</th><th class="num">Lluvia detectada / falsas</th><th class="num">Casos</th>';
+  function curvaMet(c) {
+    var s = (c || []).filter(function (x) { return x.mae_modelo != null; });
+    if (s.length < 2) return '<p class="nota">La curva aparece con al menos 2 días verificados.</p>';
+    var W = 760, H = 220, ml = 40, mt = 14, pw = W - ml - 14, ph = H - mt - 34;
+    var mx = Math.max.apply(null, s.map(function (x) { return Math.max(x.mae_modelo, x.mae_corregido || 0); }).concat([1])) * 1.15;
+    var X = function (i) { return ml + i * pw / (s.length - 1); }, Y = function (v) { return mt + ph - v / mx * ph; };
+    var pl = function (k, col, dash) { return '<polyline fill="none" stroke="' + col + '" stroke-width="2.2"' + (dash ? ' stroke-dasharray="5 4"' : '') + ' points="' + s.map(function (x, i) { return x[k] == null ? '' : X(i) + ',' + Y(x[k]); }).join(' ') + '"/>'; };
+    var o = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;font:10px Arial">';
+    for (var g = 0; g <= 4; g++) { var v = mx * g / 4; o += '<line x1="' + ml + '" x2="' + (W - 14) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e2e8f0"/><text x="' + (ml - 4) + '" y="' + (Y(v) + 3) + '" text-anchor="end" fill="#555">' + v.toFixed(1) + '</text>'; }
+    s.forEach(function (x, i) { if (i % Math.ceil(s.length / 8) === 0) o += '<text x="' + X(i) + '" y="' + (H - 18) + '" text-anchor="middle" fill="#555">' + x.dia.slice(8, 10) + '/' + x.dia.slice(5, 7) + '</text>'; });
+    o += pl('mae_modelo', '#94a3b8', true) + pl('mae_corregido', '#0f766e') + '<text x="' + ml + '" y="' + (H - 3) + '" fill="#555">— — modelo global sin corregir · ——— corregido con las estaciones · error absoluto medio de la T. máx a 24 h (°C), promedio de la provincia</text></svg>';
+    return o;
+  }
+  function docVerMet(v, inf) {
+    var d = v.datos, S = d.sistema || {}, S60 = d.sistema_60d || {}, Q = d.calidad_red || {}, G = d.modelos_globales || {};
+    var filaG = function (rango) { var t = G[rango] || {}; return Object.keys(t).map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="num">' + r1(t[k].mae_tmax, 2) + '</td><td class="num">' + r1(t[k].mae_tmin, 2) + '</td><td class="num">' + (t[k].n || 0) + '</td></tr>'; }).join(''); };
+    return '<div class="doc">' + cab('VERIFICACIÓN Y APRENDIZAJE DEL SISTEMA · ' + esc((d.provincia || '').toUpperCase()), v, '<br><b>Informe asociado:</b> ' + esc(d.informe) + ' &nbsp;|&nbsp; <b>Archivo:</b> ' + esc(d.archivo)) +
+      '<h2>1. Calidad de la red de estaciones</h2><p>' + (Q.validas || 0) + ' de ' + (Q.estaciones || 0) + ' estaciones superan todos los controles de las últimas 72 h.</p><table><tr><th>Control</th><th class="num">Superan</th><th class="num">Fallan</th><th>Estaciones con falla</th></tr>' +
+        Object.keys(Q.controles || {}).map(function (k) { var c = Q.controles[k]; return '<tr><td>' + esc(k) + '</td><td class="num ok">' + c.ok + '</td><td class="num' + (c.falla ? ' mal' : '') + '">' + c.falla + '</td><td class="nota">' + esc((c.estaciones_con_falla || []).join(', ')) + '</td></tr>'; }).join('') + '</table>' +
+      '<h2>2. Desempeño de todo el sistema: modelo global frente a pronóstico corregido</h2><div style="overflow-x:auto"><table><tr><th>Horizonte</th>' + CAB_MET + '</tr>' +
+        '<tr><td><b>48 h</b> (30 días)</td>' + tabMet(S.h48) + '</tr><tr><td><b>7 días</b> (30 días)</td>' + tabMet(S.d7) + '</tr>' +
+        '<tr><td>48 h (60 días)</td>' + tabMet(S60.h48) + '</tr><tr><td>7 días (60 días)</td>' + tabMet(S60.d7) + '</tr></table></div>' +
+        '<p class="nota">' + (S.dias_verificados || 0) + ' días verificados en ' + (S.estaciones_verificadas || 0) + ' estaciones. Sesgo = modelo − observado (positivo: el modelo pronostica más alto). MAE en °C.</p>' +
+      '<h2>3. Error por plazo de pronóstico</h2><div style="overflow-x:auto"><table><tr><th>Plazo</th>' + CAB_MET + '</tr>' +
+        Object.keys(S.por_plazo || {}).sort(function (a, b) { return a - b; }).map(function (k) { return '<tr><td>' + (k * 24) + ' h</td>' + tabMet(S.por_plazo[k]) + '</tr>'; }).join('') + '</table></div>' +
+      '<h2>4. Desempeño por estación (48 h y 7 días)</h2><div style="overflow-x:auto"><table><tr><th>Estación</th><th class="num">48 h · MAE máx modelo → corregida</th><th class="num">48 h · MAE mín modelo → corregida</th><th class="num">7 d · MAE máx modelo → corregida</th><th class="num">7 d · MAE mín modelo → corregida</th><th class="num">Sesgo máx (7 d)</th><th class="num">Casos 7 d</th></tr>' +
+        (S.estaciones || []).map(function (e) { var a = e.h48, b = e.d7; return '<tr><td>' + esc(e.nombre) + '</td><td class="num">' + r1(a.mae_tmax_modelo, 1) + ' → <b>' + r1(a.mae_tmax_corregido, 1) + '</b></td><td class="num">' + r1(a.mae_tmin_modelo, 1) + ' → <b>' + r1(a.mae_tmin_corregido, 1) + '</b></td><td class="num">' + r1(b.mae_tmax_modelo, 1) + ' → <b>' + r1(b.mae_tmax_corregido, 1) + '</b></td><td class="num">' + r1(b.mae_tmin_modelo, 1) + ' → <b>' + r1(b.mae_tmin_corregido, 1) + '</b></td><td class="num">' + r1(b.sesgo_tmax_modelo, 1) + '</td><td class="num">' + (b.n || 0) + '</td></tr>'; }).join('') + '</table></div>' +
+      '<h2>5. Sesgos más marcados del modelo global</h2>' + ((S.sesgos_destacados || []).length ? '<table><tr><th>Estación</th><th class="num">Sesgo T. máx</th><th class="num">Sesgo T. mín</th><th class="num">Casos</th><th>Lectura</th></tr>' +
+        S.sesgos_destacados.map(function (x) { return '<tr><td>' + esc(x.nombre) + '</td><td class="num">' + r1(x.sesgo_tmax, 1) + '</td><td class="num">' + r1(x.sesgo_tmin, 1) + '</td><td class="num">' + x.n + '</td><td class="nota">' + (x.sesgo_tmax > 0 ? 'el modelo sobreestima la máxima' : 'el modelo subestima la máxima') + ' (' + Math.abs(x.sesgo_tmax).toFixed(1) + ' °C)</td></tr>'; }).join('') + '</table>' : '<p class="nota">Sin sesgos con casos suficientes todavía.</p>') +
+      '<h2>6. Comparación con los modelos globales (error frente a lo medido)</h2>' + (G.nota ? '<p class="nota">' + esc(G.nota) + '</p>' :
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><b>48 h</b><table><tr><th>Modelo</th><th class="num">MAE máx</th><th class="num">MAE mín</th><th class="num">Casos</th></tr>' + filaG('h48') + '</table></div><div><b>7 días</b><table><tr><th>Modelo</th><th class="num">MAE máx</th><th class="num">MAE mín</th><th class="num">Casos</th></tr>' + filaG('d7') + '</table></div></div>') +
+      '<h2>7. Verificación del pronóstico de ayer (' + esc(d.ayer.dia) + ', plazo 24 h)</h2>' + ((d.ayer.filas || []).length ? '<div style="overflow-x:auto"><table><tr><th>Estación</th><th class="num">Máx modelo</th><th class="num">Máx corregida</th><th class="num">Máx medida</th><th class="num">Mín modelo</th><th class="num">Mín corregida</th><th class="num">Mín medida</th><th class="num">Lluvia pron.</th><th class="num">Lluvia medida</th></tr>' +
+        d.ayer.filas.map(function (x) { return '<tr><td>' + esc(x.nombre) + '</td><td class="num">' + r1(x.tmax_modelo) + '</td><td class="num">' + r1(x.tmax_corr) + '</td><td class="num"><b>' + r1(x.tmax_obs) + '</b></td><td class="num">' + r1(x.tmin_modelo) + '</td><td class="num">' + r1(x.tmin_corr) + '</td><td class="num"><b>' + r1(x.tmin_obs) + '</b></td><td class="num">' + r1(x.lluvia_pron) + '</td><td class="num"><b>' + r1(x.lluvia_obs) + '</b></td></tr>'; }).join('') + '</table></div>' : '<p class="nota">Sin verificación de ayer todavía.</p>') +
+      '<h2>8. Curva de aprendizaje de la provincia</h2>' + curvaMet((S60.curva && S60.curva.length ? S60.curva : S.curva)) +
+      '<h2>9. Radar frente a pluviómetros (últimas 24 h)</h2>' + ((d.radar_vs_estaciones || []).filter(function (x) { return !x.error; }).length ? '<table><tr><th>Estación</th><th>Radar</th><th class="num">Radar (mm)</th><th class="num">Pluviómetro (mm)</th></tr>' +
+        d.radar_vs_estaciones.filter(function (x) { return !x.error; }).map(function (x) { return '<tr><td>' + esc(x.nombre) + '</td><td>' + esc(x.radar) + '</td><td class="num">' + r1(x.radar_mm_24h) + '</td><td class="num"><b>' + r1(x.estacion_mm_24h) + '</b></td></tr>'; }).join('') + '</table>' : '<p class="nota">Sin lluvia de radar comparable en las últimas 24 h.</p>') +
+      '<h2>10. Humedad de suelo: aprendizaje (30 días)</h2>' + ((d.suelo || []).length ? '<table><tr><th>Estación</th><th class="num">Días</th><th class="num">Sesgo modelo − satélite</th><th class="num">Error modelo</th><th class="num">Error corregido</th><th class="num">Mediciones a campo</th></tr>' +
+        d.suelo.map(function (x) { return '<tr><td>' + esc(x.nombre) + '</td><td class="num">' + x.dias + '</td><td class="num">' + r1(x.sesgo_modelo_vs_satelite, 3) + '</td><td class="num">' + r1(x.error_modelo, 3) + '</td><td class="num"><b>' + r1(x.error_corregido, 3) + '</b></td><td class="num">' + (x.mediciones_campo || 0) + '</td></tr>'; }).join('') + '</table>' : '<p class="nota">Acumulando registros diarios de modelo, satélite y campo.</p>') +
+      '<h2>11. Correcciones aplicadas hoy (plazo 48 h)</h2><div style="overflow-x:auto"><table><tr><th>Estación</th><th>Nivel</th><th class="num">Días de historial</th><th class="num">Corrección máx (°C)</th><th class="num">Corrección mín (°C)</th></tr>' +
+        (d.correcciones_hoy || []).map(function (x) { return '<tr><td>' + esc(x.nombre) + '</td><td>' + esc(x.nivel || '—') + '</td><td class="num">' + (x.n || 0) + '</td><td class="num">' + r1(x.corr_tmax_48h, 1) + '</td><td class="num">' + r1(x.corr_tmin_48h, 1) + '</td></tr>'; }).join('') + '</table></div>' +
+      '<h2>12. Parámetros del sistema</h2><table>' + Object.keys(d.parametros || {}).map(function (k) { return '<tr><th style="width:30%">' + esc(k.replace(/_/g, ' ')) + '</th><td>' + esc(d.parametros[k]) + '</td></tr>'; }).join('') + '</table>' +
+      '<p class="hash">Huella SHA-256 del documento: ' + esc(v.hash) + '</p><p class="nota">Verificación pública: ' + esc(BASE) + '?verificar=' + esc(v.codigo) + '</p></div>';
+  }
+
   function docVerif(v, inf) {
     var d = v.datos, A = d.aprendizaje || {}, pl = (d.metricas_estacion_60d || {}).por_plazo || {}, red = (d.metricas_red_30d || {}).por_plazo || {};
     var fila = function (k, m) { return '<tr><td class="num">' + (k * 24) + ' h</td><td class="num">' + r1(m.mae_tmax, 2) + '</td><td class="num">' + r1(m.mae_tmax_corr, 2) + '</td><td class="num">' + r1(m.mae_tmin, 2) + '</td><td class="num">' + r1(m.mae_tmin_corr, 2) + '</td><td class="num">' + r1(m.sesgo_tmax, 2) + '</td><td class="num">' + (m.lluvia_detecta_pct == null ? '—' : m.lluvia_detecta_pct + ' %') + '</td><td class="num">' + (m.lluvia_falsas_pct == null ? '—' : m.lluvia_falsas_pct + ' %') + '</td><td class="num">' + (m.lluvia_aciertos_pct == null ? '—' : m.lluvia_aciertos_pct + ' %') + '</td><td class="num">' + (m.n_dias || 0) + '</td></tr>'; };
@@ -281,7 +384,17 @@
   }
 
   // ---------------------------------------------------------------- acciones
-  $('b-pdf').onclick = function () { window.print(); };
+  $('b-pdf').onclick = function () {               // el nombre del archivo lleva la fecha y la hora de emisión (trazabilidad)
+    var a = actual(), t0 = document.title;
+    if (a) {
+      var em = new Date(a.datos.emitido), z = function (n) { return String(n).padStart(2, '0'); };
+      var loc = new Date(em.toLocaleString('en-US', { timeZone: 'America/Argentina/Buenos_Aires' }));
+      var sello = loc.getFullYear() + z(loc.getMonth() + 1) + z(loc.getDate()) + '-' + z(loc.getHours()) + z(loc.getMinutes());
+      document.title = a.codigo.indexOf(sello) >= 0 ? a.codigo : a.codigo + '_' + sello;
+    }
+    window.print();
+    setTimeout(function () { document.title = t0; }, 1500);
+  };
   $('b-comp').onclick = function () {
     var a = actual(); if (!a) return; var d = a.datos;
     var txt = a.tipo === 'pronostico'
@@ -297,7 +410,8 @@
     catch (e) { alert(e.message); }
   };
   $('b-gen').onclick = async function () {
-    try { var j = await api('/api/informes/generar', { method: 'POST', body: { sitio: $('sitio').value || null } }); $('gen-msg').textContent = j.mensaje + ' Actualizá la lista en un minuto.'; setTimeout(cargar, 45000); }
+    var sel = $('sitio').value, prov = sel === 'PROV-TUC' ? 'Tucumán' : (sel === 'PROV-SAL' ? 'Salta' : null);
+    try { var j = await api('/api/informes_met/generar', { method: 'POST', body: { provincia: prov } }); $('gen-msg').textContent = j.mensaje + ' Actualizá la lista en unos minutos.'; setTimeout(cargar, 120000); }
     catch (e) { $('gen-msg').textContent = e.message; }
   };
   $('b-prof').onclick = async function () {
