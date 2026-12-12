@@ -230,7 +230,7 @@
     var h = '<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;border:1px solid rgba(148,163,184,.3)">';
     m.colores.forEach(function (c) { h += '<span style="flex:1;background:' + c + '"></span>'; });
     h += '</div><div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px"><span>' + m.niveles[0] + '</span><span>' + m.niveles[5] + '</span><span>' + m.niveles[m.niveles.length - 1] + ' mm</span></div>' +
-      '<div class="mp-sub" style="margin-top:4px">' + (m.ajustado ? 'Radar ajustado con pluviómetros de estaciones.' : 'Radar sin ajustar con estaciones' + (m.ajuste && m.ajuste.motivo ? ' (' + m.ajuste.motivo.replace(/\.$/, '').toLowerCase() + ')' : '') + '.') + '</div>';
+      '<div class="mp-sub" style="margin-top:4px">' + (m.ajustado ? 'Radar fusionado con los pluviómetros (cada fuente pesa según su confianza)' + (m.ajuste && m.ajuste.mejora > 0 ? ' · error ' + Math.round(m.ajuste.mejora * 100) + ' % menor que el radar solo' : '') + '.' : 'Radar sin ajustar con estaciones' + (m.ajuste && m.ajuste.motivo ? ' (' + m.ajuste.motivo.replace(/\.$/, '').toLowerCase() + ')' : '') + '.') + '</div>';
     $("mpLluviaLeyenda").innerHTML = h;
   }
 
@@ -397,7 +397,7 @@
       m.niveles.forEach(function (v, i) { c.fillText(String(v), lx + i * seg, ly + 26); });
       c.fillText("mm", lx + ancho + 6, ly + 10);
       c.fillStyle = "#94a3b8";
-      c.fillText((m.ajustado ? "Radar ajustado con pluviómetros" : "Radar sin ajustar con pluviómetros") + " · recuadros con número: mm medidos en estaciones", lx, ly + 44);
+      c.fillText((m.ajustado ? "Radar fusionado con pluviómetros (pesos por confianza de cada fuente)" : "Radar sin fusionar con pluviómetros") + " · recuadros con número: mm medidos en estaciones", lx, ly + 44);
       c.fillText("MetricPoint" + (conBase ? " · mapa base: Esri, Maxar, Earthstar Geographics" : ""), lx, ly + 58);
       if (RES) dibujarResumen(c, m, RES, CAB + H + PIE, W, BLOQ);
       return cv;
