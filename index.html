@@ -791,8 +791,28 @@
                     b.style.background = on ? 'rgba(14,165,233,.9)' : 'transparent';
                     b.style.color = on ? '#0b1220' : '#cbd5e1';
                 });
-                const cr = MAPA_MODO.ctl.querySelector('[data-credito]'); if (cr) cr.textContent = cfg.credito;
             }
+            const cr = creditoRadar(); if (cr) cr.textContent = cfg.credito;
+            ubicarCreditoRadar();
+        }
+        // Crédito del fondo: debajo de la escala (no entre los botones de vista y "Seguir celdas")
+        function creditoRadar() {
+            let cr = document.getElementById('rad-credito');
+            const ley = document.getElementById('rad-leyenda');
+            if (!cr && ley && ley.parentNode) {
+                cr = document.createElement('span'); cr.id = 'rad-credito';
+                cr.style.cssText = 'position:absolute;left:8px;top:8px;z-index:500;pointer-events:none;font:9px Inter,system-ui,sans-serif;color:#94a3b8;background:rgba(15,23,42,.7);padding:1px 6px;border-radius:6px';
+                ley.parentNode.appendChild(cr);
+                try { new ResizeObserver(ubicarCreditoRadar).observe(ley); } catch (e) {}
+                new MutationObserver(ubicarCreditoRadar).observe(ley, { attributes: true, attributeFilter: ['class', 'style'] });
+            }
+            return cr;
+        }
+        function ubicarCreditoRadar() {
+            const cr = document.getElementById('rad-credito'), ley = document.getElementById('rad-leyenda');
+            if (!cr || !ley) return;
+            const vis = !ley.classList.contains('hidden') && ley.offsetHeight > 0;
+            cr.style.top = (vis ? ley.offsetTop + ley.offsetHeight + 4 : 8) + 'px';
         }
         // Mismos tres fondos para cualquier otro mapa (Cauces). Comparte la preferencia mp_mapa_modo.
         function agregarModosMapa(mapa, idCont) {
@@ -834,8 +854,7 @@
                     d.innerHTML = '<div style="display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.35);backdrop-filter:blur(6px)">' +
                         Object.keys(MODOS_MAPA).map(k => '<button type="button" data-modo="' + k + '" title="Fondo: ' + MODOS_MAPA[k].nombre + '" ' +
                             'style="font:700 10px Inter,system-ui,sans-serif;letter-spacing:.04em;padding:5px 8px;border-radius:7px;border:0;cursor:pointer;display:flex;align-items:center;gap:5px">' +
-                            '<i class="fa-solid ' + MODOS_MAPA[k].icono + '"></i>' + MODOS_MAPA[k].nombre + '</button>').join('') + '</div>' +
-                        '<span data-credito style="font:9px Inter,system-ui,sans-serif;color:#94a3b8;background:rgba(15,23,42,.7);padding:1px 6px;border-radius:6px"></span>';
+                            '<i class="fa-solid ' + MODOS_MAPA[k].icono + '"></i>' + MODOS_MAPA[k].nombre + '</button>').join('') + '</div>';
                     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
                     d.addEventListener('click', e => { const b = e.target.closest('button[data-modo]'); if (b) cambiarModoMapaRadar(b.dataset.modo); });
                     MAPA_MODO.ctl = d;

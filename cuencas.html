@@ -266,6 +266,10 @@
         '<br>Subida pronosticada (corregida): máx. ' + Math.max.apply(null, x.subida_pron_m).toFixed(2) + ' m · corrección por el dato real ×' + x.correccion_inmediata +
         (x.sesgo_plazo ? ' · sesgo aprendido con ' + x.sesgo_plazo.casos + ' casos' : '') + '<br>' +
         grafico(x.subida_pron_m, x.umbral_vigilancia_m ? [x.umbral_vigilancia_m, x.umbral_alerta_m || x.umbral_vigilancia_m * 1.5] : null, 'm');
+      if (x.combinada) {
+        var c = x.combinada;
+        h += '<br>Combinado (nuestro ' + Math.round(c.peso_nuestro * 100) + '% · GEOGloWS ' + Math.round(c.peso_geoglows * 100) + '%, según acierto 2022–hoy): subida máx. hoy <b>' + c.dia1_m + ' m</b>, mañana <b>' + c.dia2_m + ' m</b>';
+      }
     }
     if (x.lluvia_24h_mm != null) {
       var f = x.fuente_lluvia_24h;
