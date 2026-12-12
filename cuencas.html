@@ -65,9 +65,11 @@
   <div class="lado">
     <div class="nota">Etapa 1 y 2 · ubicación de los sensores simulados y calibración histórica del modelo contra los sensores reales.
       <b>Los sensores simulados son estimaciones del modelo, no mediciones</b>, y por ahora no disparan avisos.</div>
+    <h2>Ahora · próximas 48 h</h2><div id="vivo" class="nota">Cargando…</div>
     <h2>Estado</h2><div class="estado" id="estado">…</div>
     <h2>Puntos de control</h2><div id="puntos" class="nota">Cargando…</div>
     <h2>Verificación en crecidas pasadas</h2><div id="verif" class="nota">Cargando…</div>
+    <h2>GEOGloWS (ECMWF)</h2><div id="gg" class="nota">Cargando…</div>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -82,7 +84,8 @@
              del: function (k) { try { localStorage.removeItem(k); } catch (e) { } } };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[<>&"]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]; }); };
   var COL = { Marapa: '#f97316', Chico: '#a855f7', Gastona: '#22c55e', Chirimayo: '#eab308', Seco: '#ef4444' };
-  var mapa = null, capa = null, geo = null;
+  var mapa = null, capa = null, geo = null, marcas = {}, vivo = null, ultimaVerif = null;
+  var EST = { normal: '#22c55e', vigilancia: '#f59e0b', alerta: '#ef4444' };
 
   function velo(html) { $('velo').style.display = 'flex'; $('velo-caja').innerHTML = html; }
   function H() { return { Authorization: 'Bearer ' + ls.get('metric_token') }; }
@@ -139,8 +142,8 @@
       L.control.layers(fondos, null, { position: 'topright', collapsed: false }).addTo(mapa);
       mapa.on('baselayerchange', function (e) { ls.set('mp_cuencas_fondo', e.name); });
     }
-    cargarGeo(); cargarEstado(); cargarVerif();
-    setInterval(cargarEstado, 60000);
+    cargarGeo(); cargarEstado(); cargarVerif(); cargarVivo();
+    setInterval(cargarEstado, 60000); setInterval(cargarVivo, 10 * 60000);
   }
 
   async function cargarEstado() {
@@ -176,6 +179,7 @@
         if (p.tipo === 'real') m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div style="width:13px;height:13px;background:#f8fafc;border:2px solid ' + c + ';border-radius:2px"></div>', iconSize: [13, 13] }) });
         else if (p.tipo === 'embalse') m = L.circleMarker([p.lat, p.lon], { radius: 7, color: '#0c4a6e', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 });
         else m = L.circleMarker([p.lat, p.lon], { radius: 7, color: c, weight: 3, fillColor: '#05080f', fillOpacity: 0.9, dashArray: '3,2' });
+        marcas[p.id] = { m: m, p: p };
         m.addTo(capa).bindPopup('<b>' + esc(p.nombre) + '</b><br>' + (p.tipo === 'real' ? 'Sensor real SNIH ' + esc(p.id) : p.tipo === 'embalse' ? 'Embalse (modelo de almacenamiento)' : 'Sensor SIMULADO (' + esc(p.nivel) + ')') +
           '<br>Cuenca total: <b>' + p.area_total_km2 + ' km²</b> · subcuenca propia ' + p.area_local_km2 + ' km²' +
           '<br>Cota del punto: ' + p.elev_m + ' m · cota media de la subcuenca: ' + (p.elev_media_m == null ? '—' : p.elev_media_m + ' m') +
@@ -235,8 +239,87 @@
         html += '<div class="nota" style="font-size:11px">' + esc(e.curva_nivel.formula) + ' · parámetros GR4H: X1 ' + e.parametros.X1 + ' mm, X2 ' + e.parametros.X2 + ', X3 ' + e.parametros.X3 + ' mm, X4 ' + e.parametros.X4 + ' h, velocidad ' + e.parametros.V + ' m/s' + (k === '10474' ? ', Escaba K ' + e.parametros.K + ' h' : '') + '</div></div>';
       });
       html += '<div class="nota">Horas modeladas: ' + j.periodo.horas.toLocaleString('es-AR') + ' (' + j.periodo.horas_sin_imerg + ' sin dato satelital).</div>';
-      $('verif').innerHTML = html;
+      $('verif').innerHTML = html; ultimaVerif = j; if (vivo) ggPanel(vivo);
     } catch (e) { $('verif').textContent = 'Error: ' + e.message; }
+  }
+
+  function hora(iso) { return new Date(iso).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Tucuman' }); }
+  function grafico(serie, u, unidad, ancho, alto) {
+    ancho = ancho || 260; alto = alto || 80;
+    var mx = Math.max.apply(null, serie.concat([u ? u[1] * 1.05 : 0, 0.01]));
+    var pts = serie.map(function (v, i) { return (i * ancho / (serie.length - 1)).toFixed(1) + ',' + (alto - v / mx * (alto - 4)).toFixed(1); }).join(' ');
+    var lin = function (v, c) { var y = (alto - v / mx * (alto - 4)).toFixed(1); return '<line x1="0" x2="' + ancho + '" y1="' + y + '" y2="' + y + '" stroke="' + c + '" stroke-dasharray="4,3"/>'; };
+    return '<svg width="' + ancho + '" height="' + (alto + 14) + '" style="background:#0f172a;border-radius:6px">' + (u ? lin(u[0], '#f59e0b') + lin(u[1], '#ef4444') : '') +
+      '<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="' + pts + '"/>' +
+      '<text x="2" y="10" fill="#94a3b8" font-size="9">' + mx.toFixed(mx < 10 ? 2 : 0) + ' ' + unidad + '</text><text x="2" y="' + (alto + 12) + '" fill="#94a3b8" font-size="9">ahora</text>' +
+      '<text x="' + (ancho - 26) + '" y="' + (alto + 12) + '" fill="#94a3b8" font-size="9">+48 h</text></svg>';
+  }
+  function popupVivo(x) {
+    var u = x.umbrales ? [x.umbrales.vigilancia_m3s, x.umbrales.alerta_m3s] : null;
+    var h = '<b>' + esc(x.nombre) + '</b> · <span style="color:' + EST[x.estado] + '">' + x.estado.toUpperCase() + '</span><br>';
+    h += (x.tipo === 'real' ? 'Caudal del modelo' : 'Sensor SIMULADO · caudal estimado') + ': <b>' + x.q_ahora_m3s + ' m³/s</b> · máx. 48 h ' + x.q_max48_m3s + ' m³/s (' + hora(x.hora_max) + ')<br>';
+    if (u) h += 'Umbrales: vigilancia ' + u[0] + ' · alerta ' + u[1] + ' m³/s<br>';
+    h += grafico(x.q_pron_m3s, u, 'm³/s');
+    if (x.subida_pron_m) {
+      var o = x.obs_ultima;
+      h += '<br>Nivel SNIH: ' + (o ? '<b>' + o.nivel_m + ' m</b> (subida ' + o.subida_m + ' m, ' + hora(o.hora) + ')' : 'sin dato reciente') +
+        '<br>Subida pronosticada (corregida): máx. ' + Math.max.apply(null, x.subida_pron_m).toFixed(2) + ' m · corrección por el dato real ×' + x.correccion_inmediata +
+        (x.sesgo_plazo ? ' · sesgo aprendido con ' + x.sesgo_plazo.casos + ' casos' : '') + '<br>' +
+        grafico(x.subida_pron_m, x.umbral_vigilancia_m ? [x.umbral_vigilancia_m, x.umbral_alerta_m || x.umbral_vigilancia_m * 1.5] : null, 'm');
+    }
+    if (x.lluvia_24h_mm != null) {
+      var f = x.fuente_lluvia_24h;
+      h += '<br>Lluvia en su subcuenca: últimas 24 h ' + x.lluvia_24h_mm + ' mm · próximas 48 h ' + x.lluvia_48h_pron_mm + ' mm<br><span style="color:#64748b">fuente 24 h: pluviómetros ' + f.pluviometros + ' h · radar ' + f.radar + ' h · modelo ' + f.modelo + ' h</span>';
+    }
+    var g = x.geoglows;
+    if (g && g.pronostico_15d) {
+      var d = g.pronostico_15d.slice(0, 15), vmax = Math.max.apply(null, d.map(function (e) { return e.p75_corr != null ? e.p75_corr : e.p75; }).concat([u ? u[0] : 0.01]));
+      h += '<br><b>GEOGloWS 15 días</b> (corregido con nuestro modelo; barra = mediana, trazo = 75 %):<br><svg width="260" height="60" style="background:#0f172a;border-radius:6px">';
+      d.forEach(function (e, i) {
+        var m = e.mediana_corr != null ? e.mediana_corr : e.mediana, q = e.p75_corr != null ? e.p75_corr : e.p75, w = 260 / d.length;
+        var col = u && m >= u[1] ? '#ef4444' : u && m >= u[0] ? '#f59e0b' : '#38bdf8';
+        h += '<rect x="' + (i * w + 1) + '" y="' + (58 - m / vmax * 54) + '" width="' + (w - 2) + '" height="' + (m / vmax * 54) + '" fill="' + col + '"/>' +
+          '<line x1="' + (i * w + w / 2) + '" x2="' + (i * w + w / 2) + '" y1="' + (58 - q / vmax * 54) + '" y2="' + (58 - m / vmax * 54) + '" stroke="#e2e8f0"/>';
+      });
+      h += '</svg>';
+    }
+    return h;
+  }
+  async function cargarVivo() {
+    try {
+      var j = await (await fetch(BACK + '/api/cuencas/vivo', { headers: H(), cache: 'no-store' })).json();
+      if (!j.listo) { $('vivo').textContent = 'Primera corrida en vivo en curso (se actualiza cada hora).'; return; }
+      vivo = j;
+      var orden = { alerta: 0, vigilancia: 1, normal: 2 };
+      var ps = j.puntos.slice().sort(function (a, b) { return (orden[a.estado] - orden[b.estado]) || (a.rio < b.rio ? -1 : 1); });
+      var html = '<div class="nota">Emitido ' + hora(j.emitido) + ' · lluvia: pluviómetros, radar ×' + ((j.factores || {}).radar || '—') + ' y modelo corregido por subcuenca.</div><table><tr><th>Punto</th><th>Ahora m³/s</th><th>Máx 48 h</th><th>Lluvia 24 h / +48 h</th></tr>';
+      ps.forEach(function (x) {
+        html += '<tr><td><span class="chip" style="background:' + EST[x.estado] + ';color:#0b1220">' + x.estado + '</span>' + esc(x.nombre) + (x.tipo === 'real' ? ' ■' : '') + '</td><td>' + x.q_ahora_m3s + '</td><td>' + x.q_max48_m3s + '</td><td>' +
+          (x.lluvia_24h_mm == null ? '—' : x.lluvia_24h_mm + ' / ' + x.lluvia_48h_pron_mm + ' mm') + '</td></tr>';
+        var mk = marcas[x.id];
+        if (mk) {
+          if (mk.m.setStyle) mk.m.setStyle(x.tipo === 'embalse' ? {} : { color: EST[x.estado] });
+          mk.m.bindPopup(popupVivo(x), { maxWidth: 300 });
+        }
+      });
+      $('vivo').innerHTML = html + '</table><div class="nota">■ sensor real · el resto son simulados (estimación del modelo, sin avisos por ahora).</div>';
+      ggPanel(j);
+    } catch (e) { $('vivo').textContent = 'Error: ' + e.message; }
+  }
+  function ggPanel(j) {
+    var html = '<div class="nota">Pronóstico de 15 días y simulación desde 1940 del servicio GEOGloWS (ECMWF, grilla de 16 km). Se corrige con nuestro modelo calibrado (mapeo de cuantiles) y se verifica contra los mismos niveles SNIH.</div>';
+    var hay = false, tabla = '<table><tr><th>Sensor real</th><th>NSE verif. nuestro</th><th>NSE verif. GEOGloWS</th><th>CSI vigilancia nuestro / GG</th></tr>';
+    j.puntos.filter(function (x) { return x.tipo === 'real'; }).forEach(function (x) {
+      var g = x.geoglows; if (!g) return; hay = true;
+      var gv = (g.verificacion || {}).verificacion || {};
+      var nv = ((ultimaVerif && ultimaVerif.estaciones[x.id]) || {}).verificacion || {};
+      var csiN = (nv.umbrales || {}).vigilancia ? nv.umbrales.vigilancia.CSI : '—', csiG = (gv.umbrales || {}).vigilancia ? gv.umbrales.vigilancia.CSI : '—';
+      tabla += '<tr><td>' + esc(x.nombre) + '</td><td>' + (nv.nse_raiz == null ? '—' : nv.nse_raiz) + '</td><td>' + (gv.nse_raiz == null ? '—' : gv.nse_raiz) + '</td><td>' + csiN + ' / ' + csiG + '</td></tr>';
+    });
+    var n = j.puntos.filter(function (x) { return x.geoglows && x.geoglows.pronostico_15d; }).length;
+    html += hay ? tabla + '</table>' : '<div class="nota">Todavía sin datos de GEOGloWS (se consulta una vez por día; el estado muestra el diagnóstico).</div>';
+    html += '<div class="nota">Puntos con pronóstico GEOGloWS: ' + n + ' de ' + j.puntos.length + '.</div>';
+    $('gg').innerHTML = html;
   }
 
   $('b-recalc').onclick = async function () {
