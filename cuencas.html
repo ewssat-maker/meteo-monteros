@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuencas · MetricPoint</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#05080f; --panel:#0b1220; --borde:#1e3a5f; --txt:#e2e8f0; --sub:#94a3b8; --acento:#22d3ee; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt); font:13px Inter,system-ui,sans-serif; }
+  .barra { height:44px; display:flex; align-items:center; gap:12px; padding:0 14px; border-bottom:1px solid var(--borde); background:linear-gradient(90deg,#071122,#05080f); }
+  .barra h1 { margin:0; font:800 15px Inter,sans-serif; }
+  .barra h1 span { color:var(--acento); font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.14em; margin-left:8px; }
+  .barra .esp { flex:1; }
+  .barra button, .barra a { background:transparent; border:1px solid var(--borde); color:var(--sub); border-radius:8px; padding:5px 10px; font:600 12px Inter,sans-serif; cursor:pointer; text-decoration:none; }
+  .barra button:hover, .barra a:hover { color:var(--txt); border-color:var(--acento); }
+  .cuerpo { display:grid; grid-template-columns:1fr 460px; height:calc(100vh - 44px); }
+  #mapa { height:100%; background:#0a0f1a; }
+  .lado { overflow:auto; border-left:1px solid var(--borde); background:var(--panel); padding:12px 14px; }
+  .lado h2 { font-size:13px; margin:14px 0 6px; color:var(--acento); text-transform:uppercase; letter-spacing:.08em; }
+  .nota { color:var(--sub); font-size:12px; line-height:1.45; }
+  .estado { font:600 12px 'JetBrains Mono',monospace; background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px; color:#cbd5e1; }
+  table { width:100%; border-collapse:collapse; font-size:12px; margin:4px 0 8px; }
+  th, td { padding:4px 5px; border-bottom:1px solid #1e293b; text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--sub); font-weight:600; }
+  .tarj { border:1px solid #1e293b; border-radius:10px; padding:9px 10px; margin-bottom:10px; background:#0a1324; }
+  .tarj h3 { margin:0 0 4px; font-size:13px; }
+  .chip { display:inline-block; padding:1px 7px; border-radius:20px; font-size:11px; font-weight:700; margin-right:4px; }
+  .bueno { background:#14532d; color:#bbf7d0; } .medio { background:#713f12; color:#fde68a; } .malo { background:#7f1d1d; color:#fecaca; }
+  .leyenda { position:absolute; left:10px; bottom:22px; z-index:500; background:rgba(11,18,32,.92); border:1px solid var(--borde); border-radius:10px; padding:8px 10px; font-size:11px; line-height:1.6; }
+  .ley-i { display:inline-block; width:11px; height:11px; margin-right:5px; vertical-align:-1px; }
+  .velo { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:2000; padding:20px; text-align:center; }
+  .caja { max-width:380px; width:100%; background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:22px; }
+  .caja h2 { margin:0 0 6px; font-size:17px; }
+  .caja p { color:var(--sub); font-size:13px; line-height:1.45; margin:0 0 14px; }
+  .caja input { width:100%; margin-bottom:8px; padding:10px; border-radius:9px; border:1px solid #334155; background:#0f172a; color:var(--txt); font-size:14px; }
+  .caja button { width:100%; padding:10px; border-radius:9px; border:0; background:#0ea5e9; color:#0b1220; font-weight:800; cursor:pointer; }
+  .caja .err { color:#fca5a5; font-size:12px; min-height:16px; margin-bottom:6px; }
+  .caja a { color:var(--acento); font-size:12px; }
+  .leaflet-popup-content { font:12px Inter,sans-serif; }
+  @media (max-width: 900px) { .cuerpo { grid-template-columns:1fr; grid-template-rows:55vh auto; height:auto; } .lado { border-left:0; } }
+</style>
+</head>
+<body>
+<div id="velo" class="velo"><div class="caja" id="velo-caja"><p>Verificando acceso…</p></div></div>
+<div class="barra">
+  <h1>MetricPoint<span>CUENCAS ALTA Y MEDIA · TUCUMÁN</span></h1>
+  <div class="esp"></div>
+  <button id="b-recalc" style="display:none" title="Rehacer la calibración (administrador)">⟳ Recalibrar</button>
+  <a href="index.html">‹ Panel</a>
+</div>
+<div class="cuerpo">
+  <div style="position:relative"><div id="mapa"></div>
+    <div class="leyenda">
+      <div><span class="ley-i" style="background:#f8fafc;border-radius:2px"></span>Sensor real SNIH (RP 157)</div>
+      <div><span class="ley-i" style="border:2px solid #22d3ee;border-radius:50%"></span>Sensor simulado (modelo)</div>
+      <div><span class="ley-i" style="background:#38bdf8;border-radius:50%"></span>Embalse Escaba</div>
+      <div><span class="ley-i" style="background:#1e6edc"></span>Red de cauces (MERIT Hydro)</div>
+    </div>
+  </div>
+  <div class="lado">
+    <div class="nota">Etapa 1 y 2 · ubicación de los sensores simulados y calibración histórica del modelo contra los sensores reales.
+      <b>Los sensores simulados son estimaciones del modelo, no mediciones</b>, y por ahora no disparan avisos.</div>
+    <h2>Estado</h2><div class="estado" id="estado">…</div>
+    <h2>Puntos de control</h2><div id="puntos" class="nota">Cargando…</div>
+    <h2>Verificación en crecidas pasadas</h2><div id="verif" class="nota">Cargando…</div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="marca_agua.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  var BACK = 'https://metricmoisture-backend.onrender.com';
+  var $ = function (id) { return document.getElementById(id); };
+  var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+             set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
+             del: function (k) { try { localStorage.removeItem(k); } catch (e) { } } };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[<>&"]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]; }); };
+  var COL = { Marapa: '#f97316', Chico: '#a855f7', Gastona: '#22c55e', Chirimayo: '#eab308', Seco: '#ef4444' };
+  var mapa = null, capa = null, geo = null;
+
+  function velo(html) { $('velo').style.display = 'flex'; $('velo-caja').innerHTML = html; }
+  function H() { return { Authorization: 'Bearer ' + ls.get('metric_token') }; }
+
+  function pedirIngreso(msj) {
+    velo('<h2>🔒 Cuencas</h2><p>' + (msj || 'Acceso restringido. Ingresá con tu usuario de MetricPoint.') + '</p>' +
+      '<form id="f"><input id="em" type="email" placeholder="Correo" autocomplete="username" required>' +
+      '<input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required>' +
+      '<div class="err" id="err"></div><button type="submit" id="ok">Ingresar</button></form>' +
+      '<p style="margin:12px 0 0"><a href="index.html">‹ Volver al panel</a></p>');
+    $('em').value = ls.get('metric_email') || '';
+    $('f').onsubmit = async function (e) {
+      e.preventDefault(); $('err').textContent = ''; $('ok').disabled = true; $('ok').textContent = 'Ingresando…';
+      try {
+        var r = await fetch(BACK + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('em').value.trim(), password: $('pw').value }) });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.token) throw new Error(j.error || 'No se pudo ingresar');
+        if (j.debe_cambiar_clave) throw new Error('Tenés que cambiar la clave temporal antes de ingresar.');
+        ls.set('metric_token', j.token); ls.set('metric_email', $('em').value.trim());
+        verificar();
+      } catch (er) { $('err').textContent = er.message; $('ok').disabled = false; $('ok').textContent = 'Ingresar'; }
+    };
+  }
+
+  async function verificar() {
+    if (!ls.get('metric_token')) { pedirIngreso(); return; }
+    try {
+      var r = await fetch(BACK + '/api/cuencas/acceso', { headers: H(), cache: 'no-store' });
+      if (r.status === 401) { ls.del('metric_token'); pedirIngreso('Tu sesión venció. Ingresá de nuevo.'); return; }
+      if (r.status === 403) { velo('<h2>Sin acceso a Cuencas</h2><p>Tu cuenta no tiene habilitado este módulo. Pedile el acceso al administrador de MetricPoint.</p><a href="index.html">‹ Volver al panel</a>'); return; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      $('velo').style.display = 'none';
+      if ((ls.get('metric_email') || '').toLowerCase().indexOf('@') > 0) $('b-recalc').style.display = '';
+      iniciar();
+    } catch (e) {
+      velo('<h2>No se pudo verificar el acceso</h2><p>' + esc(e.message) + '. El servidor puede estar iniciando: probá de nuevo en un minuto.</p><button id="rei">Reintentar</button>');
+      $('rei').onclick = verificar;
+    }
+  }
+
+  function iniciar() {
+    if (!mapa) {
+      mapa = L.map('mapa', { zoomControl: true }).setView([-27.4, -65.55], 9);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '© OpenStreetMap · © CARTO', maxZoom: 15 }).addTo(mapa);
+    }
+    cargarGeo(); cargarEstado(); cargarVerif();
+    setInterval(cargarEstado, 60000);
+  }
+
+  async function cargarEstado() {
+    try {
+      var j = await (await fetch(BACK + '/api/cuencas/estado', { cache: 'no-store' })).json();
+      var t = 'Fase: ' + (j.fase || '—') + (j.detalle ? '\n' + j.detalle : '');
+      if (j.forzante_total) t += '\nLluvia histórica descargada: ' + j.forzante_chunks + ' / ' + j.forzante_total + ' bloques de 10 días';
+      if (j.error) t += '\nÚltimo error: ' + j.error;
+      $('estado').textContent = t; $('estado').style.whiteSpace = 'pre-wrap';
+      if (!geo && j.geometria) cargarGeo();
+    } catch (e) { $('estado').textContent = 'Sin conexión con el servidor'; }
+  }
+
+  async function cargarGeo() {
+    try {
+      var j = await (await fetch(BACK + '/api/cuencas/geo', { headers: H(), cache: 'no-store' })).json();
+      if (!j.listo) { $('puntos').textContent = 'Calculando la geometría de las cuencas (MERIT Hydro)…'; return; }
+      geo = j;
+      if (capa) capa.remove();
+      capa = L.layerGroup().addTo(mapa);
+      L.imageOverlay(BACK + '/api/cuencas/red.png', j.bounds, { opacity: 0.85 }).addTo(capa);
+      var limites = [];
+      j.puntos.forEach(function (p) {
+        var c = COL[p.rio] || '#94a3b8';
+        (p.subcuenca || []).forEach(function (anillo) {
+          L.polygon(anillo, { color: c, weight: 1.4, fillColor: c, fillOpacity: 0.10 }).addTo(capa)
+            .bindTooltip(esc(p.nombre) + ' · subcuenca propia ' + p.area_local_km2 + ' km²', { sticky: true });
+          limites = limites.concat(anillo);
+        });
+      });
+      j.puntos.forEach(function (p) {
+        var c = COL[p.rio] || '#94a3b8', m;
+        if (p.tipo === 'real') m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div style="width:13px;height:13px;background:#f8fafc;border:2px solid ' + c + ';border-radius:2px"></div>', iconSize: [13, 13] }) });
+        else if (p.tipo === 'embalse') m = L.circleMarker([p.lat, p.lon], { radius: 7, color: '#0c4a6e', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 });
+        else m = L.circleMarker([p.lat, p.lon], { radius: 7, color: c, weight: 3, fillColor: '#05080f', fillOpacity: 0.9, dashArray: '3,2' });
+        m.addTo(capa).bindPopup('<b>' + esc(p.nombre) + '</b><br>' + (p.tipo === 'real' ? 'Sensor real SNIH ' + esc(p.id) : p.tipo === 'embalse' ? 'Embalse (modelo de almacenamiento)' : 'Sensor SIMULADO (' + esc(p.nivel) + ')') +
+          '<br>Cuenca total: <b>' + p.area_total_km2 + ' km²</b> · subcuenca propia ' + p.area_local_km2 + ' km²' +
+          '<br>Cota del punto: ' + p.elev_m + ' m · cota media de la subcuenca: ' + (p.elev_media_m == null ? '—' : p.elev_media_m + ' m') +
+          (p.tramo_km != null ? '<br>Tramo hasta el punto siguiente: ' + p.tramo_km + ' km' : '') +
+          '<br>Se calibra con: ' + esc(p.estacion_calib || '—') + '<br><span style="color:#64748b">' + p.lat.toFixed(4) + ', ' + p.lon.toFixed(4) + '</span>');
+      });
+      if (limites.length) mapa.fitBounds(L.latLngBounds(limites), { padding: [20, 20] });
+      var orden = ['Marapa', 'Chico', 'Gastona', 'Chirimayo', 'Seco'];
+      var html = '';
+      orden.forEach(function (rio) {
+        var ps = j.puntos.filter(function (p) { return p.rio === rio; }).sort(function (a, b) { return a.area_total_km2 - b.area_total_km2; });
+        if (!ps.length) return;
+        html += '<div class="tarj"><h3 style="color:' + COL[rio] + '">' + rio + '</h3><table><tr><th>Punto</th><th>Tipo</th><th>Cuenca km²</th><th>Tramo km</th></tr>';
+        ps.forEach(function (p) {
+          html += '<tr><td>' + esc(p.nombre) + '</td><td>' + (p.tipo === 'real' ? 'real' : p.tipo === 'embalse' ? 'embalse' : 'simulado') + '</td><td>' + p.area_total_km2 + '</td><td>' + (p.tramo_km == null ? '—' : p.tramo_km) + '</td></tr>';
+        });
+        html += '</table></div>';
+      });
+      $('puntos').innerHTML = html + '<div class="nota">Ubicación automática: <b>alta</b> = primer punto del cauce principal a ≥ 600 m (salida de la quebrada; en el Marapa, ~5 km aguas abajo del dique Escaba); <b>media</b> = cruce del cauce con la RN 38. Hay que validarlos en el terreno.</div>';
+    } catch (e) { $('puntos').textContent = 'Error al cargar la geometría: ' + e.message; }
+  }
+
+  function chip(v, bueno, medio, alReves) {
+    if (v == null) return '—';
+    var c = alReves ? (v <= bueno ? 'bueno' : v <= medio ? 'medio' : 'malo') : (v >= bueno ? 'bueno' : v >= medio ? 'medio' : 'malo');
+    return '<span class="chip ' + c + '">' + v + '</span>';
+  }
+
+  async function cargarVerif() {
+    try {
+      var j = await (await fetch(BACK + '/api/cuencas/verificacion', { headers: H(), cache: 'no-store' })).json();
+      if (!j.listo) { $('verif').textContent = 'La calibración todavía no terminó: primero se descarga la lluvia horaria 2014-hoy (NASA GPM IMERG) y los niveles del SNIH.'; setTimeout(cargarVerif, 120000); return; }
+      var html = '<div class="nota">Calibración ' + j.periodo.desde.slice(0, 4) + '–' + j.periodo.calibracion_hasta + ' · verificación independiente ' + (j.periodo.calibracion_hasta + 1) + '–hoy (años que el modelo no vio). Se compara la <b>subida diaria del río</b> (máximo del día sobre el mínimo de 30 días). ' +
+        'POD = crecidas detectadas / observadas; FAR = falsas alarmas / avisos; CSI = índice de acierto (1 = perfecto). Calculado ' + new Date(j.calculado).toLocaleString('es-AR') + '.</div>';
+      Object.keys(j.estaciones).forEach(function (k) {
+        var e = j.estaciones[k], v = e.verificacion || {}, c = e.calibracion || {};
+        html += '<div class="tarj"><h3>' + esc(e.nombre) + '</h3>';
+        html += '<div class="nota">NSE (raíz de la subida): calibración ' + chip(c.nse_raiz, 0.6, 0.3) + ' verificación ' + chip(v.nse_raiz, 0.6, 0.3) +
+          (v.error_pico_mediano_m != null ? ' · error mediano del pico ' + chip(v.error_pico_mediano_m, 0.25, 0.5, true) + ' m' : '') + '</div>';
+        if (v.umbrales) {
+          html += '<table><tr><th>Verificación</th><th>Subida</th><th>Obs.</th><th>Detect.</th><th>Falsas</th><th>POD</th><th>FAR</th><th>CSI</th></tr>';
+          Object.keys(v.umbrales).forEach(function (u) {
+            var x = v.umbrales[u];
+            html += '<tr><td>' + u + '</td><td>' + x.subida_m + ' m</td><td>' + x.crecidas_observadas + '</td><td>' + x.detectadas + '</td><td>' + x.falsas_alarmas + '</td><td>' + chip(x.POD, 0.7, 0.5) + '</td><td>' + chip(x.FAR, 0.3, 0.5, true) + '</td><td>' + chip(x.CSI, 0.5, 0.3) + '</td></tr>';
+          });
+          html += '</table>';
+        } else if (v.nota) html += '<div class="nota">Verificación: ' + esc(v.nota) + ' (' + v.dias + ' días con dato)</div>';
+        var mc = (v.mayores_crecidas || []);
+        if (mc.length) {
+          html += '<table><tr><th>Mayores crecidas (verif.)</th><th>Obs. m</th><th>Modelo m</th><th>Simulados m³/s</th></tr>';
+          mc.forEach(function (x) {
+            var s = x.puntos_simulados_m3s ? Object.keys(x.puntos_simulados_m3s).filter(function (id) { return /-A$|-M$/.test(id); }).map(function (id) { return id + ' ' + x.puntos_simulados_m3s[id]; }).join(' · ') : '';
+            html += '<tr><td>' + x.fecha + '</td><td>' + x.subida_obs_m + '</td><td>' + x.subida_sim_m + '</td><td style="font-size:11px;color:#94a3b8">' + esc(s) + '</td></tr>';
+          });
+          html += '</table>';
+        }
+        html += '<div class="nota" style="font-size:11px">' + esc(e.curva_nivel.formula) + ' · parámetros GR4H: X1 ' + e.parametros.X1 + ' mm, X2 ' + e.parametros.X2 + ', X3 ' + e.parametros.X3 + ' mm, X4 ' + e.parametros.X4 + ' h, velocidad ' + e.parametros.V + ' m/s' + (k === '10474' ? ', Escaba K ' + e.parametros.K + ' h' : '') + '</div></div>';
+      });
+      html += '<div class="nota">Horas modeladas: ' + j.periodo.horas.toLocaleString('es-AR') + ' (' + j.periodo.horas_sin_imerg + ' sin dato satelital).</div>';
+      $('verif').innerHTML = html;
+    } catch (e) { $('verif').textContent = 'Error: ' + e.message; }
+  }
+
+  $('b-recalc').onclick = async function () {
+    if (!confirm('¿Rehacer la calibración? Tarda varios minutos.')) return;
+    var r = await fetch(BACK + '/api/cuencas/recalcular', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H()), body: '{}' });
+    var j = await r.json().catch(function () { return {}; });
+    alert(j.mensaje || j.error || ('HTTP ' + r.status));
+  };
+  verificar();
+})();
+</script>
+</body>
+</html>

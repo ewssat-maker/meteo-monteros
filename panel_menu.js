@@ -226,6 +226,7 @@
     { id: 'now', c: '#38bdf8', ico: 'fa-display', tit: 'Nowcasting', sub: 'Vigilancia de tormentas minuto a minuto',
       tiles: [
         { nm: 'Cuatro Monitores', ds: 'Radar, satélite, estaciones y ríos a la vez · pantallas grandes', ico: 'fa-table-cells-large', t: '#22d3ee', lock: true, ir: function () { location.href = 'nowcasting.html'; } },
+        { nm: 'Cuencas Alta y Media', ds: 'Sensores simulados de ríos de Tucumán · en prueba', ico: 'fa-water', t: '#38bdf8', lock: true, nuevo: true, ir: function () { location.href = 'cuencas.html'; } },
         { nm: 'Rayos NOA', ds: 'Tucumán, Salta y Catamarca en vivo sobre el radar', ico: 'fa-bolt-lightning', t: '#facc15', live: true, ir: tocar("#vista-menu [onclick*=\"vista-radar\"]") }
       ] }
   ];

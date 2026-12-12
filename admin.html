@@ -190,6 +190,7 @@
             <label class="flex items-center gap-1"><input type="checkbox" id="m-suite" class="accent-sky-500"> Suite</label>
             <label class="flex items-center gap-1" title="Red meteorológica DRH Tucumán: solo la habilita el administrador"><input type="checkbox" id="m-drh" class="accent-sky-500"> Red DRH</label>
             <label class="flex items-center gap-1" title="Nowcasting: 4 monitores, solo computadoras o pantallas grandes"><input type="checkbox" id="m-now" class="accent-sky-500"> Nowcasting</label>
+            <label class="flex items-center gap-1" title="Cuencas: sensores simulados de ríos (en prueba)"><input type="checkbox" id="m-cue" class="accent-sky-500"> Cuencas</label>
             <label class="flex items-center gap-1" title="Minería Inteligente: rayos, semáforos y satélite para sitios mineros. Solo la habilita el administrador"><input type="checkbox" id="m-min" class="accent-sky-500"> Minería</label>
           </div>
           <label id="w-todos" class="hidden flex items-center gap-1 mt-1 text-amber-300"><input type="checkbox" id="m-todos" class="accent-amber-500"> Todos (cuenta anterior)</label></div>
@@ -425,6 +426,7 @@ function abrirCuenta(c, pre) {
   $('m-pron').checked = todos || (mods || []).includes('pronostico'); $('m-rieg').checked = todos || (mods || []).includes('riego'); $('m-suite').checked = todos || (mods || []).includes('suite');
   $('m-drh').checked = (mods || []).includes('drh');
   $('m-now').checked = (mods || []).includes('nowcasting');
+  $('m-cue').checked = (mods || []).includes('cuencas');
   $('m-min').checked = (mods || []).includes('mineria');   // tampoco viene incluido en "todos"      // la red DRH nunca viene incluida en "todos": se marca a mano
   $('c-perfil').value = (c ? c.perfil : pre && pre.perfil) || '';
   $('c-maxs').value = c && c.max_sitios != null ? c.max_sitios : (pre && pre.max_sitios != null ? pre.max_sitios : '');
@@ -450,7 +452,7 @@ $('f-cuenta').onsubmit = async e => {
     cultivo: $('c-cultivo').value, hectareas: $('c-ha').value, cuit: $('c-cuit').value, notas: $('c-notas').value,
     lat: $('c-lat').value, lon: $('c-lon').value
   };
-  const modulos = [$('m-pron').checked && 'pronostico', $('m-rieg').checked && 'riego', $('m-suite').checked && 'suite', $('m-drh').checked && 'drh', $('m-now').checked && 'nowcasting', $('m-min').checked && 'mineria'].filter(Boolean);
+  const modulos = [$('m-pron').checked && 'pronostico', $('m-rieg').checked && 'riego', $('m-suite').checked && 'suite', $('m-drh').checked && 'drh', $('m-now').checked && 'nowcasting', $('m-min').checked && 'mineria', $('m-cue').checked && 'cuencas'].filter(Boolean);
   const acceso = { perfil: $('c-perfil').value, modulos, max_sitios: $('c-maxs').value, max_lotes: $('c-maxl').value };
   try {
     if (editando) {
