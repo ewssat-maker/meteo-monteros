@@ -127,7 +127,17 @@
   function iniciar() {
     if (!mapa) {
       mapa = L.map('mapa', { zoomControl: true }).setView([-27.4, -65.55], 9);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '© OpenStreetMap · © CARTO', maxZoom: 15 }).addTo(mapa);
+      var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+      var rotulos = function () { return L.tileLayer(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 17, opacity: 0.9 }); };
+      var fondos = {
+        'Oscuro': L.layerGroup([L.tileLayer(ESRI + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: '© Esri' }), rotulos()]),
+        'Calles': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }),
+        'Satélite': L.layerGroup([L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: '© Esri, Maxar' }), rotulos()])
+      };
+      var elegido = ls.get('mp_cuencas_fondo'); if (!fondos[elegido]) elegido = 'Oscuro';
+      fondos[elegido].addTo(mapa);
+      L.control.layers(fondos, null, { position: 'topright', collapsed: false }).addTo(mapa);
+      mapa.on('baselayerchange', function (e) { ls.set('mp_cuencas_fondo', e.name); });
     }
     cargarGeo(); cargarEstado(); cargarVerif();
     setInterval(cargarEstado, 60000);
