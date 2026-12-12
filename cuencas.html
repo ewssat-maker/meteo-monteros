@@ -6,6 +6,7 @@
 <title>Cuencas · MetricPoint</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
   :root { --bg:#05080f; --panel:#0b1220; --borde:#1e3a5f; --txt:#e2e8f0; --sub:#94a3b8; --acento:#22d3ee; }
@@ -130,17 +131,38 @@
   function iniciar() {
     if (!mapa) {
       mapa = L.map('mapa', { zoomControl: true }).setView([-27.4, -65.55], 9);
-      var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
-      var rotulos = function () { return L.tileLayer(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 17, opacity: 0.9 }); };
-      var fondos = {
-        'Oscuro': L.layerGroup([L.tileLayer(ESRI + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: '© Esri' }), rotulos()]),
-        'Calles': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }),
-        'Satélite': L.layerGroup([L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: '© Esri, Maxar' }), rotulos()])
+      // Mismo control de fondo que los demás mapas (horizontal, oscuro) y misma preferencia guardada (mp_mapa_modo)
+      var LIM = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+      var MODOS = {
+        oscuro: { nombre: 'Oscuro', icono: 'fa-moon', base: ['https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 19 }], sobre: LIM, credito: 'Esri · HERE · Garmin' },
+        calles: { nombre: 'Calles', icono: 'fa-road', base: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }], sobre: null, credito: '© colaboradores de OpenStreetMap' },
+        satelite: { nombre: 'Satélite', icono: 'fa-earth-americas', base: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }], sobre: LIM, credito: 'Esri · Maxar' }
       };
-      var elegido = ls.get('mp_cuencas_fondo'); if (!fondos[elegido]) elegido = 'Oscuro';
-      fondos[elegido].addTo(mapa);
-      L.control.layers(fondos, null, { position: 'topright', collapsed: false }).addTo(mapa);
-      mapa.on('baselayerchange', function (e) { ls.set('mp_cuencas_fondo', e.name); });
+      mapa.createPane('rotulos'); mapa.getPane('rotulos').style.zIndex = 450; mapa.getPane('rotulos').style.pointerEvents = 'none';
+      var est = { base: null, sobre: null };
+      var ctl = L.control({ position: 'topright' });
+      ctl.onAdd = function () {
+        var d = L.DomUtil.create('div');
+        d.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:3px';
+        d.innerHTML = '<div style="display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.35);backdrop-filter:blur(6px)">' +
+          Object.keys(MODOS).map(function (k) { return '<button type="button" data-modo="' + k + '" style="font:700 10px Inter,system-ui,sans-serif;letter-spacing:.04em;padding:5px 8px;border-radius:7px;border:0;cursor:pointer;display:flex;align-items:center;gap:5px"><i class="fa-solid ' + MODOS[k].icono + '"></i>' + MODOS[k].nombre + '</button>'; }).join('') + '</div>' +
+          '<span data-credito style="font:9px Inter,system-ui,sans-serif;color:#94a3b8;background:rgba(15,23,42,.7);padding:1px 6px;border-radius:6px"></span>';
+        L.DomEvent.disableClickPropagation(d);
+        d.addEventListener('click', function (e) { var b = e.target.closest('button[data-modo]'); if (b) poner(b.dataset.modo); });
+        return d;
+      };
+      ctl.addTo(mapa);
+      function poner(modo) {
+        var c = MODOS[modo] || MODOS.oscuro; modo = MODOS[modo] ? modo : 'oscuro';
+        if (est.base) mapa.removeLayer(est.base); if (est.sobre) mapa.removeLayer(est.sobre);
+        est.base = L.tileLayer(c.base[0], c.base[1]).addTo(mapa); est.base.bringToBack();
+        est.sobre = c.sobre ? L.tileLayer(c.sobre, { maxZoom: 18, pane: 'rotulos' }).addTo(mapa) : null;
+        ls.set('mp_mapa_modo', modo);
+        var d = ctl.getContainer();
+        d.querySelectorAll('button').forEach(function (b) { var on = b.dataset.modo === modo; b.style.background = on ? 'rgba(14,165,233,.9)' : 'transparent'; b.style.color = on ? '#0b1220' : '#cbd5e1'; });
+        d.querySelector('[data-credito]').textContent = c.credito;
+      }
+      poner(ls.get('mp_mapa_modo') || 'oscuro');
     }
     cargarGeo(); cargarEstado(); cargarVerif(); cargarVivo();
     setInterval(cargarEstado, 60000); setInterval(cargarVivo, 10 * 60000);
