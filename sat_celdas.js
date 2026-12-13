@@ -22,6 +22,7 @@
         if (c.seguida === false) l.push(`<span style="color:#cbd5e1">Marcada, sin seguimiento: ${esc(c.motivo_sin_seguimiento)}.</span>`);
         if (c.yunque_tmed_k != null) l.push(`Yunque: ${Math.round(c.yunque_km2)} km², tope medio ${gradC(c.yunque_tmed_k)} °C`);
         l.push(`Tope de la nube: <b>${gradC(c.tmin_k)} °C</b> · núcleo ${Math.round(c.area_km2)} km²`);
+        if (c.en_sistema) l.push('Núcleo dentro de una línea o complejo de tormentas (sistema convectivo): se sigue cada núcleo por separado');
         if (c.overshooting) l.push(`★ Tope que sobresale (${esc(c.ot_dif_k)} °C más frío que el yunque): corriente ascendente muy fuerte`);
         l.push(`Rayos: ${c.rayos_min} por minuto` + (c.salto_rayos ? ` · <b style="color:#fde047">⚡ salto de rayos</b>: ${esc(c.salto_motivo)}` : ''));
         if (c.rayos_30min === 0 && c.clase !== 'en desarrollo') l.push('<i>Sin rayos en los últimos 30 min: puede ser solo un yunque o cirros fríos, no necesariamente tormenta activa.</i>');
