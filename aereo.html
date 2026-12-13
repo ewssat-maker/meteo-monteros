@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meteorología Aérea · MetricPoint</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#05080f; --panel:#0b1220; --borde:#1e3a5f; --txt:#e2e8f0; --sub:#94a3b8; --acento:#22d3ee; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt); font:13px Inter,system-ui,sans-serif; }
+  .barra { height:44px; display:flex; align-items:center; gap:12px; padding:0 14px; border-bottom:1px solid var(--borde); background:linear-gradient(90deg,#071122,#05080f); }
+  .barra h1 { margin:0; font:800 15px Inter,sans-serif; }
+  .barra h1 span { color:var(--acento); font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.14em; margin-left:8px; }
+  .barra .esp { flex:1; }
+  .barra button, .barra a { background:transparent; border:1px solid var(--borde); color:var(--sub); border-radius:8px; padding:5px 10px; font:600 12px Inter,sans-serif; cursor:pointer; text-decoration:none; }
+  .barra button:hover, .barra a:hover { color:var(--txt); border-color:var(--acento); }
+  .cuerpo { display:grid; grid-template-columns:1fr 460px; height:calc(100vh - 44px); }
+  #mapa { height:100%; background:#0a0f1a; }
+  .lado { overflow:auto; border-left:1px solid var(--borde); background:var(--panel); padding:12px 14px; }
+  .lado h2 { font-size:13px; margin:14px 0 6px; color:var(--acento); text-transform:uppercase; letter-spacing:.08em; }
+  .nota { color:var(--sub); font-size:12px; line-height:1.45; }
+  .estado { font:600 12px 'JetBrains Mono',monospace; background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px; color:#cbd5e1; }
+  table { width:100%; border-collapse:collapse; font-size:12px; margin:4px 0 8px; }
+  th, td { padding:4px 5px; border-bottom:1px solid #1e293b; text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--sub); font-weight:600; }
+  .tarj { border:1px solid #1e293b; border-radius:10px; padding:9px 10px; margin-bottom:10px; background:#0a1324; }
+  .tarj h3 { margin:0 0 4px; font-size:13px; }
+  .chip { display:inline-block; padding:1px 7px; border-radius:20px; font-size:11px; font-weight:700; margin-right:4px; }
+  .bueno { background:#14532d; color:#bbf7d0; } .medio { background:#713f12; color:#fde68a; } .malo { background:#7f1d1d; color:#fecaca; }
+  .leyenda { position:absolute; left:10px; bottom:22px; z-index:500; background:rgba(11,18,32,.92); border:1px solid var(--borde); border-radius:10px; padding:8px 10px; font-size:11px; line-height:1.6; }
+  .ley-i { display:inline-block; width:11px; height:11px; margin-right:5px; vertical-align:-1px; }
+  .velo { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:2000; padding:20px; text-align:center; }
+  .caja { max-width:380px; width:100%; background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:22px; }
+  .caja h2 { margin:0 0 6px; font-size:17px; }
+  .caja p { color:var(--sub); font-size:13px; line-height:1.45; margin:0 0 14px; }
+  .caja input { width:100%; margin-bottom:8px; padding:10px; border-radius:9px; border:1px solid #334155; background:#0f172a; color:var(--txt); font-size:14px; }
+  .caja button { width:100%; padding:10px; border-radius:9px; border:0; background:#0ea5e9; color:#0b1220; font-weight:800; cursor:pointer; }
+  .caja .err { color:#fca5a5; font-size:12px; min-height:16px; margin-bottom:6px; }
+  .caja a { color:var(--acento); font-size:12px; }
+  .leaflet-popup-content { font:12px Inter,sans-serif; }
+  @media (max-width: 900px) { .cuerpo { grid-template-columns:1fr; grid-template-rows:55vh auto; height:auto; } .lado { border-left:0; } }
+  .met { font:600 12px 'JetBrains Mono',monospace; background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:6px 8px; color:#cbd5e1; white-space:pre-wrap; word-break:break-word; margin:4px 0; }
+  .grid2 { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .dato { background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:6px 8px; }
+  .dato b { display:block; font:800 16px 'JetBrains Mono',monospace; color:#f8fafc; }
+  .dato span { font-size:10px; color:#94a3b8; text-transform:uppercase; letter-spacing:.06em; }
+  .pista { cursor:pointer; padding:6px 8px; border-radius:8px; border:1px solid #1e293b; margin-bottom:4px; }
+  .pista.sel { border-color:#22d3ee; background:#082f49; }
+  .form input, .form select { width:100%; padding:6px 8px; border-radius:7px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:12px; margin:2px 0 6px; }
+  .form label { font-size:11px; color:#94a3b8; }
+  .btn { padding:6px 10px; border-radius:8px; border:0; background:#0ea5e9; color:#0b1220; font-weight:800; cursor:pointer; font-size:12px; }
+  .btn.sec { background:transparent; color:#94a3b8; border:1px solid #334155; }
+  details summary { cursor:pointer; color:#22d3ee; font-weight:700; font-size:12px; margin:8px 0 4px; }
+  .tabla-h td, .tabla-h th { font-family:'JetBrains Mono',monospace; font-size:11px; padding:3px 4px; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div id="velo" class="velo"><div class="caja" id="velo-caja"><p>Verificando acceso…</p></div></div>
+<div class="barra">
+  <h1>MetricPoint<span>METEOROLOGÍA AÉREA · APLICACIÓN AÉREA</span></h1>
+  <div class="esp"></div>
+  <a href="index.html">‹ Panel</a>
+</div>
+<div class="cuerpo">
+  <div style="position:relative"><div id="mapa"></div>
+    <div class="leyenda">
+      <div><span class="ley-i" style="background:#22d3ee;border-radius:2px"></span>Mis pistas</div>
+      <div><span class="ley-i" style="background:#a3e635;border-radius:2px"></span>Pistas de ejemplo</div>
+      <div><span class="ley-i" style="border:2px solid #f8fafc;border-radius:50%"></span>Aeródromos con parte oficial</div>
+      <div style="color:#94a3b8">Tocá el mapa para ubicar una pista nueva</div>
+    </div>
+  </div>
+  <div class="lado">
+    <div class="nota">Situación aeronáutica de la pista para el piloto: viento y componentes por cabecera, ráfagas, QNH, altitud de densidad, base de nubes, visibilidad y cortante. Etapa 1: datos y situación; las ventanas de vuelo y el semáforo llegan en la etapa 2.
+      <b>Información complementaria: el parte meteorológico aeronáutico oficial es del SMN.</b></div>
+    <h2>Pistas</h2><div id="pistas" class="nota">Cargando…</div>
+    <h2>Situación ahora</h2><div id="sit" class="nota">Elegí una pista.</div>
+    <h2>Partes oficiales cercanos</h2><div id="ofi" class="nota">Cargando…</div>
+    <h2>Próximas 48 h (modelo)</h2><div id="horas" class="nota"></div>
+    <details id="d-pista"><summary>➕ Agregar / editar mi pista</summary>
+      <div class="form">
+        <input type="hidden" id="p-id">
+        <label>Nombre</label><input id="p-nombre" placeholder="Ej.: Pista La Esperanza">
+        <div class="grid2" style="grid-template-columns:1fr 1fr">
+          <div><label>Latitud</label><input id="p-lat" placeholder="-26.58"></div>
+          <div><label>Longitud</label><input id="p-lon" placeholder="-64.70"></div>
+        </div>
+        <div class="grid2">
+          <div><label>Cabeceras</label><input id="p-cab" placeholder="18/36"></div>
+          <div><label>Largo (m)</label><input id="p-largo" placeholder="800"></div>
+          <div><label>Elevación (m)</label><input id="p-elev" placeholder="auto"></div>
+        </div>
+        <label>Superficie</label><select id="p-sup"><option value="tierra">Tierra</option><option value="pasto">Pasto</option><option value="asfalto">Asfalto</option><option value="ripio">Ripio</option></select>
+        <button class="btn" id="p-guardar">Guardar pista</button> <button class="btn sec" id="p-borrar" style="display:none">Borrar</button>
+        <div class="nota" id="p-msj"></div>
+      </div>
+    </details>
+    <details id="d-avion"><summary>✈️ Mis aviones (límites operativos)</summary>
+      <div class="form">
+        <input type="hidden" id="a-id">
+        <label>Avión</label><input id="a-nombre" placeholder="Ej.: Air Tractor AT-502">
+        <div class="grid2">
+          <div><label>Cruzado máx (kt)</label><input id="a-cruz"></div>
+          <div><label>Ráfaga máx (kt)</label><input id="a-raf"></div>
+          <div><label>Viento máx (kt)</label><input id="a-vmax"></div>
+          <div><label>Cola máx (kt)</label><input id="a-cola"></div>
+          <div><label>Alt. densidad máx (ft)</label><input id="a-da"></div>
+          <div><label>Techo mín (ft)</label><input id="a-techo"></div>
+          <div><label>Visibilidad mín (km)</label><input id="a-vis"></div>
+        </div>
+        <button class="btn" id="a-guardar">Guardar avión</button>
+        <div id="aviones" class="nota"></div>
+      </div>
+    </details>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="marca_agua.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  var BACK = 'https://metricmoisture-backend.onrender.com';
+  var $ = function (id) { return document.getElementById(id); };
+  var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+             set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
+             del: function (k) { try { localStorage.removeItem(k); } catch (e) { } } };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[<>&"]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]; }); };
+  var mapa = null, capa = null, datos = null, sel = ls.get('mp_aereo_pista'), marcaNueva = null;
+  function velo(html) { $('velo').style.display = 'flex'; $('velo-caja').innerHTML = html; }
+  function H() { return { Authorization: 'Bearer ' + ls.get('metric_token') }; }
+
+  function pedirIngreso(msj) {
+    velo('<h2>🔒 Meteorología Aérea</h2><p>' + (msj || 'Acceso restringido. Ingresá con tu usuario de MetricPoint.') + '</p>' +
+      '<form id="f"><input id="em" type="email" placeholder="Correo" autocomplete="username" required>' +
+      '<input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required>' +
+      '<div class="err" id="err"></div><button type="submit" id="ok">Ingresar</button></form>' +
+      '<p style="margin:12px 0 0"><a href="index.html">‹ Volver al panel</a></p>');
+    $('em').value = ls.get('metric_email') || '';
+    $('f').onsubmit = async function (e) {
+      e.preventDefault(); $('err').textContent = ''; $('ok').disabled = true; $('ok').textContent = 'Ingresando…';
+      try {
+        var r = await fetch(BACK + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('em').value.trim(), password: $('pw').value }) });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.token) throw new Error(j.error || 'No se pudo ingresar');
+        if (j.debe_cambiar_clave) throw new Error('Tenés que cambiar la clave temporal antes de ingresar.');
+        ls.set('metric_token', j.token); ls.set('metric_email', $('em').value.trim());
+        verificar();
+      } catch (er) { $('err').textContent = er.message; $('ok').disabled = false; $('ok').textContent = 'Ingresar'; }
+    };
+  }
+
+  async function verificar() {
+    if (!ls.get('metric_token')) { pedirIngreso(); return; }
+    try {
+      var r = await fetch(BACK + '/api/aereo/acceso', { headers: H(), cache: 'no-store' });
+      if (r.status === 401) { ls.del('metric_token'); pedirIngreso('Tu sesión venció. Ingresá de nuevo.'); return; }
+      if (r.status === 403) { velo('<h2>Sin acceso a Meteorología Aérea</h2><p>Tu cuenta no tiene habilitado este módulo. Pedile el acceso al administrador de MetricPoint.</p><a href="index.html">‹ Volver al panel</a>'); return; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      $('velo').style.display = 'none';
+      iniciar();
+    } catch (e) {
+      velo('<h2>No se pudo verificar el acceso</h2><p>' + esc(e.message) + '. El servidor puede estar iniciando: probá de nuevo en un minuto.</p><button id="rei">Reintentar</button>');
+      $('rei').onclick = verificar;
+    }
+  }
+
+
+  function iniciar() {
+    if (!mapa) {
+      mapa = L.map('mapa', { zoomControl: true }).setView([-25.8, -64.8], 7);
+      // Mismo control de fondo que los demás mapas (horizontal, oscuro) y misma preferencia guardada (mp_mapa_modo)
+      var LIM = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+      var MODOS = {
+        oscuro: { nombre: 'Oscuro', icono: 'fa-moon', base: ['https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 19 }], sobre: LIM, credito: 'Esri · HERE · Garmin' },
+        calles: { nombre: 'Calles', icono: 'fa-road', base: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }], sobre: null, credito: '© colaboradores de OpenStreetMap' },
+        satelite: { nombre: 'Satélite', icono: 'fa-earth-americas', base: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }], sobre: LIM, credito: 'Esri · Maxar' }
+      };
+      mapa.createPane('rotulos'); mapa.getPane('rotulos').style.zIndex = 450; mapa.getPane('rotulos').style.pointerEvents = 'none';
+      var est = { base: null, sobre: null };
+      var ctl = L.control({ position: 'topright' });
+      ctl.onAdd = function () {
+        var d = L.DomUtil.create('div');
+        d.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:3px';
+        d.innerHTML = '<div style="display:flex;gap:2px;padding:3px;border-radius:10px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.35);backdrop-filter:blur(6px)">' +
+          Object.keys(MODOS).map(function (k) { return '<button type="button" data-modo="' + k + '" style="font:700 10px Inter,system-ui,sans-serif;letter-spacing:.04em;padding:5px 8px;border-radius:7px;border:0;cursor:pointer;display:flex;align-items:center;gap:5px"><i class="fa-solid ' + MODOS[k].icono + '"></i>' + MODOS[k].nombre + '</button>'; }).join('') + '</div>' +
+          '<span data-credito style="font:9px Inter,system-ui,sans-serif;color:#94a3b8;background:rgba(15,23,42,.7);padding:1px 6px;border-radius:6px"></span>';
+        L.DomEvent.disableClickPropagation(d);
+        d.addEventListener('click', function (e) { var b = e.target.closest('button[data-modo]'); if (b) poner(b.dataset.modo); });
+        return d;
+      };
+      ctl.addTo(mapa);
+      function poner(modo) {
+        var c = MODOS[modo] || MODOS.oscuro; modo = MODOS[modo] ? modo : 'oscuro';
+        if (est.base) mapa.removeLayer(est.base); if (est.sobre) mapa.removeLayer(est.sobre);
+        est.base = L.tileLayer(c.base[0], c.base[1]).addTo(mapa); est.base.bringToBack();
+        est.sobre = c.sobre ? L.tileLayer(c.sobre, { maxZoom: 18, pane: 'rotulos' }).addTo(mapa) : null;
+        ls.set('mp_mapa_modo', modo);
+        var d = ctl.getContainer();
+        d.querySelectorAll('button').forEach(function (b) { var on = b.dataset.modo === modo; b.style.background = on ? 'rgba(14,165,233,.9)' : 'transparent'; b.style.color = on ? '#0b1220' : '#cbd5e1'; });
+        d.querySelector('[data-credito]').textContent = c.credito;
+      }
+      poner(ls.get('mp_mapa_modo') || 'oscuro');
+      mapa.on('click', function (e) {
+        $('d-pista').open = true; $('p-id').value = ''; $('p-borrar').style.display = 'none';
+        $('p-lat').value = e.latlng.lat.toFixed(5); $('p-lon').value = e.latlng.lng.toFixed(5);
+        if (marcaNueva) marcaNueva.remove();
+        marcaNueva = L.circleMarker(e.latlng, { radius: 8, color: '#22d3ee', weight: 3, dashArray: '3,3', fillOpacity: 0 }).addTo(mapa);
+      });
+    }
+    cargar(); cargarAviones();
+    setInterval(cargar, 10 * 60000);
+  }
+
+  function f(v, d, suf) { return v == null ? '—' : (typeof v === 'number' ? v.toFixed(d == null ? 0 : d) : v) + (suf || ''); }
+  function horaL(iso) { return new Date(iso).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }); }
+  function dir3(d) { return d == null ? 'VRB' : String(Math.round(d / 10) * 10 % 360 || 360).padStart(3, '0'); }
+
+  async function cargar() {
+    try {
+      var r = await fetch(BACK + '/api/aereo/situacion', { headers: H(), cache: 'no-store' });
+      if (r.status === 401) { ls.del('metric_token'); pedirIngreso('Tu sesión venció. Ingresá de nuevo.'); return; }
+      datos = await r.json();
+      dibujar(); lista(); mostrar();
+      oficiales();
+    } catch (e) { $('sit').textContent = 'No se pudo cargar: ' + e.message; }
+  }
+
+  function dibujar() {
+    if (capa) capa.remove();
+    capa = L.layerGroup().addTo(mapa);
+    var lim = [];
+    datos.pistas.forEach(function (p) {
+      var c = p.ejemplo ? '#a3e635' : '#22d3ee';
+      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', iconSize: [18, 18], html: '<div style="width:18px;height:18px;border-radius:4px;background:' + c + ';border:2px solid #05080f;display:flex;align-items:center;justify-content:center;font-size:10px;color:#05080f"><i class=\'fa-solid fa-plane\'></i></div>' }) })
+        .addTo(capa).on('click', function () { sel = String(p.id); ls.set('mp_aereo_pista', sel); lista(); mostrar(); }).bindTooltip(esc(p.nombre));
+      lim.push([p.lat, p.lon]);
+    });
+    (datos.oficiales || []).forEach(function (a) {
+      L.circleMarker([a.lat, a.lon], { radius: 6, color: '#f8fafc', weight: 2, fillOpacity: 0 }).addTo(capa)
+        .bindTooltip(a.icao + ' · ' + esc(a.nombre) + (a.metar ? '<br>' + esc(a.metar.raw) : ''));
+    });
+    if (lim.length && !dibujar.hecho) { mapa.fitBounds(L.latLngBounds(lim).pad(0.6)); dibujar.hecho = true; }
+  }
+
+  function lista() {
+    if (!datos.pistas.some(function (p) { return String(p.id) === sel; }) && datos.pistas.length) sel = String(datos.pistas[0].id);
+    $('pistas').innerHTML = datos.pistas.map(function (p) {
+      return '<div class="pista' + (String(p.id) === sel ? ' sel' : '') + '" data-id="' + p.id + '"><b>' + esc(p.nombre) + '</b>' +
+        (p.ejemplo ? ' <span class="chip medio">ejemplo</span>' : ' <span class="chip bueno">mía</span>') +
+        '<br><span style="color:#94a3b8;font-size:11px">Cabeceras ' + esc(p.cabeceras || '—') + (p.largo_m ? ' · ' + p.largo_m + ' m' : '') + (p.superficie ? ' · ' + esc(p.superficie) : '') + '</span></div>';
+    }).join('') + '<div class="nota">Las pistas de ejemplo las generó MetricPoint para empezar. Cargá tu aeródromo real tocando el mapa.</div>';
+    [].forEach.call(document.querySelectorAll('.pista'), function (el) {
+      el.onclick = function () {
+        sel = el.dataset.id; ls.set('mp_aereo_pista', sel); lista(); mostrar();
+        var p = datos.pistas.find(function (x) { return String(x.id) === sel; });
+        if (p && !p.ejemplo) {
+          $('p-id').value = p.id; $('p-nombre').value = p.nombre; $('p-lat').value = p.lat; $('p-lon').value = p.lon;
+          $('p-cab').value = p.cabeceras || ''; $('p-largo').value = p.largo_m || ''; $('p-sup').value = p.superficie || 'tierra'; $('p-borrar').style.display = '';
+        }
+      };
+    });
+  }
+
+  function mostrar() {
+    var p = datos.pistas.find(function (x) { return String(x.id) === sel; });
+    if (!p) { $('sit').textContent = 'Sin pistas.'; return; }
+    var s = p.situacion || {};
+    var met = 'MPT ' + (p.nombre.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase()) + ' ' + new Date(s.hora).toISOString().slice(8, 13).replace('T', '') + '00Z ' +
+      dir3(s.dir) + String(Math.round(s.viento_kt || 0)).padStart(2, '0') + (s.rafaga_kt && s.rafaga_kt - (s.viento_kt || 0) >= 10 ? 'G' + Math.round(s.rafaga_kt) : '') + 'KT ' +
+      (s.vis_m != null ? (s.vis_m >= 9999 ? '9999' : String(Math.round(s.vis_m / 100) * 100).padStart(4, '0')) : '////') + ' ' +
+      (s.base_nubes_ft != null ? 'BASE' + String(Math.round(s.base_nubes_ft / 100)).padStart(3, '0') : '') + ' ' +
+      (s.temp != null ? Math.round(s.temp) : '//') + '/' + (s.rocio != null ? Math.round(s.rocio) : '//') + ' Q' + (s.qnh != null ? Math.round(s.qnh) : '////');
+    var comp = (s.componentes || []).map(function (c, i) {
+      var g = (s.componentes_rafaga || [])[i] || {};
+      var fr = c.frente_kt == null ? '—' : (c.frente_kt >= 0 ? 'frente ' + c.frente_kt.toFixed(0) : '<span style="color:#fbbf24">cola ' + (-c.frente_kt).toFixed(0) + '</span>');
+      return '<tr><td>Cab. ' + c.cabecera + ' (' + c.rumbo + '°)</td><td>' + fr + ' kt</td><td>cruzado ' + f(c.cruzado_kt) + ' kt' + (g.cruzado_kt != null && g.cruzado_kt > c.cruzado_kt + 2 ? ' (ráf. ' + g.cruzado_kt.toFixed(0) + ')' : '') + (c.cruzado_desde ? ' de ' + c.cruzado_desde : '') + '</td></tr>';
+    }).join('');
+    $('sit').innerHTML = '<div class="met">' + esc(met) + '</div><div class="nota" style="font-size:11px">Parte armado por MetricPoint (no oficial) · viento: ' + esc(s.fuente_viento) + '</div>' +
+      '<div class="grid2">' +
+      '<div class="dato"><span>Viento</span><b>' + dir3(s.dir) + '° ' + f(s.viento_kt) + ' kt</b></div>' +
+      '<div class="dato"><span>Ráfaga</span><b>' + f(s.rafaga_kt) + ' kt</b></div>' +
+      '<div class="dato"><span>QNH</span><b>' + f(s.qnh) + ' hPa</b></div>' +
+      '<div class="dato"><span>Temp / rocío</span><b>' + f(s.temp) + '/' + f(s.rocio) + ' °C</b></div>' +
+      '<div class="dato"><span>Alt. densidad</span><b>' + f(s.altitud_densidad_ft) + ' ft</b></div>' +
+      '<div class="dato"><span>Base nubes est.</span><b>' + f(s.base_nubes_ft) + ' ft</b></div>' +
+      '<div class="dato"><span>Visibilidad</span><b>' + (s.vis_m == null ? '—' : (s.vis_m / 1000).toFixed(s.vis_m < 5000 ? 1 : 0) + ' km') + '</b></div>' +
+      '<div class="dato"><span>Cortante 10→120 m</span><b>' + f(s.cortante_kt) + ' kt</b></div>' +
+      '<div class="dato"><span>Elevación</span><b>' + f(s.elev_m) + ' m</b></div></div>' +
+      '<table style="margin-top:6px">' + comp + '</table>' +
+      (s.inversion ? '<div class="nota" style="color:#fbbf24">⚠ Inversión térmica en capas bajas (el aire a 80 m está más cálido que en superficie).</div>' : '') +
+      (s.cape != null && s.cape > 1000 ? '<div class="nota" style="color:#fbbf24">⚠ Aire inestable (CAPE ' + Math.round(s.cape) + ' J/kg): posible desarrollo de tormentas.</div>' : '') +
+      (s.estacion ? '<div class="nota" style="font-size:11px">Estación cercana: ' + esc(s.estacion.nombre || s.estacion.id) + ' a ' + s.estacion.dist_km + ' km, dato de ' + horaL(s.estacion.hora) + '</div>' : '<div class="nota" style="font-size:11px">Sin estación con dato reciente a menos de 25 km: valores del modelo.</div>');
+    var h = p.horas || [];
+    $('horas').innerHTML = h.length ? '<div style="overflow-x:auto"><table class="tabla-h"><tr><th>Hora</th><th>Viento</th><th>Ráf</th><th>120 m</th><th>Cort.</th><th>Base ft</th><th>Vis km</th><th>DA ft</th><th>CAPE</th><th>Lluvia</th></tr>' +
+      h.filter(function (x, i) { return i % 2 === 0; }).map(function (x) {
+        var noche = x.dia === 0 ? ' style="opacity:.55"' : '';
+        return '<tr' + noche + '><td>' + horaL(x.t) + '</td><td>' + dir3(x.dir) + '/' + f(x.viento) + '</td><td>' + f(x.rafaga) + '</td><td>' + dir3(x.d120) + '/' + f(x.v120) + '</td><td>' + f(x.cortante) + '</td><td>' + f(x.base_ft) +
+          '</td><td>' + (x.vis == null ? '—' : (x.vis / 1000).toFixed(0)) + '</td><td>' + f(x.da_ft) + '</td><td>' + f(x.cape) + '</td><td>' + f(x.lluvia, 1) + '</td></tr>';
+      }).join('') + '</table></div><div class="nota" style="font-size:11px">Cada 2 h · viento en kt (dirección/velocidad) · horas de noche atenuadas · modelo Open-Meteo, consultado una vez por corrida.</div>' : 'Sin datos del modelo' + (datos.error_modelo ? ': ' + esc(datos.error_modelo) : '.');
+  }
+
+  function oficiales() {
+    var p = datos.pistas.find(function (x) { return String(x.id) === sel; });
+    var orden = p ? p.aerodromos_cercanos.map(function (a) { return a.icao; }) : [];
+    var lista = (datos.oficiales || []).slice().sort(function (a, b) { return (orden.indexOf(a.icao) + 1 || 99) - (orden.indexOf(b.icao) + 1 || 99); });
+    if (!lista.length) { $('ofi').innerHTML = 'Sin partes oficiales disponibles' + (datos.error_oficiales ? ' (' + esc(datos.error_oficiales) + ')' : '') + '.'; return; }
+    $('ofi').innerHTML = lista.slice(0, 4).map(function (a) {
+      var d = (p && p.aerodromos_cercanos.find(function (x) { return x.icao === a.icao; })) || {};
+      var m = a.metar || {};
+      var res = m.viento ? 'Viento ' + (m.viento.dir == null ? 'variable' : m.viento.dir + '°') + ' ' + m.viento.kt + ' kt' + (m.viento.rafaga_kt ? ' ráfagas ' + m.viento.rafaga_kt : '') : '';
+      res += m.vis_m != null ? ' · vis ' + (m.vis_m >= 9999 ? '10 km o más' : (m.vis_m / 1000) + ' km') : '';
+      res += m.techo_ft != null ? ' · techo ' + m.techo_ft + ' ft' : '';
+      res += m.temp != null ? ' · ' + m.temp + '/' + m.rocio + ' °C' : '';
+      res += m.qnh ? ' · QNH ' + m.qnh : '';
+      return '<div class="tarj"><h3>' + a.icao + ' · ' + esc(a.nombre) + (d.dist_km != null ? ' <span style="color:#94a3b8;font-weight:400">(' + d.dist_km + ' km)</span>' : '') +
+        (m.cb ? ' <span class="chip malo">CB / TS</span>' : '') + '</h3>' +
+        (m.raw ? '<div class="met">' + esc(m.raw) + '</div><div class="nota">' + esc(res) + '</div>' : '<div class="nota">Sin METAR reciente.</div>') +
+        (a.taf ? '<details><summary>TAF</summary><div class="met">' + esc(a.taf) + '</div></details>' : '') + '</div>';
+    }).join('') + '<div class="nota" style="font-size:11px">Fuente: METAR/TAF oficiales vía aviationweather.gov, actualizados cada 20 min.</div>';
+  }
+
+  $('p-guardar').onclick = async function () {
+    var body = { id: $('p-id').value || null, nombre: $('p-nombre').value, lat: $('p-lat').value, lon: $('p-lon').value, cabeceras: $('p-cab').value,
+                 largo_m: $('p-largo').value, elev_m: $('p-elev').value, superficie: $('p-sup').value };
+    var r = await fetch(BACK + '/api/aereo/pistas', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H()), body: JSON.stringify(body) });
+    var j = await r.json().catch(function () { return {}; });
+    $('p-msj').textContent = r.ok ? 'Pista guardada.' : (j.error || 'No se pudo guardar');
+    if (r.ok) { if (marcaNueva) { marcaNueva.remove(); marcaNueva = null; } dibujar.hecho = false; cargar(); }
+  };
+  $('p-borrar').onclick = async function () {
+    if (!$('p-id').value || !confirm('¿Borrar esta pista?')) return;
+    await fetch(BACK + '/api/aereo/pistas?id=' + $('p-id').value, { method: 'DELETE', headers: H() });
+    $('p-id').value = ''; $('p-borrar').style.display = 'none'; cargar();
+  };
+  async function cargarAviones(j) {
+    if (!j) j = await (await fetch(BACK + '/api/aereo/aviones', { headers: H(), cache: 'no-store' })).json();
+    $('aviones').innerHTML = (j.aviones || []).map(function (a) {
+      return '<div class="pista">' + esc(a.nombre) + '<br><span style="font-size:11px;color:#94a3b8">cruzado ' + f(a.cruzado_max_kt) + ' kt · ráfaga ' + f(a.rafaga_max_kt) + ' kt · viento ' + f(a.viento_max_kt) +
+        ' kt · cola ' + f(a.cola_max_kt) + ' kt · DA ' + f(a.da_max_ft) + ' ft · techo ' + f(a.techo_min_ft) + ' ft · vis ' + f(a.vis_min_km) + ' km</span></div>';
+    }).join('') || 'Todavía no cargaste aviones. Sus límites se usan en la etapa 2 para las ventanas de vuelo.';
+  }
+  $('a-guardar').onclick = async function () {
+    var body = { nombre: $('a-nombre').value, cruzado_max_kt: $('a-cruz').value, rafaga_max_kt: $('a-raf').value, viento_max_kt: $('a-vmax').value,
+                 cola_max_kt: $('a-cola').value, da_max_ft: $('a-da').value, techo_min_ft: $('a-techo').value, vis_min_km: $('a-vis').value };
+    var r = await fetch(BACK + '/api/aereo/aviones', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H()), body: JSON.stringify(body) });
+    cargarAviones(await r.json());
+  };
+  verificar();
+})();
+</script>
+</body>
+</html>
