@@ -293,7 +293,10 @@
                         <span class="text-2xl text-slate-300 font-semibold">°C</span>
                     </div>
                 </div>
-                <div class="bg-sky-500/20 p-4 rounded-2xl text-sky-400 text-3xl border border-sky-500/30"><i class="fa-solid fa-temperature-arrow-up"></i></div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <img id="logo-prov-salta" src="logo_estacion_salta.png" alt="Estación Salta" title="Estación Salta" class="hidden w-11 h-11 rounded-xl border border-sky-500/30 object-cover">
+                    <div class="bg-sky-500/20 p-4 rounded-2xl text-sky-400 text-3xl border border-sky-500/30"><i class="fa-solid fa-temperature-arrow-up"></i></div>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -893,6 +896,7 @@
                 if (b) b.className = (p === prov) ? on : off;
             });
             const selProv = document.getElementById('sel-prov-tel'); if (selProv && selProv.value !== prov) selProv.value = prov;
+            const logoSalta = document.getElementById('logo-prov-salta'); if (logoSalta) logoSalta.classList.toggle('hidden', prov !== 'salta');   // logo Estación Salta, solo en Salta
 
             telemetriaMarkers.forEach(item => mapTelemetria.removeLayer(item.marker));
             telemetriaMarkers = [];
