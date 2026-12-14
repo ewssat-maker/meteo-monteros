@@ -85,6 +85,7 @@
       <div><span class="ley-i" style="background:#a3e635;border-radius:2px"></span>Pistas de ejemplo</div>
       <div><span class="ley-i" style="border:2px solid #f8fafc;border-radius:50%"></span>Aeródromos con parte oficial</div>
       <div><span class="ley-i" style="background:#f97316;border-radius:50%"></span>Campos a aplicar</div>
+      <div><span class="ley-i" style="background:#a78bfa;border-radius:50%;border:1px solid #fff"></span>Partes no oficiales (M = METAR, T = TAF)</div>
       <div style="color:#94a3b8">Tocá el mapa: plan de vuelo a ese campo o ubicar tu pista</div>
     </div>
   </div>
@@ -185,6 +186,7 @@
              set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
              del: function (k) { try { localStorage.removeItem(k); } catch (e) { } } };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[<>&"]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]; }); };
+  var marcaNof = null;
   var capaNof = null, nofPos = null, nofModo = 'form', nofEligiendo = false, nofDatos = null;
   var mapa = null, capa = null, datos = null, sel = ls.get('mp_aereo_pista'), marcaNueva = null, capaPlan = null, plan = null, planHora = 0;
   var COL = { verde: '#22c55e', amarillo: '#facc15', rojo: '#ef4444', noche: '#334155' };
@@ -490,10 +492,16 @@
   }
 
   // ---------- partes NO oficiales ----------
-  function ponerPosNof(la, lo, nombre) {
+  function ponerPosNof(la, lo, nombre, sinMarca) {
     nofPos = { lat: la, lon: lo };
     if (nombre) $('nof-lugar').value = nombre;
     $('nof-pos').textContent = 'Lugar: ' + la.toFixed(4) + ', ' + lo.toFixed(4);
+    // el punto elegido se marca en el mapa (círculo violeta punteado) mientras se carga el parte
+    if (mapa && !sinMarca) {
+      if (marcaNof) marcaNof.remove();
+      marcaNof = L.circleMarker([la, lo], { radius: 11, color: '#a78bfa', weight: 3, dashArray: '4,3', fillColor: '#a78bfa', fillOpacity: .15 })
+        .addTo(mapa).bindTooltip('Lugar del parte no oficial', { direction: 'top' });
+    }
   }
   function modoNof(m) {
     nofModo = m;
@@ -518,12 +526,12 @@
   function pintarNof() {
     var j = nofDatos || { partes: [] };
     $('d-nof').style.display = j.puede_cargar ? '' : 'none';
-    if (!nofPos && pistaSel()) { var p = pistaSel(); ponerPosNof(p.lat, p.lon, p.nombre.replace('Pista ejemplo · ', '')); }
+    if (!nofPos && pistaSel()) { var p = pistaSel(); ponerPosNof(p.lat, p.lon, p.nombre.replace('Pista ejemplo · ', ''), true); }
     var col = { coincide: '#22c55e', no_coincide: '#f59e0b', sin_referencia: '#94a3b8' };
     var txt = { coincide: 'coincide con datos cercanos', no_coincide: 'no coincide con datos cercanos', sin_referencia: 'sin referencia cercana' };
     $('nof').innerHTML = (j.partes || []).length ? j.partes.map(function (x) {
       var c = x.chequeo || {};
-      return '<div class="tarj" style="border:1px dashed #a78bfa;' + (x.atenuado || x.oculto ? 'opacity:.55' : '') + '">' +
+      return '<div class="tarj" data-nof-tarj="' + x.id + '" style="border:1px dashed #a78bfa;' + (x.atenuado || x.oculto ? 'opacity:.55' : '') + '">' +
         '<div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline"><b style="color:#c4b5fd">NO OFICIAL · ' + x.tipo + '</b>' +
         '<span style="font-size:11px;color:#94a3b8">' + horaL(x.emitido) + (x.dist_km != null ? ' · ' + x.dist_km + ' km' : '') + '</span></div>' +
         '<div style="font-size:11px;color:#cbd5e1">' + esc(x.alias || 'observador') + (x.lugar ? ' · ' + esc(x.lugar) : '') + (x.oculto ? ' · <b style="color:#f87171">OCULTO</b>' : '') + '</div>' +
@@ -537,8 +545,14 @@
     if (capaNof) capaNof.remove();
     capaNof = L.layerGroup().addTo(mapa);
     (j.partes || []).filter(function (x) { return !x.oculto; }).forEach(function (x) {
-      L.marker([x.lat, x.lon], { icon: L.divIcon({ className: '', iconSize: [16, 16], html: '<div style="width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:14px solid #a78bfa;opacity:' + (x.atenuado ? .5 : 1) + '"></div>' }) })
-        .addTo(capaNof).bindTooltip('NO OFICIAL · ' + esc(x.alias || '') + '<br>' + esc(x.raw));
+      // alfiler violeta: la punta marca el punto exacto y queda por encima de las pistas (aunque coincida con una)
+      var alerta = x.decod && (x.decod.cb || (x.decod.vis_m != null && x.decod.vis_m < 3000));
+      L.marker([x.lat, x.lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [26, 34], iconAnchor: [13, 34], tooltipAnchor: [0, -30],
+        html: '<div style="opacity:' + (x.atenuado ? .55 : 1) + ';display:flex;flex-direction:column;align-items:center">' +
+          '<div style="width:26px;height:26px;border-radius:50%;background:' + (alerta ? '#f59e0b' : '#a78bfa') + ';border:2px solid #f8fafc;display:flex;align-items:center;justify-content:center;font:800 9px Inter,sans-serif;color:#1e1b4b;box-shadow:0 0 8px rgba(167,139,250,.8)">' + x.tipo.slice(0, 1) + '</div>' +
+          '<div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid #f8fafc;margin-top:-1px"></div></div>' }) })
+        .addTo(capaNof).bindTooltip('<b>NO OFICIAL · ' + x.tipo + '</b> · ' + esc(x.alias || '') + (x.lugar ? ' · ' + esc(x.lugar) : '') + '<br>' + esc(x.raw) + '<br>' + horaL(x.emitido))
+        .on('click', function () { var el = document.querySelector('[data-nof-tarj="' + x.id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     });
   }
   $('nof-m-form').onclick = function () { modoNof('form'); };
@@ -562,7 +576,9 @@
     try {
       var j = await noOficiales('POST', cuerpo);
       $('nof-msj').innerHTML = 'Publicado: <span style="font-family:JetBrains Mono,monospace">' + esc(j.raw) + '</span>' + (j.chequeo && j.chequeo.notas && j.chequeo.notas.length ? '<br>' + esc(j.chequeo.notas.join(' · ')) : '');
-      noOficiales(); cargar();
+      if (marcaNof) { marcaNof.remove(); marcaNof = null; }
+      await noOficiales(); cargar();
+      try { mapa.setView([cuerpo.lat, cuerpo.lon], Math.max(mapa.getZoom(), 9)); } catch (e2) {}
     } catch (e) { $('nof-msj').textContent = e.message; }
   };
   modoNof('form');
