@@ -154,6 +154,14 @@
         <p id="vig-msg" class="text-[11px] text-slate-300 mt-2"></p>
         <div id="vig-hist" class="mt-2 space-y-1 text-[11px]"></div>
       </div>
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 text-xs text-slate-300">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <p class="font-black text-sm"><i class="fa-solid fa-gauge-high mr-1 text-sky-400"></i>Demoras del servidor</p>
+          <button id="dg-medir" class="btn bg-sky-700 text-white rounded-lg px-3 py-1.5 text-[11px] font-bold"><i class="fa-solid fa-stopwatch mr-1"></i>Medir</button>
+        </div>
+        <p class="text-[11px] text-slate-400">Cuánto tarda la base de datos y cada parte del sistema (últimos 30 min). Solo lo ve el administrador.</p>
+        <div id="dg" class="mt-2 space-y-1 text-[11px]"></div>
+      </div>
       <div id="sis" class="bg-slate-900 border border-slate-700 rounded-2xl p-4 text-xs text-slate-300">Cargando…</div>
     </section>
   </div>
@@ -258,6 +266,20 @@ async function api(ruta, cuerpo, metodo) {
 }
 function salir() { token = null; try { sessionStorage.removeItem('mp_admin_tok'); } catch (e) { } $('panel').classList.add('hidden'); $('f-login').classList.remove('hidden'); }
 $('salir').onclick = salir;
+$('dg-medir').onclick = async () => {
+  $('dg').textContent = 'Midiendo…';
+  try {
+    const d = await api('/api/diag/tiempos');
+    const ok = (v, lim) => v == null ? 'text-slate-400' : (v > lim ? 'text-red-400' : 'text-emerald-400');
+    $('dg').innerHTML =
+      `<div>Base: conectar <b class="${ok(d.base_conectar_ms, 400)}">${d.base_conectar_ms ?? '—'} ms</b> · consulta <b class="${ok(d.base_consulta_ms, 50)}">${d.base_consulta_ms ?? '—'} ms</b> · conexiones ${d.base_conexiones ?? '—'} (${d.base_activas ?? '—'} trabajando)</div>` +
+      `<div>Servidor: carga ${(d.carga_1_5_15 || []).map(x => x.toFixed(1)).join(' / ')} con ${d.cpus} CPU · ${d.hilos} hilos · en curso: ${(d.en_curso || []).length}</div>` +
+      (Array.isArray(d.base_consultas_activas) && d.base_consultas_activas.length ? '<div class="text-amber-300">Consultas activas: ' + d.base_consultas_activas.map(q => esc(q.consulta.slice(0, 60)) + ' (' + q.seg + ' s)').join(' · ') + '</div>' : '') +
+      '<div class="mt-1 font-bold text-slate-200">Lo más lento (mediana):</div>' +
+      (d.rutas_30min || []).slice(0, 10).map(r => `<div class="flex justify-between gap-2"><span class="truncate">${esc(r.ruta)}</span><span class="${ok(r.p50_ms, 3000)}">${(r.p50_ms / 1000).toFixed(1)} s · ${r.n}×</span></div>`).join('') +
+      ((d.errores_recientes || []).length ? '<div class="mt-1 font-bold text-red-300">Errores recientes:</div>' + d.errores_recientes.map(e => `<div class="text-red-300">hace ${e.hace_min} min · ${esc(e.ruta)} · ${esc(e.error)}</div>`).join('') : '<div class="mt-1 text-emerald-400">Sin errores recientes.</div>');
+  } catch (e) { $('dg').textContent = 'No se pudo medir: ' + e.message; }
+};
 
 // ---------------------------------------------------------------- pestañas
 const TABS = ['cuentas', 'solicitudes', 'alertas', 'sistema'];

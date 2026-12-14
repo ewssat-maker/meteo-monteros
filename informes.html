@@ -120,7 +120,7 @@
       if (!v.existe) { $('doc').innerHTML = '<div class="doc"><h1 class="mal">✖ Documento no encontrado</h1><p>El código <b>' + esc(qv) + '</b> no corresponde a ningún informe emitido por MetricPoint.</p></div>'; return; }
       $('doc').innerHTML = '<div class="doc"><div class="cab"><div><h1>Verificación de autenticidad</h1><div class="meta">MetricPoint · registro de informes técnicos</div></div></div>' +
         '<h2>Resultado</h2><p style="font-size:16px" class="' + (v.integro ? 'ok' : 'mal') + '"><b>' + (v.integro ? '✔ Documento auténtico e íntegro' : '✖ El contenido registrado no coincide con su huella digital') + '</b></p>' +
-        '<table><tr><th>Código</th><td>' + esc(v.codigo) + '</td></tr><tr><th>Tipo</th><td>' + (v.tipo === 'pronostico' ? 'Informe agrometeorológico técnico' : 'Informe de verificación y aprendizaje') + ' (par: ' + esc(v.par) + ')</td></tr>' +
+        '<table><tr><th>Código</th><td>' + esc(v.codigo) + '</td></tr><tr><th>Tipo</th><td>' + (v.tipo === 'pronostico' ? 'Informe agrometeorológico técnico' : (v.tipo === 'aereo' ? 'Plan de vuelo de aplicación aérea' : (v.tipo === 'meteorologico' ? 'Informe meteorológico' : 'Informe de verificación y aprendizaje'))) + ' (par: ' + esc(v.par) + ')</td></tr>' +
         '<tr><th>Establecimiento</th><td>' + esc(v.sitio) + '</td></tr><tr><th>Emitido</th><td>' + new Date(v.emitido).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + '</td></tr>' +
         '<tr><th>Validez hasta</th><td>' + (v.valido_hasta ? new Date(v.valido_hasta).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) : '—') + '</td></tr>' +
         '<tr><th>Huella SHA-256</th><td class="hash">' + esc(v.hash) + '</td></tr>' +

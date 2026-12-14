@@ -138,6 +138,27 @@
   .caja a { color:var(--acento); font-size:12px; }
   .leaflet-popup-content { font:12px Inter,sans-serif; }
   .pop-b { display:block; width:100%; margin:4px 0; padding:6px 8px; border-radius:7px; border:0; font-weight:800; cursor:pointer; font-size:12px; }
+  #visor { display:none; position:fixed; inset:0; z-index:3000; background:rgba(2,6,15,.88); overflow:auto; }
+  .visor-barra { position:sticky; top:0; display:flex; align-items:center; gap:8px; padding:9px 14px; background:#0b1220; border-bottom:1px solid #1e3a5f; z-index:2; }
+  #visor-doc { padding:18px 10px 40px; }
+  .cargando { max-width:860px; margin:40px auto; background:#fff; color:#0f172a; border-radius:12px; padding:30px; text-align:center; font-size:14px; }
+  .doc { max-width:860px; margin:0 auto; background:#fff; color:#0f172a; border-radius:6px; padding:28px 32px; font:12.5px/1.45 Inter,Arial,sans-serif; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  .doc h1 { font-size:20px; margin:2px 0 6px; } .doc h2 { font-size:12.5px; text-transform:uppercase; letter-spacing:.06em; color:#0e7490; border-bottom:2px solid #0e7490; padding-bottom:3px; margin:18px 0 6px; }
+  .doc table { width:100%; border-collapse:collapse; margin:4px 0; } .doc td, .doc th { border:1px solid #cbd5e1; padding:4px 6px; text-align:left; vertical-align:top; color:#0f172a; font-size:12px; }
+  .doc th { background:#e2e8f0; font-size:11px; } .doc tr.sub td { background:#f1f5f9; }
+  .doc .dcab { display:flex; justify-content:space-between; gap:16px; border-bottom:3px solid #0f172a; padding-bottom:10px; } .doc .meta { font-size:12px; color:#334155; }
+  .doc .peq { font-size:10.5px; color:#475569; } .doc .mono { font:11px "JetBrains Mono",Consolas,monospace; word-break:break-all; }
+  .doc .sem { display:inline-block; padding:3px 10px; border-radius:14px; color:#fff; font-weight:800; }
+  .doc .qr { width:104px; height:104px; margin:0 auto; } .doc .qr img, .doc .qr canvas { width:104px !important; height:104px !important; }
+  .doc .hash { font:10.5px "JetBrains Mono",Consolas,monospace; word-break:break-all; color:#334155; margin-top:12px; }
+  .doc .firma { display:flex; gap:20px; justify-content:space-between; margin-top:20px; border:1px solid #cbd5e1; border-radius:8px; padding:10px; font-size:11.5px; }
+  .doc .firma .lineas { display:flex; gap:30px; align-items:flex-end; } .doc .firma .lineas span { border-top:1px solid #0f172a; min-width:150px; text-align:center; padding-top:3px; margin-top:40px; }
+  @media print {
+    body.con-visor > *:not(#visor) { display:none !important; }
+    body.con-visor { background:#fff; height:auto; }
+    #visor { position:static; background:#fff; overflow:visible; display:block !important; }
+    .noimp { display:none !important; } #visor-doc { padding:0; } .doc { box-shadow:none; border-radius:0; padding:0; max-width:none; }
+  }
   @media (max-width: 900px) { .cuerpo { grid-template-columns:1fr; grid-template-rows:50vh auto; height:auto; } .lado { border-left:0; } .tiles { grid-template-columns:repeat(2,1fr); } }
 </style>
 </head>
@@ -249,6 +270,7 @@
         <button class="btn sec mini" id="b-avisos" title="Recibir en este dispositivo los avisos de imprevistos de tus vuelos"><i class="fa-solid fa-bell"></i> Avisos</button></div>
       <div class="cont">
         <div id="vuelos" class="nota">Sin vuelos guardados todavía. Calculá un plan y tocá “Guardar y vigilar”.</div>
+        <div id="informes"></div>
         <div id="aprend" style="margin-top:8px"></div>
       </div>
     </div>
@@ -299,6 +321,8 @@
     <div class="nota chica" style="text-align:center;margin-top:4px">Información complementaria para la planificación. <b>El parte meteorológico aeronáutico oficial es del SMN.</b> Las condiciones de aplicación son una referencia general: valen las del marbete de cada producto.</div>
   </div>
 </div>
+<div id="visor"><div class="visor-barra noimp"><b>Informe de vuelo</b><span style="flex:1"></span><button class="btn" id="visor-imprimir"><i class="fa-solid fa-print"></i> Imprimir / PDF</button><button class="btn sec" id="visor-cerrar">Cerrar ✕</button></div><div id="visor-doc"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="marca_agua.js?v=1"></script>
 <script>
@@ -730,7 +754,7 @@
     [].forEach.call(document.querySelectorAll('#tl-sal div'), function (el) { el.onclick = function () { calcular(cands[+el.dataset.i].t); }; });
     [].forEach.call(document.querySelectorAll('#plan [data-ir]'), function (el) { el.onclick = function () { calcular(el.dataset.ir); }; });
     if ($('ir-mejor')) $('ir-mejor').onclick = function () { calcular(R.mejor.t); };
-    $('b-guardar').onclick = guardarPlan;
+    $('b-guardar').onclick = function () { guardarPlan(); };
     $('b-informe').onclick = function () { informe(); };
     $('b-gcampos').onclick = guardarCamposNuevos;
   }
@@ -749,7 +773,7 @@
     alert(nuevos.length + ' campo(s) guardado(s).');
   }
 
-  async function guardarPlan() {
+  async function guardarPlan(silencioso) {
     if (!resPlan || !resPlan.seleccion) return null;
     if (resPlan._guardado) return resPlan._guardado;
     $('b-guardar').disabled = true;
@@ -761,35 +785,66 @@
       $('b-guardar').innerHTML = '<i class="fa-solid fa-check"></i> Guardado · vigilando';
       cargarPlanes();
       return j.plan;
-    } catch (e) { alert('No se pudo guardar: ' + e.message); return null; }
+    } catch (e) { if (silencioso) throw e; alert('No se pudo guardar: ' + e.message); return null; }
     finally { if ($('b-guardar')) $('b-guardar').disabled = false; }
   }
 
-  // ---------- informe ----------
-  async function informe(planGuardado) {
-    var w = window.open('', '_blank');
-    if (!w) { alert('El navegador bloqueó la ventana del informe: permití las ventanas emergentes para este sitio.'); return; }
-    w.document.write('<p style="font-family:sans-serif">Generando informe…</p>');
-    var R = resPlan, P = planGuardado;
-    try {
-      if (P && (!R || !R._guardado || R._guardado.id !== P.id)) {
-        var r = await fetch(BACK + '/api/aereo/planes/' + P.id + '/revisar', { method: 'POST', headers: H(true) });
-        var j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
-        R = j.calculo; P = j.plan;
-      } else {
-        P = P || await guardarPlan();
-      }
-      if (!R || !P) throw new Error('no hay plan');
-      w.document.open(); w.document.write(htmlInforme(R, P)); w.document.close();
-    } catch (e) { w.document.body.innerHTML = '<p style="font-family:sans-serif">No se pudo generar el informe: ' + esc(e.message) + '</p>'; }
+  // ---------- informes (como los de Pronóstico: registrados, con código, huella SHA-256 y QR) ----------
+  var VERIF = 'https://ewssat-maker.github.io/meteo-monteros/informes.html';
+  function visor(html) {
+    $('visor').style.display = 'block'; document.body.classList.add('con-visor');
+    $('visor-doc').innerHTML = html;
+    $('visor').scrollTop = 0;
   }
-  function htmlInforme(R, P) {
-    var S = R.seleccion || {}, rs = P.resumen || {};
+  function cerrarVisor() { $('visor').style.display = 'none'; document.body.classList.remove('con-visor'); }
+  $('visor-cerrar').onclick = cerrarVisor;
+  $('visor-imprimir').onclick = function () { window.print(); };
+  async function informe(planGuardado) {
+    visor('<div class="cargando">Generando el informe… (recalcula el plan con el último pronóstico)</div>');
+    try {
+      var P = planGuardado;
+      if (!P) {
+        if (!resPlan || !resPlan.seleccion) throw new Error('Primero calculá un plan.');
+        P = resPlan._guardado || await guardarPlan(true);
+      }
+      var r = await fetch(BACK + '/api/aereo/informes', { method: 'POST', headers: H(true), body: JSON.stringify({ plan: P.id }) });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || ('error ' + r.status));
+      mostrarInforme(j);
+      cargarInformes();
+    } catch (e) { visor('<div class="cargando" style="color:#b91c1c">No se pudo generar el informe: ' + esc(e.message) + '</div>'); }
+  }
+  async function abrirInforme(cod) {
+    visor('<div class="cargando">Abriendo ' + esc(cod) + '…</div>');
+    try {
+      var r = await fetch(BACK + '/api/aereo/informes/' + encodeURIComponent(cod), { headers: H(), cache: 'no-store' });
+      var j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+      mostrarInforme(j);
+    } catch (e) { visor('<div class="cargando" style="color:#b91c1c">No se pudo abrir: ' + esc(e.message) + '</div>'); }
+  }
+  function mostrarInforme(j) {
+    visor(docAereo(j.datos, j.codigo, j.hash, j.firma, j.firmado_en));
+    var q = $('qr-inf');
+    if (q && window.QRCode) new QRCode(q, { text: VERIF + '?verificar=' + j.codigo, width: 208, height: 208, correctLevel: QRCode.CorrectLevel.M });
+  }
+  async function cargarInformes() {
+    try {
+      var j = await (await fetch(BACK + '/api/aereo/informes', { headers: H(), cache: 'no-store' })).json();
+      var l = j.informes || [];
+      $('informes').innerHTML = l.length ? '<div style="font-size:11px;color:#94a3b8;font-weight:700;margin:8px 0 5px">📄 INFORMES EMITIDOS</div>' + l.slice(0, 10).map(function (x) {
+        return '<div class="vuelo" style="cursor:pointer;padding:7px 10px" data-cod="' + esc(x.codigo) + '"><div style="display:flex;justify-content:space-between;gap:6px"><b style="font:800 12px JetBrains Mono,monospace;color:#67e8f9">' + esc(x.codigo) + '</b>' +
+          (x.firmado ? chip('verde', 'validado') : '') + '</div><div class="chica" style="color:#94a3b8">' + esc(x.nombre || '') + ' · emitido ' + cuando(x.emitido) + (x.salida ? ' · salida ' + cuando(x.salida) : '') + (x.cuenta ? ' · ' + esc(x.cuenta) : '') + '</div></div>';
+      }).join('') : '';
+      [].forEach.call(document.querySelectorAll('[data-cod]'), function (el) { el.onclick = function () { abrirInforme(el.dataset.cod); }; });
+    } catch (e) { }
+  }
+  function docAereo(d, codigo, hash, firma, firmadoEn) {
+    var S = d.seleccion || {}, R = d, sit = d.situacion_pista || {}, imp = d.imprevistos || {}, ref = d.aplicacion_ref || {};
     var t = function (iso) { return iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TZ }) : '—'; };
     var colI = { verde: '#15803d', amarillo: '#a16207', rojo: '#b91c1c', noche: '#475569' };
     var filas = '';
     (S.salidas || []).forEach(function (sal, si) {
-      filas += '<tr style="background:#f1f5f9"><td colspan="7"><b>Salida ' + (si + 1) + '</b> · despegue ' + hhmm(sal.despegue) + (sal.cab ? ' por cabecera ' + sal.cab : '') + ' · aterrizaje ' + hhmm(sal.aterrizaje) + (sal.cab_aterrizaje ? ' por cabecera ' + sal.cab_aterrizaje : '') + '</td></tr>';
+      filas += '<tr class="sub"><td colspan="7"><b>Salida ' + (si + 1) + '</b> · despegue ' + hhmm(sal.despegue) + (sal.cab ? ' por cabecera ' + sal.cab : '') + ' · aterrizaje ' + hhmm(sal.aterrizaje) + (sal.cab_aterrizaje ? ' por cabecera ' + sal.cab_aterrizaje : '') + '</td></tr>';
       sal.tramos.forEach(function (tr) {
         filas += '<tr><td>' + hhmm(tr.sale) + '–' + hhmm(tr.llega) + '</td><td>' + esc(tr.de) + ' → ' + esc(tr.a) + '</td><td>' + String(tr.curso).padStart(3, '0') + '°</td><td>' + (tr.rumbo_corr == null ? '—' : String(tr.rumbo_corr).padStart(3, '0') + '°') + '</td><td>' + tr.dist_km + ' km</td><td>' + f(tr.gs_kt) + ' kt</td><td>' + dir3(tr.viento120.dir) + '/' + f(tr.viento120.kt) + ' kt</td></tr>';
       });
@@ -798,36 +853,33 @@
     (S.salidas || []).forEach(function (sal) { sal.aplicaciones.forEach(function (ap) {
       aps += '<tr><td>' + esc(ap.campo) + '</td><td>' + hhmm(ap.desde) + '–' + hhmm(ap.hasta) + '</td><td style="color:' + colI[ap.e] + ';font-weight:800">' + (TXTA[ap.e] || ap.e) + '</td><td>' + f(ap.delta_t, 1) + '</td><td>' + esc(ap.m.join(' · ') || 'Dentro de las condiciones de referencia') + '</td></tr>';
     }); });
-    var p = pistaSel() || {}, sit = (R.ahora || {}).situacion || {};
-    var ofi = ((datos && datos.oficiales) || []).map(function (a) { return { a: a, d: Math.hypot((a.lat - R.pista.lat) * 110.57, (a.lon - R.pista.lon) * 111.32 * Math.cos(R.pista.lat * Math.PI / 180)) }; })
-      .sort(function (x, y) { return x.d - y.d; }).slice(0, 2);
-    var imp = R.imprevistos || {};
-    return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Informe de vuelo · ' + esc(P.nombre || '') + '</title><style>' +
-      'body{font:12.5px/1.45 Inter,Arial,sans-serif;color:#0f172a;margin:24px;max-width:900px}h1{font-size:20px;margin:0}h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#0e7490;border-bottom:2px solid #0e7490;padding-bottom:3px;margin:18px 0 6px}' +
-      'table{width:100%;border-collapse:collapse;margin:4px 0}td,th{border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:top}th{background:#e2e8f0;font-size:11px}' +
-      '.sem{display:inline-block;padding:4px 10px;border-radius:14px;color:#fff;font-weight:800}.mono{font-family:"JetBrains Mono",Consolas,monospace;font-size:11px;word-break:break-all}.peq{font-size:10.5px;color:#475569}' +
-      '.cab{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0f172a;padding-bottom:8px}@media print{.noimp{display:none}body{margin:10mm}}</style></head><body>' +
-      '<div class="cab"><div><div class="peq">MetricPoint · Meteorología Aérea</div><h1>Plan de vuelo de aplicación aérea</h1><div>' + esc(P.nombre || '') + '</div></div>' +
-      '<div style="text-align:right"><div class="peq">Plan N.º ' + P.id + '</div><div class="peq">Emitido ' + t(P.creado) + '</div><div class="peq">Revisado ' + t(new Date().toISOString()) + '</div></div></div>' +
-      '<p class="noimp"><button onclick="print()">Imprimir / guardar PDF</button></p>' +
-      '<h2>Resumen</h2><table><tr><th>Pista de salida</th><td>' + esc(R.pista.nombre) + (R.pista.cabeceras ? ' · cabeceras ' + esc(R.pista.cabeceras) : '') + '</td><th>Avión</th><td>' + esc(R.avion.nombre) + '</td></tr>' +
+    var av = d.avion || {};
+    var alertas = (imp.celdas || []).map(function (c) { return c.texto; }).concat((imp.vivo || {}).rojo || [], (imp.vivo || {}).amarillo || []);
+    var ap = d.aprendizaje || {};
+    return '<div class="doc">' +
+      '<div class="dcab"><div><div class="peq">MetricPoint · Meteorología Aérea</div><h1>Plan de vuelo de aplicación aérea</h1>' +
+      '<div class="meta"><b>Código:</b> ' + esc(codigo) + '<br><b>Vuelo:</b> ' + esc((d.plan || {}).nombre || '') + ' (plan N.º ' + esc((d.plan || {}).id) + ')<br><b>Emisión:</b> ' + esc(d.emitido_txt) + ' · ' + esc(d.origen) + '</div></div>' +
+      '<div style="text-align:center"><div id="qr-inf" class="qr"></div><div class="peq">Verificar autenticidad</div></div></div>' +
+      '<h2>1. Resumen</h2><table><tr><th>Pista de salida</th><td>' + esc(d.pista.nombre) + (d.pista.cabeceras ? ' · cabeceras ' + esc(d.pista.cabeceras) : '') + '</td><th>Avión</th><td>' + esc(av.nombre) + '</td></tr>' +
       '<tr><th>Salida</th><td><b>' + t(S.salida) + '</b></td><th>Fin</th><td>' + t(S.fin) + ' (' + Math.floor((S.minutos || 0) / 60) + ' h ' + ((S.minutos || 0) % 60) + ' min)</td></tr>' +
-      '<tr><th>Modo</th><td>' + (R.modo === 'recarga' ? 'Recarga en pista entre campos' : 'Circuito (una salida)') + '</td><th>Distancia total</th><td>' + R.dist_total_km + ' km</td></tr>' +
+      '<tr><th>Modo</th><td>' + (d.modo === 'recarga' ? 'Recarga en pista entre campos (' + d.carga_min + ' min)' : 'Circuito (una salida)') + '</td><th>Distancia total</th><td>' + d.dist_total_km + ' km</td></tr>' +
       '<tr><th>Semáforo del plan</th><td colspan="3"><span class="sem" style="background:' + (colI[S.e] || '#475569') + '">' + (TXTP[S.e] || S.e) + '</span> ' + esc((S.m || []).join(' · ')) + '</td></tr>' +
-      (rs.estado && rs.estado !== S.e ? '<tr><th>Al planificar</th><td colspan="3">' + (TXTP[rs.estado] || rs.estado) + ' (' + t(P.creado) + ') — el pronóstico cambió desde entonces</td></tr>' : '') + '</table>' +
-      '<h2>Itinerario y navegación</h2><table><tr><th>Hora</th><th>Tramo</th><th>Curso</th><th>Rumbo corregido</th><th>Distancia</th><th>Vel. suelo</th><th>Viento 120 m</th></tr>' + filas + '</table>' +
-      '<h2>Aplicación en cada campo</h2><table><tr><th>Campo</th><th>Horario</th><th>Condición</th><th>Delta T</th><th>Observaciones</th></tr>' + aps + '</table>' +
-      '<p class="peq">Referencia general de aplicación: viento ' + Math.round(R.aplicacion_ref.viento_min_kt * 1.852) + '–' + Math.round(R.aplicacion_ref.viento_max_kt * 1.852) + ' km/h, temperatura ≤ ' + R.aplicacion_ref.temp_amar + ' °C, humedad ≥ ' + R.aplicacion_ref.hr_amar + ' %, Delta T ' + R.aplicacion_ref.dt_min + '–' + R.aplicacion_ref.dt_amar + ', sin inversión térmica ni lluvia próxima. Valen las del marbete de cada producto.</p>' +
-      '<h2>Horarios alternativos</h2><table><tr><th>Salir entre</th><th>Condición</th><th>Observaciones</th></tr>' + (R.ventanas || []).slice(0, 4).map(function (w) { return '<tr><td>' + t(w.desde) + ' y ' + hhmm(w.hasta) + '</td><td>' + (w.estado === 'verde' ? 'En verde' + (w.verdes_desde && w.verdes_desde !== w.desde ? ' desde ' + hhmm(w.verdes_desde) : '') : 'Con precaución') + '</td><td>' + (w.motivos.length ? (w.estado === 'verde' ? 'En algunos horarios: ' : '') + esc(w.motivos.join(' · ')) : '—') + '</td></tr>'; }).join('') + '</table>' +
-      '<h2>Situación en la pista al emitir</h2><table><tr><th>Viento</th><td>' + dir3(sit.dir) + '° ' + f(sit.viento_kt) + ' kt' + (sit.rafaga_kt ? ' (ráfagas ' + Math.round(sit.rafaga_kt) + ')' : '') + '</td><th>QNH</th><td>' + f(sit.qnh) + ' hPa</td><th>Temp/rocío</th><td>' + f(sit.temp) + '/' + f(sit.rocio) + ' °C</td></tr>' +
+      ((d.plan || {}).estado_al_planificar && d.plan.estado_al_planificar !== S.e ? '<tr><th>Al planificar</th><td colspan="3">' + (TXTP[d.plan.estado_al_planificar] || '') + ' — el pronóstico cambió desde entonces</td></tr>' : '') +
+      (d.mejor && d.mejor.t !== S.salida ? '<tr><th>Mejor horario actual</th><td colspan="3">' + t(d.mejor.t) + ' · ' + (TXTP[d.mejor.e] || '') + '</td></tr>' : '') + '</table>' +
+      '<h2>2. Itinerario y navegación</h2><table><tr><th>Hora</th><th>Tramo</th><th>Curso</th><th>Rumbo corr.</th><th>Distancia</th><th>Vel. suelo</th><th>Viento 120 m</th></tr>' + filas + '</table>' +
+      '<h2>3. Aplicación en cada campo</h2><table><tr><th>Campo</th><th>Horario</th><th>Condición</th><th>Delta T</th><th>Observaciones</th></tr>' + aps + '</table>' +
+      '<p class="peq">Referencia general: viento ' + Math.round((ref.viento_min_kt || 0) * 1.852) + '–' + Math.round((ref.viento_max_kt || 0) * 1.852) + ' km/h, temperatura ≤ ' + ref.temp_amar + ' °C, humedad ≥ ' + ref.hr_amar + ' %, Delta T ' + ref.dt_min + '–' + ref.dt_amar + ', sin inversión térmica ni lluvia próxima. Valen las del marbete de cada producto.</p>' +
+      '<h2>4. Horarios alternativos</h2><table><tr><th>Salir entre</th><th>Condición</th><th>Observaciones</th></tr>' + (d.ventanas || []).map(function (w) { return '<tr><td>' + t(w.desde) + ' y ' + hhmm(w.hasta) + '</td><td>' + (w.estado === 'verde' ? 'En verde' : 'Con precaución') + '</td><td>' + (w.motivos.length ? (w.estado === 'verde' ? 'En algunos horarios: ' : '') + esc(w.motivos.join(' · ')) : '—') + '</td></tr>'; }).join('') + '</table>' +
+      '<h2>5. Situación en la pista al emitir</h2><table><tr><th>Viento</th><td>' + dir3(sit.dir) + '° ' + f(sit.viento_kt) + ' kt' + (sit.rafaga_kt ? ' (ráfagas ' + Math.round(sit.rafaga_kt) + ')' : '') + '</td><th>QNH</th><td>' + f(sit.qnh) + ' hPa</td><th>Temp/rocío</th><td>' + f(sit.temp) + '/' + f(sit.rocio) + ' °C</td></tr>' +
       '<tr><th>Visibilidad</th><td>' + (sit.vis_m == null ? '—' : (sit.vis_m / 1000).toFixed(0) + ' km') + '</td><th>Alt. densidad</th><td>' + f(sit.altitud_densidad_ft) + ' ft</td><th>Fuente viento</th><td>' + esc(sit.fuente_viento || '') + '</td></tr></table>' +
-      '<h2>Partes oficiales cercanos</h2>' + (ofi.length ? ofi.map(function (o) { return '<div><b>' + o.a.icao + ' · ' + esc(o.a.nombre) + '</b> (' + Math.round(o.d) + ' km)<div class="mono">' + esc((o.a.metar || {}).raw || 'Sin METAR reciente') + '</div>' + (o.a.taf ? '<div class="mono">' + esc(o.a.taf) + '</div>' : '') + '</div>'; }).join('') : '<p>Sin partes oficiales disponibles.</p>') +
-      '<h2>Imprevistos y vigilancia</h2><p>' + ((imp.celdas || []).length || (imp.vivo && imp.vivo.rojo.length) ? esc((imp.celdas || []).map(function (c) { return c.texto; }).concat(imp.vivo.rojo).join(' · ')) : 'Sin tormentas ni rayos sobre la ruta al emitir') +
-      '. El plan queda en vigilancia: MetricPoint lo recalcula cada 10 minutos hasta la salida y avisa si aparece un imprevisto (rayos, tormenta que avanza hacia la ruta, cambio del pronóstico).</p>' +
-      ((R.aprendizaje || {}).viento && R.aprendizaje.viento.activo ? '<p class="peq">Pronóstico de viento corregido con lo aprendido en esta zona (×' + R.aprendizaje.viento.viento + ', ' + R.aprendizaje.viento.n + ' comparaciones con la estación cercana).</p>' : '') +
-      '<h2>Respaldo</h2><p class="peq">Huella SHA-256 del plan registrado:</p><div class="mono">' + esc(P.hash || '') + '</div>' +
-      '<p class="peq">Información complementaria para la planificación, elaborada por MetricPoint con el modelo Open-Meteo, estaciones de superficie, rayos GOES-19 GLM y satélite. El parte meteorológico aeronáutico oficial es del SMN. La decisión de vuelo es del piloto al mando.</p>' +
-      '<table style="margin-top:24px"><tr><td style="height:50px;width:50%">Piloto: </td><td>Encargado de vuelo: </td></tr></table></body></html>';
+      '<h2>6. Partes oficiales cercanos</h2>' + ((d.oficiales || []).length ? d.oficiales.map(function (o) { return '<p><b>' + o.icao + ' · ' + esc(o.nombre) + '</b> (' + o.dist_km + ' km)<br><span class="mono">' + esc(o.metar || 'Sin METAR reciente') + '</span>' + (o.taf ? '<br><span class="mono">' + esc(o.taf) + '</span>' : '') + '</p>'; }).join('') : '<p>Sin partes oficiales disponibles.</p>') +
+      '<h2>7. Imprevistos y vigilancia</h2><p>' + (alertas.length ? '<b>Al emitir:</b> ' + esc(alertas.join(' · ')) : 'Sin tormentas ni rayos sobre la ruta al emitir') + '. El plan queda en vigilancia: MetricPoint lo recalcula cada 10 minutos hasta la salida y avisa si aparece un imprevisto (rayos, tormenta que avanza hacia la ruta, cambio del pronóstico).</p>' +
+      '<h2>8. Límites y aprendizaje</h2><p class="peq">Límites usados (' + (av.estandar ? 'referencia genérica: valen los del manual de vuelo' : 'cargados por el usuario') + (av.margen_aprendido ? ', al 90 % por aprendizaje' : '') + '): cruzado ' + f(av.cruzado_max_kt) + ' kt · ráfaga ' + f(av.rafaga_max_kt) + ' kt · cola ' + f(av.cola_max_kt) + ' kt · altitud de densidad ' + f(av.da_max_ft) + ' ft · techo ' + f(av.techo_min_ft) + ' ft · visibilidad ' + f(av.vis_min_km) + ' km.' +
+      (ap.viento && ap.viento.activo ? ' Viento del modelo corregido con lo aprendido en la zona (×' + ap.viento.viento + ', ' + ap.viento.n + ' comparaciones con la estación).' : '') + '</p>' +
+      '<div class="firma"><div><b>Validación profesional</b><br>' + (firma ? esc(firma.nombre) + ' · ' + esc(firma.titulo || '') + ' · Mat. ' + esc(firma.matricula || '') + '<br>' + t(firmadoEn) : 'Pendiente de validación profesional') + '</div>' +
+      '<div class="lineas"><span>Piloto</span><span>Encargado de vuelo</span></div></div>' +
+      '<p class="hash">Huella SHA-256 del documento: ' + esc(hash) + '</p><p class="peq">Huella del plan registrado: ' + esc((d.plan || {}).hash_plan || '') + '<br>Verificación pública: ' + esc(VERIF) + '?verificar=' + esc(codigo) + '</p>' +
+      '<p class="peq">' + esc(d.aviso || '') + ' La decisión de vuelo es del piloto al mando.</p></div>';
   }
 
   // ---------- 4 · MIS VUELOS ----------
@@ -843,7 +895,7 @@
       }
       pintarVuelos(); pintarAlertas(); if (datos) pintarPiloto();
     } catch (e) { }
-    cargarAprendizaje();
+    cargarAprendizaje(); cargarInformes();
   }
   function pintarAlertas() {
     var html = '';
