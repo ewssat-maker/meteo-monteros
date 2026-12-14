@@ -67,6 +67,21 @@
     <div class="nota">Etapa 1 y 2 · ubicación de los sensores simulados y calibración histórica del modelo contra los sensores reales.
       <b>Los sensores simulados son estimaciones del modelo, no mediciones</b>, y por ahora no disparan avisos.</div>
     <h2>Ahora · próximas 48 h</h2><div id="vivo" class="nota">Cargando…</div>
+    <h2>Lluvia extraoficial informada</h2>
+    <div class="nota">Reportes de lluvia que no llegan por los pluviómetros (vecinos, productores, Defensa Civil). El modelo los usa
+      como un pluviómetro más: el 70 % del valor para la media de su subcuenca, sin bajar nunca lo observado. También sirve para el
+      río San Francisco (Catamarca), que entra al Marapa antes de La Madrid. Solo el administrador puede cargarlos.</div>
+    <div id="rep-lista" class="nota"></div>
+    <div id="rep-form" style="display:none;font-size:12px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+        <input id="rep-lat" placeholder="Latitud (-27.7)"><input id="rep-lon" placeholder="Longitud (-65.4)">
+        <input id="rep-mm" placeholder="Milímetros"><input id="rep-nota" placeholder="Fuente / lugar">
+        <label style="font-size:10px;color:#94a3b8">Desde<input id="rep-desde" type="datetime-local"></label>
+        <label style="font-size:10px;color:#94a3b8">Hasta<input id="rep-hasta" type="datetime-local"></label>
+      </div>
+      <button id="rep-mapa" type="button">📍 Elegir el lugar en el mapa</button> <button id="rep-guardar" type="button">Guardar reporte</button>
+      <div id="rep-msj" class="nota"></div>
+    </div>
     <h2>Estado</h2><div class="estado" id="estado">…</div>
     <h2>Puntos de control</h2><div id="puntos" class="nota">Cargando…</div>
     <h2>Verificación en crecidas pasadas</h2><div id="verif" class="nota">Cargando…</div>
@@ -120,7 +135,7 @@
       if (r.status === 403) { velo('<h2>Sin acceso a Cuencas</h2><p>Tu cuenta no tiene habilitado este módulo. Pedile el acceso al administrador de MetricPoint.</p><a href="index.html">‹ Volver al panel</a>'); return; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       $('velo').style.display = 'none';
-      if ((ls.get('metric_email') || '').toLowerCase().indexOf('@') > 0) $('b-recalc').style.display = '';
+      if ((ls.get('metric_email') || '').toLowerCase().indexOf('@') > 0) { $('b-recalc').style.display = ''; $('rep-form').style.display = ''; }
       iniciar();
     } catch (e) {
       velo('<h2>No se pudo verificar el acceso</h2><p>' + esc(e.message) + '. El servidor puede estar iniciando: probá de nuevo en un minuto.</p><button id="rei">Reintentar</button>');
@@ -347,6 +362,44 @@
     html += '<div class="nota">Puntos con pronóstico GEOGloWS: ' + n + ' de ' + j.puntos.length + '.</div>';
     $('gg').innerHTML = html;
   }
+
+  // ---------- reportes de lluvia extraoficiales ----------
+  var eligiendo = false, marcaRep = null;
+  function fechaLocal(iso) { return new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' }); }
+  async function reportes(metodo, cuerpo, q) {
+    var r = await fetch(BACK + '/api/cuencas/lluvia_manual' + (q || ''), { method: metodo || 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, H()), body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    var l = j.reportes || [];
+    $('rep-lista').innerHTML = l.length ? l.map(function (x) {
+      return '• <b>' + x.mm + ' mm</b> (' + x.lat.toFixed(3) + ', ' + x.lon.toFixed(3) + ') del ' + fechaLocal(x.desde) + ' al ' + fechaLocal(x.hasta) +
+        (x.nota ? ' · ' + esc(x.nota) : '') + ' <a href="#" data-borrar="' + x.id + '" style="color:#f87171">borrar</a>';
+    }).join('<br>') : 'Sin reportes cargados.';
+    [].forEach.call(document.querySelectorAll('[data-borrar]'), function (a) {
+      a.onclick = function (ev) { ev.preventDefault(); if (confirm('¿Borrar este reporte?')) reportes('DELETE', null, '?id=' + a.dataset.borrar).catch(function (e) { alert(e.message); }); };
+    });
+  }
+  setTimeout(function () { reportes().catch(function () {}); }, 1500);
+  $('rep-mapa').onclick = function () { eligiendo = true; $('rep-msj').textContent = 'Tocá el lugar en el mapa…'; };
+  var esperaMapa = setInterval(function () {
+    if (!mapa) return;
+    clearInterval(esperaMapa);
+    mapa.on('click', function (e) {
+      if (!eligiendo) return;
+      eligiendo = false;
+      $('rep-lat').value = e.latlng.lat.toFixed(4); $('rep-lon').value = e.latlng.lng.toFixed(4); $('rep-msj').textContent = '';
+      if (marcaRep) marcaRep.remove();
+      marcaRep = L.circleMarker(e.latlng, { radius: 8, color: '#22d3ee', weight: 3 }).addTo(mapa);
+    });
+  }, 1000);
+  $('rep-guardar').onclick = async function () {
+    try {
+      var d = { lat: $('rep-lat').value, lon: $('rep-lon').value, mm: $('rep-mm').value, nota: $('rep-nota').value,
+                desde: $('rep-desde').value + ':00-03:00', hasta: $('rep-hasta').value + ':00-03:00' };
+      await reportes('POST', d);
+      $('rep-msj').textContent = 'Guardado. El modelo se recalcula en el próximo minuto.';
+    } catch (e) { $('rep-msj').textContent = 'No se pudo guardar: ' + e.message; }
+  };
 
   $('b-recalc').onclick = async function () {
     if (!confirm('¿Rehacer la calibración? Tarda varios minutos.')) return;
