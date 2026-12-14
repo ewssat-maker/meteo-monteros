@@ -97,6 +97,43 @@
     <div id="plan-caja" style="display:none"><h2>Plan de vuelo al campo</h2><div id="plan"></div></div>
     <h2>Situación ahora</h2><div id="sit" class="nota">Elegí una pista.</div>
     <h2>Partes oficiales cercanos</h2><div id="ofi" class="nota">Cargando…</div>
+    <h2 style="color:#a78bfa">Partes no oficiales</h2>
+    <div class="nota" style="font-size:11px">Cargados por observadores habilitados. <b>No son partes oficiales</b> y no reemplazan al SMN: se muestran con autor, hora y lugar, vencen solos y se comparan con la estación cercana y los rayos.</div>
+    <div id="nof" class="nota">Cargando…</div>
+    <details id="d-nof" style="display:none"><summary style="color:#a78bfa">📝 Cargar parte no oficial</summary>
+      <div class="form">
+        <div style="display:flex;gap:6px;margin-bottom:6px">
+          <button type="button" class="btn sec" id="nof-m-form" style="flex:1">Formulario simple</button>
+          <button type="button" class="btn sec" id="nof-m-txt" style="flex:1">Texto METAR / TAF</button>
+        </div>
+        <div id="nof-txt" style="display:none">
+          <label>Tipo</label><select id="nof-tipo"><option>METAR</option><option>TAF</option></select>
+          <label>Parte</label><textarea id="nof-raw" rows="3" style="width:100%;padding:6px 8px;border-radius:7px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font:600 12px 'JetBrains Mono',monospace" placeholder="METAR XXXX 141300Z 19005KT 9999 SCT030 26/22 Q1007"></textarea>
+        </div>
+        <div id="nof-form">
+          <div class="grid2">
+            <div><label>Viento desde (°)</label><input id="nf-dir" placeholder="190 o VRB"></div>
+            <div><label>Viento (kt)</label><input id="nf-kt" placeholder="5"></div>
+            <div><label>Ráfaga (kt)</label><input id="nf-raf"></div>
+            <div><label>Visibilidad (km)</label><input id="nf-vis" placeholder="10"></div>
+            <div><label>Nubes</label><select id="nf-nub"><option value="">—</option><option value="despejado">Despejado</option><option value="pocas">Pocas</option><option value="dispersas">Dispersas</option><option value="nublado">Nublado</option><option value="cubierto">Cubierto</option></select></div>
+            <div><label>Base (ft)</label><input id="nf-base" placeholder="3000"></div>
+            <div><label>Temp (°C)</label><input id="nf-t"></div>
+            <div><label>Rocío (°C)</label><input id="nf-td"></div>
+            <div><label>QNH (hPa)</label><input id="nf-q"></div>
+          </div>
+          <label>Fenómeno</label>
+          <select id="nf-fen"><option value="">Ninguno</option><option value="lluvia_debil">Lluvia débil</option><option value="lluvia">Lluvia</option><option value="lluvia_fuerte">Lluvia fuerte</option><option value="llovizna">Llovizna</option><option value="chaparron">Chaparrón</option><option value="tormenta">Tormenta</option><option value="tormenta_lluvia">Tormenta con lluvia</option><option value="granizo">Granizo</option><option value="niebla">Niebla</option><option value="neblina">Neblina</option><option value="humo">Humo</option><option value="polvo">Polvo</option><option value="bruma">Bruma</option></select>
+          <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="nf-cb" style="width:auto;margin:0"> Se ven cumulonimbus (CB)</label>
+        </div>
+        <label>Lugar</label>
+        <div style="display:flex;gap:6px"><input id="nof-lugar" placeholder="Nombre del lugar" style="flex:1"><button type="button" class="btn sec" id="nof-mapa">📍 Mapa</button></div>
+        <div class="nota" id="nof-pos" style="font-size:11px"></div>
+        <label>Firma (cómo te ven los demás)</label><input id="nof-alias" placeholder="Ej.: Obs. Las Lajitas">
+        <button type="button" class="btn" id="nof-enviar" style="background:#a78bfa">Publicar parte no oficial</button>
+        <div class="nota" id="nof-msj"></div>
+      </div>
+    </details>
     <h2>Semáforo y ventanas · 48 h</h2><div id="vent" class="nota"></div>
     <h2>Próximas 48 h (modelo)</h2><div id="horas" class="nota"></div>
     <details id="d-pista"><summary>➕ Agregar / editar mi pista</summary>
@@ -148,6 +185,7 @@
              set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
              del: function (k) { try { localStorage.removeItem(k); } catch (e) { } } };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[<>&"]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]; }); };
+  var capaNof = null, nofPos = null, nofModo = 'form', nofEligiendo = false, nofDatos = null;
   var mapa = null, capa = null, datos = null, sel = ls.get('mp_aereo_pista'), marcaNueva = null, capaPlan = null, plan = null, planHora = 0;
   var COL = { verde: '#22c55e', amarillo: '#facc15', rojo: '#ef4444', noche: '#334155' };
   var TXT = { verde: 'VUELO PERMITIDO', amarillo: 'PRECAUCIÓN', rojo: 'NO VOLAR', noche: 'NOCHE · sin aplicación' };
@@ -227,11 +265,13 @@
       }
       poner(ls.get('mp_mapa_modo') || 'oscuro');
       mapa.on('click', function (e) {
+        if (nofEligiendo) { nofEligiendo = false; ponerPosNof(e.latlng.lat, e.latlng.lng, ''); return; }
         var p = pistaSel();
         var div = document.createElement('div');
         div.innerHTML = '<div style="font-size:11px;color:#475569;margin-bottom:4px">' + e.latlng.lat.toFixed(4) + ', ' + e.latlng.lng.toFixed(4) + '</div>' +
           (p ? '<button class="pop-b" style="background:#f97316;color:#0b1220" data-a="plan">🎯 Plan de vuelo desde ' + esc(p.nombre.replace('Pista ejemplo · ', '')) + '</button>' : '') +
-          '<button class="pop-b" style="background:#0ea5e9;color:#0b1220" data-a="pista">🛬 Ubicar mi pista aquí</button>';
+          '<button class="pop-b" style="background:#0ea5e9;color:#0b1220" data-a="pista">🛬 Ubicar mi pista aquí</button>' +
+          (nofDatos && nofDatos.puede_cargar ? '<button class="pop-b" style="background:#a78bfa;color:#0b1220" data-a="nof">📝 Parte no oficial aquí</button>' : '');
         var pop = L.popup().setLatLng(e.latlng).setContent(div).openOn(mapa);
         div.querySelector('[data-a="pista"]').onclick = function () {
           mapa.closePopup(pop);
@@ -241,6 +281,8 @@
           marcaNueva = L.circleMarker(e.latlng, { radius: 8, color: '#22d3ee', weight: 3, dashArray: '3,3', fillOpacity: 0 }).addTo(mapa);
           $('d-pista').scrollIntoView({ behavior: 'smooth' });
         };
+        var bn = div.querySelector('[data-a="nof"]');
+        if (bn) bn.onclick = function () { mapa.closePopup(pop); ponerPosNof(e.latlng.lat, e.latlng.lng, ''); $('d-nof').open = true; $('d-nof').scrollIntoView({ behavior: 'smooth' }); };
         var b = div.querySelector('[data-a="plan"]');
         if (b) b.onclick = function () { mapa.closePopup(pop); pedirPlan(e.latlng.lat, e.latlng.lng, null); };
       });
@@ -260,7 +302,7 @@
       if (r.status === 401) { ls.del('metric_token'); pedirIngreso('Tu sesión venció. Ingresá de nuevo.'); return; }
       datos = await r.json();
       llenarAviones(); dibujar(); lista(); mostrar();
-      oficiales();
+      oficiales(); noOficiales();
     } catch (e) { $('sit').textContent = 'No se pudo cargar: ' + e.message; }
   }
 
@@ -446,6 +488,85 @@
       datos.campos = (await r.json()).campos || []; P.campo.id = null; dibujar(); dibujarPlan();
     };
   }
+
+  // ---------- partes NO oficiales ----------
+  function ponerPosNof(la, lo, nombre) {
+    nofPos = { lat: la, lon: lo };
+    if (nombre) $('nof-lugar').value = nombre;
+    $('nof-pos').textContent = 'Lugar: ' + la.toFixed(4) + ', ' + lo.toFixed(4);
+  }
+  function modoNof(m) {
+    nofModo = m;
+    $('nof-form').style.display = m === 'form' ? '' : 'none';
+    $('nof-txt').style.display = m === 'txt' ? '' : 'none';
+    $('nof-m-form').style.borderColor = m === 'form' ? '#a78bfa' : '';
+    $('nof-m-txt').style.borderColor = m === 'txt' ? '#a78bfa' : '';
+  }
+  async function noOficiales(metodo, cuerpo, q) {
+    var p = pistaSel();
+    var qs = q || (p ? '?lat=' + p.lat + '&lon=' + p.lon : '');
+    try {
+      var r = await fetch(BACK + '/api/aereo/partes_no_oficiales' + qs, { method: metodo || 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, H()), body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+      var j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      if (metodo === 'POST') return j;
+      nofDatos = j;
+      pintarNof();
+      return j;
+    } catch (e) { if (metodo === 'POST') throw e; $('nof').textContent = 'No se pudieron cargar: ' + e.message; }
+  }
+  function pintarNof() {
+    var j = nofDatos || { partes: [] };
+    $('d-nof').style.display = j.puede_cargar ? '' : 'none';
+    if (!nofPos && pistaSel()) { var p = pistaSel(); ponerPosNof(p.lat, p.lon, p.nombre.replace('Pista ejemplo · ', '')); }
+    var col = { coincide: '#22c55e', no_coincide: '#f59e0b', sin_referencia: '#94a3b8' };
+    var txt = { coincide: 'coincide con datos cercanos', no_coincide: 'no coincide con datos cercanos', sin_referencia: 'sin referencia cercana' };
+    $('nof').innerHTML = (j.partes || []).length ? j.partes.map(function (x) {
+      var c = x.chequeo || {};
+      return '<div class="tarj" style="border:1px dashed #a78bfa;' + (x.atenuado || x.oculto ? 'opacity:.55' : '') + '">' +
+        '<div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline"><b style="color:#c4b5fd">NO OFICIAL · ' + x.tipo + '</b>' +
+        '<span style="font-size:11px;color:#94a3b8">' + horaL(x.emitido) + (x.dist_km != null ? ' · ' + x.dist_km + ' km' : '') + '</span></div>' +
+        '<div style="font-size:11px;color:#cbd5e1">' + esc(x.alias || 'observador') + (x.lugar ? ' · ' + esc(x.lugar) : '') + (x.oculto ? ' · <b style="color:#f87171">OCULTO</b>' : '') + '</div>' +
+        '<div class="met" style="border-color:#4c1d95">' + esc(x.raw) + '</div>' +
+        '<div style="font-size:11px;color:' + (col[c.estado] || '#94a3b8') + '">● ' + (txt[c.estado] || '') + (c.notas && c.notas.length ? ': ' + esc(c.notas.join(' · ')) : '') + '</div>' +
+        (x.mio || j.es_admin ? '<a href="#" data-nof="' + x.id + '" style="font-size:11px;color:#f87171">' + (j.es_admin && !x.mio ? (x.oculto ? 'mostrar' : 'ocultar') : 'borrar') + '</a>' : '') + '</div>';
+    }).join('') : 'No hay partes no oficiales vigentes.';
+    [].forEach.call(document.querySelectorAll('[data-nof]'), function (a) {
+      a.onclick = function (ev) { ev.preventDefault(); noOficiales('DELETE', null, '?id=' + a.dataset.nof).then(function () { noOficiales(); }); };
+    });
+    if (capaNof) capaNof.remove();
+    capaNof = L.layerGroup().addTo(mapa);
+    (j.partes || []).filter(function (x) { return !x.oculto; }).forEach(function (x) {
+      L.marker([x.lat, x.lon], { icon: L.divIcon({ className: '', iconSize: [16, 16], html: '<div style="width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:14px solid #a78bfa;opacity:' + (x.atenuado ? .5 : 1) + '"></div>' }) })
+        .addTo(capaNof).bindTooltip('NO OFICIAL · ' + esc(x.alias || '') + '<br>' + esc(x.raw));
+    });
+  }
+  $('nof-m-form').onclick = function () { modoNof('form'); };
+  $('nof-m-txt').onclick = function () { modoNof('txt'); };
+  $('nof-mapa').onclick = function () { nofEligiendo = true; $('nof-pos').textContent = 'Tocá el lugar en el mapa…'; };
+  $('nof-alias').value = ls.get('mp_aereo_alias') || '';
+  $('nof-enviar').onclick = async function () {
+    if (!nofPos) { $('nof-msj').textContent = 'Elegí el lugar en el mapa.'; return; }
+    var lugar = $('nof-lugar').value.trim();
+    var cuerpo = { lat: nofPos.lat, lon: nofPos.lon, lugar: lugar, alias: $('nof-alias').value.trim(),
+                   lugar_id: lugar.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase() || 'XXXX' };
+    if (nofModo === 'txt') { cuerpo.tipo = $('nof-tipo').value; cuerpo.raw = $('nof-raw').value; }
+    else {
+      cuerpo.tipo = 'METAR';
+      cuerpo.campos = { viento_dir: $('nf-dir').value.trim().toUpperCase() === 'VRB' ? 'VRB' : $('nf-dir').value, viento_kt: $('nf-kt').value, rafaga_kt: $('nf-raf').value,
+        vis_km: $('nf-vis').value, nubes: $('nf-nub').value, base_ft: $('nf-base').value, cb: $('nf-cb').checked,
+        temp: $('nf-t').value, rocio: $('nf-td').value, qnh: $('nf-q').value, fenomenos: $('nf-fen').value ? [$('nf-fen').value] : [] };
+    }
+    ls.set('mp_aereo_alias', cuerpo.alias);
+    $('nof-msj').textContent = 'Publicando…';
+    try {
+      var j = await noOficiales('POST', cuerpo);
+      $('nof-msj').innerHTML = 'Publicado: <span style="font-family:JetBrains Mono,monospace">' + esc(j.raw) + '</span>' + (j.chequeo && j.chequeo.notas && j.chequeo.notas.length ? '<br>' + esc(j.chequeo.notas.join(' · ')) : '');
+      noOficiales(); cargar();
+    } catch (e) { $('nof-msj').textContent = e.message; }
+  };
+  modoNof('form');
+  setInterval(function () { if (mapa) noOficiales(); }, 5 * 60000);
 
   function oficiales() {
     var p = datos.pistas.find(function (x) { return String(x.id) === sel; });
