@@ -48,15 +48,18 @@
     var t = e.temp != null ? '<b style="color:#fca5a5">' + Math.round(e.temp) + '°</b><span style="color:#64748b;font-size:9px"> ahora</span>' : '<span style="color:#64748b">--</span>';
     var ll = '<span style="color:' + ((e.lluvia_dia || 0) > 0 ? '#22d3ee' : '#64748b') + ';margin-left:6px">' + (e.lluvia_dia != null ? e.lluvia_dia.toFixed(1) + ' mm' : '-- mm') + '</span>';
     return '<div style="position:absolute;left:0;top:0;width:max-content;transform:translate(-50%,calc(-100% - 12px));white-space:nowrap;font:600 11px ui-monospace,SFMono-Regular,monospace;' +
-      'background:rgba(7,12,22,.9);border:1px solid #1e3350;border-radius:8px;padding:3px 7px;color:#e2e8f0;box-shadow:0 4px 14px rgba(0,0,0,.4);line-height:1.25">' +
-      '<div style="font:700 9px Inter,system-ui,sans-serif;color:#94a3b8;letter-spacing:.03em;max-width:120px;overflow:hidden;text-overflow:ellipsis">' + esc(e.nombre) + '</div>' + t + ll + '</div>';
+      (e.atrasado ? 'opacity:.75;' : '') + 'background:rgba(7,12,22,.9);border:1px ' + (e.atrasado ? 'dashed #f59e0b' : 'solid #1e3350') + ';border-radius:8px;padding:3px 7px;color:#e2e8f0;box-shadow:0 4px 14px rgba(0,0,0,.4);line-height:1.25">' +
+      '<div style="font:700 9px Inter,system-ui,sans-serif;color:#94a3b8;letter-spacing:.03em;max-width:120px;overflow:hidden;text-overflow:ellipsis">' + esc(e.nombre) + '</div>' + t + ll +
+      (e.atrasado ? '<div style="font:700 8.5px Inter,system-ui,sans-serif;color:#fbbf24">dato atrasado' + (e.edad_min != null ? ' · ' + edadTxt(e.edad_min) : '') + '</div>' : '') + '</div>';
   }
+  function edadTxt(m) { return m < 60 ? 'hace ' + m + ' min' : (m < 2880 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + ' días'); }
   function detalle(e) {
     var h = e.hora ? new Date(e.hora).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'sin hora';
     return '<b>' + esc(e.nombre) + '</b> (DRH, ' + (e.altura_m != null ? Math.round(e.altura_m) + ' m' : '') + ')<br>' +
       'Temperatura: ' + (e.temp != null ? e.temp.toFixed(1) + ' °C' : '--') + '<br>' +
       'Lluvia del día: ' + (e.lluvia_dia != null ? e.lluvia_dia.toFixed(1) + ' mm' : '--') + ' · último intervalo: ' + (e.lluvia_parcial != null ? e.lluvia_parcial.toFixed(1) + ' mm' : '--') + '<br>' +
-      '<span style="color:#94a3b8">' + h + (e.estado === 'enlinea' ? '' : ' · <span style="color:#fbbf24">' + (e.estado === 'desactualizado' ? 'desactualizada' : 'fuera de línea') + '</span>') + '</span>';
+      '<span style="color:#94a3b8">' + h + (e.estado === 'enlinea' ? '' : ' · <span style="color:#fbbf24">' + (e.estado === 'desactualizado' ? 'desactualizada' : 'fuera de línea') + '</span>') + '</span>' +
+      (e.atrasado ? '<br><span style="color:#fbbf24">⚠ Dato atrasado: DRH no responde ahora; es el último valor recibido.</span>' : '');
   }
   // Cada estación: punto + etiqueta. Se muestran solo las que entran sin pisar a otras (más al acercar el mapa),
   // primero las que tienen más lluvia del día.
