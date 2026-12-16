@@ -101,14 +101,14 @@
         </section>
 
         <section id="datos">
-            <h2><span class="num">2</span>Origen, atribución y disponibilidad de los datos</h2>
-            <p>La información base exhibida en la plataforma (telemetría, niveles de cauces, imágenes satelitales y mosaicos de radar) se integra a partir de fuentes públicas abiertas y redes de terceros:</p>
+            <h2><span class="num">2</span>Origen, captura, atribución y disponibilidad de los datos</h2>
+            <p>MetricPoint alimenta su propia base de datos mediante procesos automatizados de ingesta, normalización y almacenamiento de flujos de información pública abierta. Para garantizar la redundancia operativa y el procesamiento de variables en tiempo real, nuestra infraestructura captura registros tanto desde repositorios oficiales directos como a través de plataformas académicas e institucionales de redistribución:</p>
             <ul>
-                <li><strong>Radares meteorológicos:</strong> Sistema Nacional de Radares Meteorológicos (SINARAME – Subsecretaría de Recursos Hídricos de la Nación) y Servicio Meteorológico Nacional (SMN), procesados y servidos vía plataforma WebMet del Observatorio Hidrometeorológico de Córdoba (OHMC).</li>
-                <li><strong>Hidrología y telemetría:</strong> Sistema Nacional de Información Hídrica (SNIH), Instituto Nacional del Agua (INA) y estaciones meteorológicas conectadas a redes abiertas (Weather Underground).</li>
-                <li><strong>Imágenes satelitales:</strong> Administración Nacional Oceánica y Atmosférica de EE. UU. (NOAA / GOES-19).</li>
+                <li><strong>Radares meteorológicos:</strong> Los datos volumétricos, productos derivados y mosaicos provienen de la red nacional del Sistema Nacional de Radares Meteorológicos (SINARAME – Subsecretaría de Recursos Hídricos de la Nación) y del Servicio Meteorológico Nacional (SMN). Nuestra base de datos se nutre de estos registros a través de sus repositorios y visores oficiales, así como mediante los servicios y productos procesados por la plataforma WebMet del Observatorio Hidrometeorológico de Córdoba (OHMC), reconociendo en todo momento la titularidad estatal de origen y el aporte técnico de dicha plataforma intermediaria.</li>
+                <li><strong>Hidrología y telemetría de superficie:</strong> Los niveles hidrométricos, caudales y variables meteorológicas en tierra se recolectan e integran en nuestros servidores a partir de los flujos abiertos del Sistema Nacional de Información Hídrica (SNIH), el Instituto Nacional del Agua (INA) y redes de estaciones meteorológicas automatizadas conectadas mediante interfaces abiertas (como Weather Underground).</li>
+                <li><strong>Imágenes satelitales:</strong> La información multiespectral y de topes nubosos se descarga y procesa desde los repositorios públicos de acceso abierto de la Administración Nacional Oceánica y Atmosférica de EE. UU. (NOAA / satélite GOES-19).</li>
             </ul>
-            <p>MetricPoint actúa únicamente como integrador y visualizador técnico; por lo tanto, no garantiza la continuidad, actualización en tiempo real ni exactitud de los datos de origen, los cuales dependen exclusivamente de la disponibilidad de los servidores externos y de las condiciones de transmisión en campo.</p>
+            <p>MetricPoint actúa únicamente como integrador, normalizador y procesador técnico de estas fuentes públicas; por lo tanto, no garantiza la continuidad, latencia cero ni exactitud absoluta de los datos de origen, los cuales dependen exclusivamente de la disponibilidad de los servidores externos, de las plataformas intermediarias y de las condiciones de transmisión de los sensores en campo.</p>
         </section>
 
         <section id="responsabilidad">
