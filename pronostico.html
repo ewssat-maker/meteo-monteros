@@ -52,8 +52,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:
 .est-ic{background:none;border:0}
 .est{transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;white-space:nowrap;pointer-events:auto}
 .est i{width:9px;height:9px;border-radius:50%;border:2px solid #050a14;box-shadow:0 0 0 1.5px var(--c,#7f94b5);background:#e8f0ff;flex:none}
-.est span{font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000;display:none}
-.zv .est span{display:inline}
+.est span{font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000}
+.est.chica span{display:none}
+#mapa.claro{background:#e5e7eb}
+.fondo{position:absolute;right:10px;top:10px;z-index:700}
+.fondo button{padding:5px 9px;font-size:12px}
 .yo{width:18px;height:18px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 3px #050a14,0 0 0 5px #22d3ee88;position:relative;transform:translate(-50%,-50%)}
 .yo::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid var(--ac);animation:onda 2s ease-out infinite}
 @keyframes onda{from{transform:scale(.3);opacity:1}to{transform:scale(1.6);opacity:0}}
@@ -106,7 +109,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:
     <div class="seg" id="reg"><button data-r="tucuman" class="on">Tucumán</button><button data-r="salta">Salta</button></div>
     <div class="seg" id="var"><button data-v="tmax" class="on"><i class="fa-solid fa-temperature-arrow-up"></i>Máxima</button><button data-v="tmin"><i class="fa-solid fa-temperature-arrow-down"></i>Mínima</button><button data-v="lluvia"><i class="fa-solid fa-cloud-rain"></i>Lluvia</button></div>
    </div>
-   <div class="mapwrap"><div id="mapa"></div><div class="scan on" id="scan"></div>
+   <div class="mapwrap"><div id="mapa"></div><div class="seg fondo" id="fondo"><button data-m="oscuro"><i class="fa-solid fa-moon"></i>Oscuro</button><button data-m="calles"><i class="fa-solid fa-road"></i>Calles</button><button data-m="satelite"><i class="fa-solid fa-earth-americas"></i>Satélite</button></div><div class="scan on" id="scan"></div>
     <div class="hud" id="hud"><b>Cargando la red…</b>Interpolando estaciones</div>
     <div class="ley" id="ley"></div></div>
    <div class="tiempo"><button class="play" id="play" aria-label="Animar los días"><i class="fa-solid fa-play"></i></button><div class="dias4" id="d4"></div></div>
@@ -166,11 +169,32 @@ async function cargarDEM(bb,z){const k=bb.join()+z;if(DEM[k])return DEM[k];
 
 /* ---------- mapa ---------- */
 let MAP,CAPA=null,MARC=L.layerGroup(),YO=null,DATA=null,REG="tucuman",VAR="tmax",DIA=0,PLAY=null,DEMF=null,MALLAS={};
+/* Mismos fondos que el radar (oscuro · calles · satélite); la preferencia se comparte (mp_mapa_modo). */
+const ESRI_LIM="https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+const MODOS={oscuro:{base:["https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:19}],sobre:ESRI_LIM,cr:"Esri · HERE · Garmin"},
+ calles:{base:["https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19}],sobre:null,cr:"© colaboradores de OpenStreetMap"},
+ satelite:{base:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:18}],sobre:ESRI_LIM,cr:"Esri · Maxar"}};
+let FONDO={base:null,sobre:null,m:null};
+function modoGuardado(){let m=null;try{m=localStorage.getItem("mp_mapa_modo")}catch(e){}if(m==="sat")m="satelite";return MODOS[m]?m:"oscuro"}
+function ponerFondo(m){const c=MODOS[m]||MODOS.oscuro;const b=L.tileLayer(c.base[0],Object.assign({attribution:c.cr+" · relieve: Terrain Tiles (AWS)"},c.base[1])).addTo(MAP);b.bringToBack();
+ const so=c.sobre?L.tileLayer(c.sobre,{pane:"etiq",maxZoom:18}).addTo(MAP):null;
+ if(FONDO.base)MAP.removeLayer(FONDO.base);if(FONDO.sobre)MAP.removeLayer(FONDO.sobre);FONDO={base:b,sobre:so,m};
+ $("mapa").classList.toggle("claro",m==="calles");try{localStorage.setItem("mp_mapa_modo",m)}catch(e){}
+ document.querySelectorAll("#fondo button").forEach(x=>x.classList.toggle("on",x.dataset.m===m));pintarLimites()}
+/* Límites provinciales y departamentales (los mismos que usa el mapa de lluvia). */
+let LIM=null,LIMC=L.layerGroup();
+function pintarLimites(){LIMC.clearLayers();if(!LIM)return;const cl=FONDO.m==="calles",cp=cl?"#1e293b":"#f8fafc",cd=cl?"#334155":"#e2e8f0";
+ for(const k of ["tucuman","salta"]){const P=LIM[k];if(!P)continue;
+  (P.deptos||[]).forEach(d=>L.polygon(d,{pane:"lim",color:cd,weight:.8,opacity:cl?.5:.45,fill:false,interactive:false}).addTo(LIMC));
+  L.polygon(P.poli,{pane:"lim",color:cp,weight:2.4,opacity:.9,fill:false,interactive:false}).addTo(LIMC)}}
+function cargarLimites(){fetch(API+"/api/lluvia/provincias").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.tucuman){LIM=j;pintarLimites()}}).catch(()=>{})}
 function iniMapa(){MAP=L.map("mapa",{zoomControl:true,attributionControl:true,preferCanvas:true}).setView([-26.95,-65.35],8);
- L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",{attribution:"© OpenStreetMap · © CARTO · relieve: Terrain Tiles (AWS)",subdomains:"abcd",maxZoom:12}).addTo(MAP);
+ MAP.createPane("lim");MAP.getPane("lim").style.zIndex=640;MAP.getPane("lim").style.pointerEvents="none";
  MAP.createPane("etiq");MAP.getPane("etiq").style.zIndex=650;MAP.getPane("etiq").style.pointerEvents="none";
- L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png",{subdomains:"abcd",pane:"etiq",maxZoom:12,opacity:.85}).addTo(MAP);
- MARC.addTo(MAP);MAP.on("zoomend",()=>$("mapa").classList.toggle("zv",MAP.getZoom()>=8));
+ ponerFondo(modoGuardado());LIMC.addTo(MAP);cargarLimites();
+ document.querySelectorAll("#fondo button").forEach(b=>b.onclick=ev=>{ev.stopPropagation();ponerFondo(b.dataset.m)});
+ L.DomEvent.disableClickPropagation($("fondo"));
+ MARC.addTo(MAP);MAP.on("zoomend",()=>{if(DATA)marcas()});
  MAP.on("click",e=>cercana(e.latlng.lat,e.latlng.lng,"punto elegido en el mapa"))}
 function valor(e,v,d){const p=e.pron&&e.pron[String(d)];return p?p[v]:null}
 function malla(v,d){const k=REG+v+d;if(MALLAS[k])return MALLAS[k];
@@ -194,9 +218,14 @@ function pintar(){if(!DATA)return;const url=malla(VAR,DIA);const bb=DATA.bbox,b=
  else if(vieja){MAP.removeLayer(vieja);CAPA=null}
  marcas();leyenda();hud()}
 function cconf(c){return !c||!c.nivel?"#7f94b5":c.nivel==="alta"?"#34d399":c.nivel==="media"?"#f59e0b":"#f43f5e"}
-function marcas(){MARC.clearLayers();for(const e of DATA.estaciones){const v=valor(e,VAR,DIA);if(v==null)continue;
+/* Con zoom alejado se muestra una estación por celda (la más confiable); al acercar aparecen todas. */
+function rango(e){const c=e.confiabilidad;return (c&&c.nivel?{alta:3,media:2,baja:1}[c.nivel]:0)*1000+(c&&c.n||0)}
+function visibles(){const z=MAP.getZoom(),celda=z>=11?0:z>=10?34:z>=9?46:z>=8?58:70;const ests=DATA.estaciones.filter(e=>valor(e,VAR,DIA)!=null);
+ if(!celda)return ests;const ocup=new Set(),sal=[];
+ for(const e of ests.slice().sort((a,b)=>rango(b)-rango(a))){const p=MAP.project([e.lat,e.lon],z),k=Math.floor(p.x/celda)+"_"+Math.floor(p.y/celda);if(ocup.has(k))continue;ocup.add(k);sal.push(e)}return sal}
+function marcas(){MARC.clearLayers();const chica=MAP.getZoom()<8;for(const e of visibles()){const v=valor(e,VAR,DIA);if(v==null)continue;
  const t=VAR==="lluvia"?f1(v)+" mm":f0(v)+"°";
- const m=L.marker([e.lat,e.lon],{icon:L.divIcon({className:"est-ic",html:`<div class="est" style="--c:${cconf(e.confiabilidad)}"><i></i><span>${t}</span></div>`,iconSize:[0,0]})});
+ const m=L.marker([e.lat,e.lon],{icon:L.divIcon({className:"est-ic",html:`<div class="est${chica?" chica":""}" style="--c:${cconf(e.confiabilidad)}"><i></i><span>${t}</span></div>`,iconSize:[0,0]})});
  const c=e.confiabilidad,o=e.obs_ayer;
  m.bindTooltip(`<b>${esc(e.nombre)}</b><br>${ESC[VAR].t}: <b>${t}</b>${c&&c.mae_tmax!=null?`<br>Error medio a 24 h: ±${f1((c.mae_tmax+c.mae_tmin)/2)} °C (${c.n} días)`:"<br>Confiabilidad: sin historial suficiente"}${o&&VAR!=="lluvia"&&o[VAR]!=null?`<br>Ayer medido: ${f1(o[VAR])} °C`:""}${o&&VAR==="lluvia"&&o.lluvia!=null?`<br>Ayer medido: ${f1(o.lluvia)} mm`:""}`,{className:"tip",direction:"top",offset:[0,-8]});
  m.on("click",ev=>{L.DomEvent.stopPropagation(ev);cercana(e.lat,e.lon,"estación "+e.nombre)});MARC.addLayer(m)}}
