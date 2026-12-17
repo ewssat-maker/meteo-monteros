@@ -54,6 +54,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:
 .est i{width:9px;height:9px;border-radius:50%;border:2px solid #050a14;box-shadow:0 0 0 1.5px var(--c,#7f94b5);background:#e8f0ff;flex:none}
 .est span{font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000}
 .est.chica span{display:none}
+.est.sc i{background:transparent}.est.sc span{opacity:.7}
 #mapa.claro{background:#e5e7eb}
 .fondo{position:absolute;right:10px;top:10px;z-index:700}
 .fondo button{padding:5px 9px;font-size:12px}
@@ -188,7 +189,8 @@ function pintarLimites(){LIMC.clearLayers();if(!LIM)return;const cl=FONDO.m==="c
   (P.deptos||[]).forEach(d=>L.polygon(d,{pane:"lim",color:cd,weight:.8,opacity:cl?.5:.45,fill:false,interactive:false}).addTo(LIMC));
   L.polygon(P.poli,{pane:"lim",color:cp,weight:2.4,opacity:.9,fill:false,interactive:false}).addTo(LIMC)}}
 function cargarLimites(){fetch(API+"/api/lluvia/provincias").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.tucuman){LIM=j;pintarLimites()}}).catch(()=>{})}
-function iniMapa(){MAP=L.map("mapa",{zoomControl:true,attributionControl:true,preferCanvas:true}).setView([-26.95,-65.35],8);
+function iniMapa(){MAP=L.map("mapa",{zoomControl:false,attributionControl:true,preferCanvas:true}).setView([-26.95,-65.35],8);
+ L.control.zoom({position:"bottomleft"}).addTo(MAP);
  MAP.createPane("lim");MAP.getPane("lim").style.zIndex=640;MAP.getPane("lim").style.pointerEvents="none";
  MAP.createPane("etiq");MAP.getPane("etiq").style.zIndex=650;MAP.getPane("etiq").style.pointerEvents="none";
  ponerFondo(modoGuardado());LIMC.addTo(MAP);cargarLimites();
@@ -196,19 +198,26 @@ function iniMapa(){MAP=L.map("mapa",{zoomControl:true,attributionControl:true,pr
  L.DomEvent.disableClickPropagation($("fondo"));
  MARC.addTo(MAP);MAP.on("zoomend",()=>{if(DATA)marcas()});
  MAP.on("click",e=>cercana(e.latlng.lat,e.latlng.lng,"punto elegido en el mapa"))}
+function esc_(v){if(v==="lluvia"||!DATA)return ESC[v];DATA._esc=DATA._esc||{};if(DATA._esc[v])return DATA._esc[v];
+ const E=ESC[v],vs=[];DATA.estaciones.forEach(e=>{for(let d=0;d<DATA.dias.length;d++){const x=valor(e,v,d);if(x!=null)vs.push(x)}});
+ if(vs.length<5)return E;vs.sort((a,b)=>a-b);const q=k=>vs[Math.min(vs.length-1,Math.max(0,Math.round(k*(vs.length-1))))];
+ const lo=Math.floor(q(.02)-4),hi=Math.ceil(q(.98)+1),f=x=>lo+(x-E.min)/(E.max-E.min)*(hi-lo);
+ return DATA._esc[v]=Object.assign({},E,{min:lo,max:hi,st:E.st.map(s=>[f(s[0]),s[1]])})}
+function usadas(v,d){const todas=DATA.estaciones.filter(e=>valor(e,v,d)!=null),corr=todas.filter(e=>{const p=e.pron[String(d)];return p&&p.corregido});
+ return corr.length>=6?{lista:corr,solo:true,n:todas.length}:{lista:todas,solo:false,n:todas.length}}
 function valor(e,v,d){const p=e.pron&&e.pron[String(d)];return p?p[v]:null}
 function malla(v,d){const k=REG+v+d;if(MALLAS[k])return MALLAS[k];
- const bb=DATA.bbox,E=ESC[v],pts=DATA.estaciones.map(e=>({la:e.lat,lo:e.lon,v:valor(e,v,d),z:e._z})).filter(p=>p.v!=null);
+ const bb=DATA.bbox,E=esc_(v),pts=usadas(v,d).lista.map(e=>({la:e.lat,lo:e.lon,v:valor(e,v,d),z:e._z}));
  if(pts.length<3)return null;const tmp=v!=="lluvia",LAP=0.0065;
  pts.forEach(p=>{p.w=tmp&&p.z!=null?p.v+LAP*p.z:p.v});
- const W=260,yN=lat2y(bb[2],0),yS=lat2y(bb[0],0),H=Math.round(W*(yS-yN)/((bb[3]-bb[1])/360));
+ const W=340,yN=lat2y(bb[2],0),yS=lat2y(bb[0],0),H=Math.round(W*(yS-yN)/((bb[3]-bb[1])/360));
  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const cx=cv.getContext("2d"),img=cx.createImageData(W,H),D=img.data;
  const cosl=Math.cos((bb[0]+bb[2])/2*Math.PI/180);
  for(let j=0;j<H;j++){const yy=yN+(yS-yN)*(j+.5)/H,lat=Math.atan(Math.sinh(Math.PI*(1-2*yy)))*180/Math.PI;
   for(let i=0;i<W;i++){const lon=bb[1]+(bb[3]-bb[1])*(i+.5)/W;let sw=0,sv=0,dmin=1e9;
    for(const p of pts){const dx=(lon-p.lo)*cosl,dy=lat-p.la,d2=dx*dx+dy*dy+1e-6;if(d2<dmin)dmin=d2;const w=1/(d2*d2);sw+=w;sv+=w*p.w}
    let x=sv/sw;let z=null;if(tmp&&DEMF){z=DEMF(lat,lon);if(z!=null)x-=LAP*z}
-   const dk=Math.sqrt(dmin)*111,a=dk<35?1:dk>80?0:(80-dk)/45,c=color(x,E),o=(j*W+i)*4;
+   const a=1,c=color(x,E),o=(j*W+i)*4;
    let al=v==="lluvia"?Math.min(1,Math.max(0,(x-0.3)/3)):1;
    D[o]=c[0];D[o+1]=c[1];D[o+2]=c[2];D[o+3]=Math.round(205*a*al)}}
  cx.putImageData(img,0,0);return MALLAS[k]=cv.toDataURL()}
@@ -225,15 +234,17 @@ function visibles(){const z=MAP.getZoom(),celda=z>=11?0:z>=10?34:z>=9?46:z>=8?58
  for(const e of ests.slice().sort((a,b)=>rango(b)-rango(a))){const p=MAP.project([e.lat,e.lon],z),k=Math.floor(p.x/celda)+"_"+Math.floor(p.y/celda);if(ocup.has(k))continue;ocup.add(k);sal.push(e)}return sal}
 function marcas(){MARC.clearLayers();const chica=MAP.getZoom()<8;for(const e of visibles()){const v=valor(e,VAR,DIA);if(v==null)continue;
  const t=VAR==="lluvia"?f1(v)+" mm":f0(v)+"°";
- const m=L.marker([e.lat,e.lon],{icon:L.divIcon({className:"est-ic",html:`<div class="est${chica?" chica":""}" style="--c:${cconf(e.confiabilidad)}"><i></i><span>${t}</span></div>`,iconSize:[0,0]})});
+ const m=L.marker([e.lat,e.lon],{icon:L.divIcon({className:"est-ic",html:`<div class="est${chica?" chica":""}${e.pron&&e.pron[String(DIA)]&&!e.pron[String(DIA)].corregido?" sc":""}" style="--c:${cconf(e.confiabilidad)}"><i></i><span>${t}</span></div>`,iconSize:[0,0]})});
  const c=e.confiabilidad,o=e.obs_ayer;
- m.bindTooltip(`<b>${esc(e.nombre)}</b><br>${ESC[VAR].t}: <b>${t}</b>${c&&c.mae_tmax!=null?`<br>Error medio a 24 h: ±${f1((c.mae_tmax+c.mae_tmin)/2)} °C (${c.n} días)`:"<br>Confiabilidad: sin historial suficiente"}${o&&VAR!=="lluvia"&&o[VAR]!=null?`<br>Ayer medido: ${f1(o[VAR])} °C`:""}${o&&VAR==="lluvia"&&o.lluvia!=null?`<br>Ayer medido: ${f1(o.lluvia)} mm`:""}`,{className:"tip",direction:"top",offset:[0,-8]});
+ const pc=e.pron&&e.pron[String(DIA)];m.bindTooltip(`<b>${esc(e.nombre)}</b><br>${ESC[VAR].t}: <b>${t}</b>${pc&&!pc.corregido?" <span style=\"color:#9fb0c8\">(sin corregir; no entra en el mapa)</span>":""}${c&&c.mae_tmax!=null?`<br>Error medio a 24 h: ±${f1((c.mae_tmax+c.mae_tmin)/2)} °C (${c.n} días)`:"<br>Confiabilidad: sin historial suficiente"}${o&&VAR!=="lluvia"&&o[VAR]!=null?`<br>Ayer medido: ${f1(o[VAR])} °C`:""}${o&&VAR==="lluvia"&&o.lluvia!=null?`<br>Ayer medido: ${f1(o.lluvia)} mm`:""}`,{className:"tip",direction:"top",offset:[0,-8]});
  m.on("click",ev=>{L.DomEvent.stopPropagation(ev);cercana(e.lat,e.lon,"estación "+e.nombre)});MARC.addLayer(m)}}
-function leyenda(){const E=ESC[VAR],g=E.st.map(s=>`${s[1]} ${(s[0]-E.min)/(E.max-E.min)*100}%`).join(",");
+function leyenda(){const E=esc_(VAR),g=E.st.map(s=>`${s[1]} ${(s[0]-E.min)/(E.max-E.min)*100}%`).join(",");
  $("ley").innerHTML=`<div class="tt">${E.t} (${E.u})</div><div class="gr" style="background:linear-gradient(90deg,${g})"></div><div class="ticks"><span>${E.min}</span><span>${Math.round((E.min+E.max)/2)}</span><span>${E.max}${VAR==="lluvia"?"+":""}</span></div><div class="tt" style="margin:6px 0 0"><span style="color:#34d399">●</span> alta <span style="color:#f59e0b">●</span> media <span style="color:#f43f5e">●</span> baja confiabilidad</div>`}
-function hud(){const vs=DATA.estaciones.map(e=>valor(e,VAR,DIA)).filter(v=>v!=null);if(!vs.length){$("hud").innerHTML="<b>Sin datos</b>para este día";return}
- const mx=Math.max(...vs),mn=Math.min(...vs),e1=DATA.estaciones.find(e=>valor(e,VAR,DIA)===mx);
- $("hud").innerHTML=`<b>${esc(DATA.nombre)} · ${dlar(DATA.dias[DIA])}</b>${VAR==="lluvia"?`Máximo esperado ${f1(mx)} mm`:`De ${f0(mn)}° a ${f0(mx)}°`} · ${vs.length} estaciones${e1?`<br>Extremo: ${esc(e1.nombre)}`:""}`}
+function media(v,d){const vs=DATA.estaciones.map(e=>valor(e,v,d)).filter(x=>x!=null);return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null}
+function hud(){const U=usadas(VAR,DIA),vs=U.lista.map(e=>valor(e,VAR,DIA));if(!vs.length){$("hud").innerHTML="<b>Sin datos</b>para este día";return}
+ const mx=Math.max(...vs),mn=Math.min(...vs),e1=U.lista.find(e=>valor(e,VAR,DIA)===mx),m=media(VAR,DIA),m0=media(VAR,0);
+ const dif=DIA>0&&m!=null&&m0!=null?m-m0:null,dt=dif==null?"":VAR==="lluvia"?"":` · <span style="color:${dif>0.4?"#fb923c":dif<-0.4?"#38bdf8":"#9fb0c8"}">${dif>0?"+":""}${f1(dif)}° vs hoy</span>`;
+ $("hud").innerHTML=`<b>${esc(DATA.nombre)} · ${dlar(DATA.dias[DIA])}</b>${VAR==="lluvia"?`Máximo esperado ${f1(mx)} mm`:`De ${f0(mn)}° a ${f0(mx)}° · media ${f1(m)}°`}${dt}<br>${U.solo?`${U.lista.length} estaciones con pronóstico corregido`:`${U.n} estaciones (aún sin corrección suficiente)`}${e1?`<br>Extremo: ${esc(e1.nombre)}`:""}`}
 function diasUI(){$("d4").innerHTML=DATA.dias.map((f,i)=>`<button data-d="${i}" class="${i===DIA?"on":""}">${i===0?"Hoy":i===1?"Mañana":dcor(f)}<span class="pb"></span></button>`).join("");
  $("d4").querySelectorAll("button").forEach(b=>b.onclick=()=>{parar();DIA=+b.dataset.d;diasUI();pintar()})}
 function parar(){if(PLAY){clearInterval(PLAY);PLAY=null;$("play").classList.remove("on");$("play").innerHTML='<i class="fa-solid fa-play"></i>'}}
@@ -244,6 +255,8 @@ document.querySelectorAll("#var button").forEach(b=>b.onclick=()=>{document.quer
 async function cargarRegion(){parar();$("scan").classList.add("on");$("hud").innerHTML="<b>Consultando la red…</b>Pronóstico corregido de cada estación";
  try{DATA=await api("/api/pronostico/mapa?region="+REG)}catch(e){$("hud").innerHTML="<b>No se pudo cargar</b>"+esc(e.message);$("scan").classList.remove("on");return}
  MAP.flyTo(DATA.centro,DATA.zoom,{duration:1.1});DIA=0;MALLAS={};
+ {const b=DATA.bbox.slice();DATA.estaciones.forEach(e=>{if(e.pron){b[0]=Math.min(b[0],e.lat);b[1]=Math.min(b[1],e.lon);b[2]=Math.max(b[2],e.lat);b[3]=Math.max(b[3],e.lon)}});
+  DATA.bbox=[b[0]-.6,b[1]-.6,b[2]+.6,b[3]+.6]}
  $("hud").innerHTML="<b>Modelando el relieve…</b>Corrección por altura";
  DEMF=await cargarDEM(DATA.bbox,REG==="salta"?7:8);
  DATA.estaciones.forEach(e=>{e._z=DEMF?DEMF(e.lat,e.lon):null});
