@@ -30,7 +30,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:
 .seg button{border:0;background:transparent;color:var(--mu);padding:6px 12px;border-radius:9px;font-size:13px;font-weight:600;transition:.2s}
 .seg button.on{background:linear-gradient(135deg,#22d3ee26,#818cf826);color:var(--tx);box-shadow:inset 0 0 0 1px #22d3ee66}
 .seg button i{margin-right:6px}
-#mapa{height:min(62vh,560px);min-height:380px;border-radius:12px;border:1px solid var(--ln);background:#03070e}
+#mapa{height:min(80vh,780px);min-height:460px;border-radius:12px;border:1px solid var(--ln);background:#03070e}
 .leaflet-container{font:inherit;background:#03070e}
 .mapwrap{position:relative}
 .scan{position:absolute;inset:0;pointer-events:none;border-radius:12px;overflow:hidden;z-index:500;opacity:0;transition:opacity .4s}
@@ -57,6 +57,13 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:
 .est.sc i{background:transparent}.est.sc span{opacity:.7}
 #mapa.claro{background:#e5e7eb}
 .fondo{position:absolute;right:10px;top:10px;z-index:700}
+.varm{position:absolute;right:10px;top:52px;z-index:700;background:#050a14d9;backdrop-filter:blur(6px)}
+.varm button{padding:5px 9px;font-size:12px}
+@media(max-width:640px){.fondo,.varm{left:10px;right:auto}.hud{top:96px!important;max-width:calc(100% - 20px)}.leaflet-control-zoom{display:none}}
+.ticks.dsc{display:flex}.ticks.dsc span{flex:1;text-align:center;font-size:9px}
+.leaflet-control-attribution{font-size:8px!important;line-height:1.3!important;padding:0 4px!important;background:#050a14b3!important;color:#7f94b5!important}
+.leaflet-control-attribution a{color:#7f94b5!important}
+.claro .leaflet-control-attribution{background:#ffffffb3!important;color:#475569!important}
 .fondo button{padding:5px 9px;font-size:12px}
 .yo{width:18px;height:18px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 3px #050a14,0 0 0 5px #22d3ee88;position:relative;transform:translate(-50%,-50%)}
 .yo::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid var(--ac);animation:onda 2s ease-out infinite}
@@ -108,9 +115,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:
   <section class="panel">
    <div class="barra">
     <div class="seg" id="reg"><button data-r="tucuman" class="on">Tucumán</button><button data-r="salta">Salta</button></div>
-    <div class="seg" id="var"><button data-v="tmax" class="on"><i class="fa-solid fa-temperature-arrow-up"></i>Máxima</button><button data-v="tmin"><i class="fa-solid fa-temperature-arrow-down"></i>Mínima</button><button data-v="lluvia"><i class="fa-solid fa-cloud-rain"></i>Lluvia</button></div>
+    
    </div>
-   <div class="mapwrap"><div id="mapa"></div><div class="seg fondo" id="fondo"><button data-m="oscuro"><i class="fa-solid fa-moon"></i>Oscuro</button><button data-m="calles"><i class="fa-solid fa-road"></i>Calles</button><button data-m="satelite"><i class="fa-solid fa-earth-americas"></i>Satélite</button></div><div class="scan on" id="scan"></div>
+   <div class="mapwrap"><div id="mapa"></div><div class="seg varm" id="var"><button data-v="tmax" class="on"><i class="fa-solid fa-temperature-arrow-up"></i>Máxima</button><button data-v="tmin"><i class="fa-solid fa-temperature-arrow-down"></i>Mínima</button><button data-v="lluvia"><i class="fa-solid fa-cloud-rain"></i>Lluvia</button></div><div class="seg fondo" id="fondo"><button data-m="oscuro"><i class="fa-solid fa-moon"></i>Oscuro</button><button data-m="calles"><i class="fa-solid fa-road"></i>Calles</button><button data-m="satelite"><i class="fa-solid fa-earth-americas"></i>Satélite</button></div><div class="scan on" id="scan"></div>
     <div class="hud" id="hud"><b>Cargando la red…</b>Interpolando estaciones</div>
     <div class="ley" id="ley"></div></div>
    <div class="tiempo"><button class="play" id="play" aria-label="Animar los días"><i class="fa-solid fa-play"></i></button><div class="dias4" id="d4"></div></div>
@@ -152,9 +159,9 @@ function mostrar(){$("login").classList.toggle("hid",!!TOK);$("app").classList.t
 const ESC={
  tmax:{min:0,max:42,u:"°C",t:"Temperatura máxima",st:[[0,"#2b3f9e"],[6,"#2f6fd6"],[12,"#26a7d8"],[17,"#2fcfae"],[21,"#8fe06a"],[25,"#e7e14a"],[29,"#f7b03c"],[33,"#f2742e"],[37,"#e03a2c"],[42,"#9d1240"]]},
  tmin:{min:-6,max:28,u:"°C",t:"Temperatura mínima",st:[[-6,"#6b21a8"],[-2,"#3b3fb6"],[2,"#2f6fd6"],[6,"#26a7d8"],[10,"#2fcfae"],[14,"#8fe06a"],[18,"#e7e14a"],[22,"#f7b03c"],[28,"#e03a2c"]]},
- lluvia:{min:0,max:60,u:"mm",t:"Lluvia del día",st:[[0,"#0b1a2e"],[1,"#7dd3fc"],[5,"#38bdf8"],[10,"#2563eb"],[20,"#7c3aed"],[35,"#db2777"],[60,"#f43f5e"]]}};
+ lluvia:{min:0,max:100,u:"mm",t:"Lluvia del día",disc:true,niv:[0.2,1,2,5,10,15,20,30,50,75,100],col:["#bfe3f5","#7ec4ea","#3f9fdc","#2a6fc0","#2fa36b","#9acd32","#f2d541","#f29b30","#e0501f","#b1202a","#7a1a7a"],st:[[0,"#bfe3f5"],[100,"#7a1a7a"]]}};
 const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-function color(v,e){const s=e.st;if(v<=s[0][0])return hex(s[0][1]);for(let i=1;i<s.length;i++){if(v<=s[i][0]){const a=s[i-1],b=s[i],k=(v-a[0])/(b[0]-a[0]),A=hex(a[1]),B=hex(b[1]);return A.map((x,j)=>x+(B[j]-x)*k)}}return hex(s[s.length-1][1])}
+function color(v,e){if(e.disc){let c=null;for(let i=0;i<e.niv.length;i++)if(v>=e.niv[i])c=e.col[i];return c?hex(c):null}const s=e.st;if(v<=s[0][0])return hex(s[0][1]);for(let i=1;i<s.length;i++){if(v<=s[i][0]){const a=s[i-1],b=s[i],k=(v-a[0])/(b[0]-a[0]),A=hex(a[1]),B=hex(b[1]);return A.map((x,j)=>x+(B[j]-x)*k)}}return hex(s[s.length-1][1])}
 
 /* ---------- relieve (terrain tiles abiertos, formato terrarium) ---------- */
 const DEM={};
@@ -189,13 +196,13 @@ function pintarLimites(){LIMC.clearLayers();if(!LIM)return;const cl=FONDO.m==="c
   (P.deptos||[]).forEach(d=>L.polygon(d,{pane:"lim",color:cd,weight:.8,opacity:cl?.5:.45,fill:false,interactive:false}).addTo(LIMC));
   L.polygon(P.poli,{pane:"lim",color:cp,weight:2.4,opacity:.9,fill:false,interactive:false}).addTo(LIMC)}}
 function cargarLimites(){fetch(API+"/api/lluvia/provincias").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.tucuman){LIM=j;pintarLimites()}}).catch(()=>{})}
-function iniMapa(){MAP=L.map("mapa",{zoomControl:false,attributionControl:true,preferCanvas:true}).setView([-26.95,-65.35],8);
+function iniMapa(){MAP=L.map("mapa",{zoomControl:false,dragging:!L.Browser.mobile,tap:false,attributionControl:true,preferCanvas:true}).setView([-26.95,-65.35],8);
  L.control.zoom({position:"bottomleft"}).addTo(MAP);
  MAP.createPane("lim");MAP.getPane("lim").style.zIndex=640;MAP.getPane("lim").style.pointerEvents="none";
  MAP.createPane("etiq");MAP.getPane("etiq").style.zIndex=650;MAP.getPane("etiq").style.pointerEvents="none";
  ponerFondo(modoGuardado());LIMC.addTo(MAP);cargarLimites();
  document.querySelectorAll("#fondo button").forEach(b=>b.onclick=ev=>{ev.stopPropagation();ponerFondo(b.dataset.m)});
- L.DomEvent.disableClickPropagation($("fondo"));
+ L.DomEvent.disableClickPropagation($("fondo"));L.DomEvent.disableClickPropagation($("var"));
  MARC.addTo(MAP);MAP.on("zoomend",()=>{if(DATA)marcas()});
  MAP.on("click",e=>cercana(e.latlng.lat,e.latlng.lng,"punto elegido en el mapa"))}
 function esc_(v){if(v==="lluvia"||!DATA)return ESC[v];DATA._esc=DATA._esc||{};if(DATA._esc[v])return DATA._esc[v];
@@ -218,7 +225,7 @@ function malla(v,d){const k=REG+v+d;if(MALLAS[k])return MALLAS[k];
    for(const p of pts){const dx=(lon-p.lo)*cosl,dy=lat-p.la,d2=dx*dx+dy*dy+1e-6;if(d2<dmin)dmin=d2;const w=1/(d2*d2);sw+=w;sv+=w*p.w}
    let x=sv/sw;let z=null;if(tmp&&DEMF){z=DEMF(lat,lon);if(z!=null)x-=LAP*z}
    const a=1,c=color(x,E),o=(j*W+i)*4;
-   let al=v==="lluvia"?Math.min(1,Math.max(0,(x-0.3)/3)):1;
+   let al=1;if(!c){D[o+3]=0;continue}
    D[o]=c[0];D[o+1]=c[1];D[o+2]=c[2];D[o+3]=Math.round(205*a*al)}}
  cx.putImageData(img,0,0);return MALLAS[k]=cv.toDataURL()}
 function pintar(){if(!DATA)return;const url=malla(VAR,DIA);const bb=DATA.bbox,b=[[bb[0],bb[1]],[bb[2],bb[3]]];
@@ -238,8 +245,10 @@ function marcas(){MARC.clearLayers();const chica=MAP.getZoom()<8;for(const e of 
  const c=e.confiabilidad,o=e.obs_ayer;
  const pc=e.pron&&e.pron[String(DIA)];m.bindTooltip(`<b>${esc(e.nombre)}</b><br>${ESC[VAR].t}: <b>${t}</b>${pc&&!pc.corregido?" <span style=\"color:#9fb0c8\">(sin corregir; no entra en el mapa)</span>":""}${c&&c.mae_tmax!=null?`<br>Error medio a 24 h: ±${f1((c.mae_tmax+c.mae_tmin)/2)} °C (${c.n} días)`:"<br>Confiabilidad: sin historial suficiente"}${o&&VAR!=="lluvia"&&o[VAR]!=null?`<br>Ayer medido: ${f1(o[VAR])} °C`:""}${o&&VAR==="lluvia"&&o.lluvia!=null?`<br>Ayer medido: ${f1(o.lluvia)} mm`:""}`,{className:"tip",direction:"top",offset:[0,-8]});
  m.on("click",ev=>{L.DomEvent.stopPropagation(ev);cercana(e.lat,e.lon,"estación "+e.nombre)});MARC.addLayer(m)}}
-function leyenda(){const E=esc_(VAR),g=E.st.map(s=>`${s[1]} ${(s[0]-E.min)/(E.max-E.min)*100}%`).join(",");
- $("ley").innerHTML=`<div class="tt">${E.t} (${E.u})</div><div class="gr" style="background:linear-gradient(90deg,${g})"></div><div class="ticks"><span>${E.min}</span><span>${Math.round((E.min+E.max)/2)}</span><span>${E.max}${VAR==="lluvia"?"+":""}</span></div><div class="tt" style="margin:6px 0 0"><span style="color:#34d399">●</span> alta <span style="color:#f59e0b">●</span> media <span style="color:#f43f5e">●</span> baja confiabilidad</div>`}
+function leyenda(){const E=esc_(VAR),pie=`<div class="tt" style="margin:6px 0 0"><span style="color:#34d399">●</span> alta <span style="color:#f59e0b">●</span> media <span style="color:#f43f5e">●</span> baja confiabilidad</div>`;
+ if(E.disc){$("ley").innerHTML=`<div class="tt">${E.t} (${E.u})</div><div class="gr" style="display:flex">${E.col.map(c=>`<i style="flex:1;background:${c}"></i>`).join("")}</div><div class="ticks dsc">${E.niv.map(n=>`<span>${n}</span>`).join("")}</div>`+pie;return}
+ const g=E.st.map(s=>`${s[1]} ${(s[0]-E.min)/(E.max-E.min)*100}%`).join(",");
+ $("ley").innerHTML=`<div class="tt">${E.t} (${E.u})</div><div class="gr" style="background:linear-gradient(90deg,${g})"></div><div class="ticks"><span>${E.min}</span><span>${Math.round((E.min+E.max)/2)}</span><span>${E.max}</span></div>`+pie}
 function media(v,d){const vs=DATA.estaciones.map(e=>valor(e,v,d)).filter(x=>x!=null);return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null}
 function hud(){const U=usadas(VAR,DIA),vs=U.lista.map(e=>valor(e,VAR,DIA));if(!vs.length){$("hud").innerHTML="<b>Sin datos</b>para este día";return}
  const mx=Math.max(...vs),mn=Math.min(...vs),e1=U.lista.find(e=>valor(e,VAR,DIA)===mx),m=media(VAR,DIA),m0=media(VAR,0);
