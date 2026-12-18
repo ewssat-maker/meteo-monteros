@@ -1636,10 +1636,9 @@
             if (SAT.pidiendo || (SAT.capa && Date.now() - SAT.t < 5 * 60000)) return;
             SAT.pidiendo = true;
             try {
-                const c = s => { const x = radarSitio(s); return x ? `${x.lat.toFixed(3)},${x.lon.toFixed(3)},${Math.round(x.km)}` : null; };
-                const inc = caidos.map(c).filter(Boolean).join(';');
-                const exc = Object.keys(RADARES).filter(k => RADARES[k].activo && !radarCaido(k)).map(c).filter(Boolean).join(';');
-                const r = await fetch(`https://metricmoisture-backend.onrender.com/api/satlluvia?incluir=${encodeURIComponent(inc)}&excluir=${encodeURIComponent(exc)}`);
+                // Todo el NOA (caja completa del servidor): sin recortar por la zona caída ni excluir los radares que funcionan,
+                // así la estimación sigue hacia Salta y Jujuy aunque Las Lajitas (RMA20) esté activo.
+                const r = await fetch('https://metricmoisture-backend.onrender.com/api/satlluvia');
                 const d = await r.json();
                 if (!r.ok || !d.png) throw new Error(d.error || 'HTTP ' + r.status);
                 if (!Object.keys(SIN_RADAR).length) return;
@@ -1655,7 +1654,7 @@
             const d = SAT.info; if (!d) return '';
             const h = new Date(d.hora).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
             const cal = d.calibracion && d.calibracion.n >= 5 ? `, calibrada con ${d.calibracion.n} pluviómetros` : ', todavía sin calibrar con pluviómetros';
-            return ` Dentro del área gris se muestra una ESTIMACIÓN SATELITAL de lluvia (GOES-19 infrarrojo + rayos${cal}; imagen de las ${h}): ` +
+            return ` En todo el NOA se muestra una ESTIMACIÓN SATELITAL de lluvia (GOES-19 infrarrojo + rayos${cal}; imagen de las ${h}): ` +
                 `orientativa, menos precisa que un radar — celeste débil, azul 2 mm/h, verde 5, amarillo 10, naranja 20, rojo 35+.`;
         }
 
