@@ -333,8 +333,11 @@ async function compartirImagen(){
   const cv=DATA&&DATA.es_admin?await imagenLimpia():await imagenCompleta();
   const blob=await new Promise(ok=>cv.toBlob(ok,"image/png"));if(!blob)throw new Error("no se pudo armar la imagen");
   const nom=`pronostico-${REG}-${VAR}-${DATA.dias[DIA]}.png`,file=new File([blob],nom,{type:"image/png"});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:`${ESC[VAR].t} · ${dlar(DATA.dias[DIA])}`})}catch(e){if(e.name!=="AbortError")throw e}}
-  else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+  const bajar=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+  // En la computadora se descarga directo; en el celular se abre el menú de compartir (si el navegador lo rechaza, también se descarga)
+  const tactil=window.matchMedia("(pointer:coarse)").matches;
+  if(tactil&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:`${ESC[VAR].t} · ${dlar(DATA.dias[DIA])}`})}catch(e){if(e.name!=="AbortError")bajar()}}
+  else bajar();
  }catch(e){alert("No se pudo compartir la imagen: "+e.message)}
  finally{b.disabled=false;b.innerHTML=ic}}
 $("compartir").onclick=compartirImagen;
