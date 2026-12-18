@@ -1687,9 +1687,24 @@
         }
 
         // Aviso cuando WebMet (fuente externa) no entrega imágenes nuevas: se sigue mostrando la última recibida.
+        // Aviso compacto (pastilla chica): el detalle largo queda al pasar el mouse o tocar.
+        const AVISO_CSS = 'padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55);color:#fde68a;font-size:11px;line-height:1.45';
+        const AVISO_CORTO_CSS = 'display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(15,23,42,.72);' +
+            'border:1px solid rgba(245,158,11,.45);color:#fde68a;font:600 10px/1.3 Inter,system-ui,sans-serif;letter-spacing:.01em;backdrop-filter:blur(6px);cursor:help';
+        function avisoCorto(el, texto, detalle) {
+            el.style.cssText = AVISO_CORTO_CSS;
+            el.innerHTML = '<span style="width:6px;height:6px;border-radius:50%;background:#f59e0b;box-shadow:0 0 6px #f59e0b;flex:none"></span><span></span>';
+            const t = el.lastChild; t.textContent = texto;
+            el.title = detalle || '';
+            let abierto = false;                               // en el celular no hay "mouse encima": un toque muestra/oculta el detalle
+            el.onclick = () => { if (!detalle) return; abierto = !abierto; t.textContent = abierto ? detalle : texto;
+                el.style.borderRadius = abierto ? '10px' : '999px'; };
+            el.classList.remove('hidden');
+        }
         function avisoExterno(desdeRespaldo) {
             const el = document.getElementById('rad-aviso-externo');
             if (!el) return;
+            el.style.cssText = AVISO_CSS; el.title = ''; el.onclick = null;
             const act = Object.keys(RADARES).filter(c => RADARES[c].activo);
             const edad = c => { const g = RADARES[c].registro; return g ? (Date.now() - new Date(g.observation_time).getTime()) / 60000 : null; };
             const caido = act.length > 0 && act.every(c => RADARES[c].fallo || (edad(c) !== null && edad(c) > RADAR_CAIDA_MIN));
@@ -1706,9 +1721,9 @@
             // Orden de respaldo: 1º SINARAME, 2º GOES-19. Mientras no se sepa si el SINARAME tiene la imagen, no se muestra el satélite.
             const esperando = sinReemplazo.filter(c => !(REEMP[c] && REEMP[c].sinImagen));
             if (esperando.length) {
-                el.textContent = '⚠ ' + esperando.map(c => `${c} ${RADAR_NOMBRE[c] || ''}`).join(' y ') + ' no llega por WebMet. ' +
-                    'Buscando la imagen del mismo radar en el visor del SINARAME (1er respaldo). Si no está, se usa la estimación satelital GOES-19 (2do respaldo)…';
-                el.classList.remove('hidden');
+                avisoCorto(el, 'Radares atrasados · buscando respaldo…',
+                    esperando.map(c => `${c} ${RADAR_NOMBRE[c] || ''}`).join(' y ') + ' no llega por WebMet. ' +
+                    'Buscando la imagen del mismo radar en el visor del SINARAME (1er respaldo). Si no está, se usa la estimación satelital GOES-19 (2do respaldo).');
                 desactivarRespaldoSMN();
                 return;
             }
@@ -1741,10 +1756,10 @@
                 if (vecinos.size) {
                     const hh = d => d ? d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : '';
                     const txt = caidos.map(c => `${c} ${RADAR_NOMBRE[c] || ''}` + (SIN_RADAR[c] && SIN_RADAR[c].desde ? ` (sin imágenes desde las ${hh(SIN_RADAR[c].desde)})` : '')).join(' y ');
-                    el.textContent = `⚠ Radar ${txt} fuera de servicio en la red nacional (WebMet/SMN): no depende de MetricPoint. ` +
+                    avisoCorto(el, SAT.info ? 'Radares atrasados · usando el 2º respaldo (satélite GOES-19)' : 'Radares atrasados · usando radares vecinos',
+                        `Radar ${txt} fuera de servicio en la red nacional (WebMet/SMN): no depende de MetricPoint. ` +
                         `Para cubrir la zona se muestran ${[...vecinos].map(v => `${v} ${RADAR_NOMBRE[v] || ''}`).join(' y ')}. ` +
-                        `El área gris queda sin cobertura de radar.` + (SAT.info ? textoSatelital() : ' Consultá las estaciones.') + ` Vuelve a la normalidad sola.`;
-                    el.classList.remove('hidden');
+                        `El área gris queda sin cobertura de radar.` + (SAT.info ? textoSatelital() : ' Consultá las estaciones.') + ` Vuelve a la normalidad sola.`);
                     desactivarRespaldoSMN();
                     capaSatelital();
                     return;
