@@ -41,7 +41,13 @@
         const g = L.layerGroup();
         const pane = 'satCeldasPane';
         d.celdas.slice().reverse().forEach(c => {          // la principal se dibuja al final (arriba)
-            if (c.seguida === false && c.clase !== 'en desarrollo') return;   // las grises "sin seguimiento" no se dibujan: mapa limpio
+            if (c.seguida === false && c.clase !== 'en desarrollo') {
+                // Sin seguimiento: solo las que tienen rayos, con una línea fina naranja y una aclaración (sin trayectoria ni pronóstico)
+                if (!(c.rayos_30min > 0)) return;
+                L.polygon(c.contorno, { pane, color: '#fb923c', weight: 1, opacity: 0.75, fill: false })
+                    .bindPopup('<i style="color:#fdba74">Aclaración: celda con rayos, sin importancia para hacer seguimiento.</i><br>' + detalle(c), { maxWidth: 300 }).addTo(g);
+                return;
+            }
             const col = color(c), des = c.clase === 'en desarrollo' || c.seguida === false;
             if (c.trayectoria && c.trayectoria.length > 1)
                 L.polyline(c.trayectoria.map(p => [p.lat, p.lon]), { pane, color: col, weight: 1.5, opacity: 0.55, dashArray: '2 4', interactive: false }).addTo(g);
