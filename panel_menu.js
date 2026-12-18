@@ -180,23 +180,23 @@
     '@keyframes mpVuelve{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}',
     /* ---------- Submenú en carrusel deslizable (tarjetas altas, arrastrables, con avance automático) ---------- */
     '.mp-carr{position:relative;margin:4px -14px 0}',
-    '.mp-pista{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:18px calc(50% - 150px) 22px;scrollbar-width:none;cursor:grab;-webkit-overflow-scrolling:touch}',
+    '.mp-pista{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:14px calc(50% - 140px) 18px;scrollbar-width:none;cursor:grab;-webkit-overflow-scrolling:touch}',
     '.mp-pista::-webkit-scrollbar{display:none}.mp-pista.arrastra{cursor:grabbing;scroll-snap-type:none;scroll-behavior:auto}',
-    '.mp-card{--t:#22d3ee;position:relative;isolation:isolate;flex:0 0 300px;height:340px;scroll-snap-align:center;border-radius:28px;overflow:hidden;cursor:pointer;text-align:left;color:#fff;border:0;padding:0;font:inherit;',
+    '.mp-card{--t:#22d3ee;position:relative;isolation:isolate;flex:0 0 280px;height:250px;scroll-snap-align:center;border-radius:24px;overflow:hidden;cursor:pointer;text-align:left;color:#fff;border:0;padding:0;font:inherit;',
     'background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--t) 55%,transparent),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--t) 22%,#0b1220),#070b14 75%);',
     'box-shadow:0 30px 60px -34px color-mix(in srgb,var(--t) 80%,#000),0 0 0 1px rgba(255,255,255,.06) inset;transform:scale(.88);opacity:.55;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .5s,box-shadow .5s}',
     '.mp-card.act{transform:scale(1);opacity:1;box-shadow:0 40px 80px -30px color-mix(in srgb,var(--t) 90%,#000),0 0 0 1px color-mix(in srgb,var(--t) 55%,transparent) inset}',
-    '.mp-card .marca{position:absolute;right:-26px;bottom:-30px;font-size:190px;line-height:1;color:var(--t);opacity:.13;z-index:-1;transition:transform .8s cubic-bezier(.2,.8,.2,1)}',
+    '.mp-card .marca{position:absolute;right:-20px;bottom:-24px;font-size:140px;line-height:1;color:var(--t);opacity:.13;z-index:-1;transition:transform .8s cubic-bezier(.2,.8,.2,1)}',
     '.mp-card.act .marca{transform:rotate(-10deg) scale(1.08);opacity:.2}',
-    '.mp-card .in{position:absolute;inset:0;display:flex;flex-direction:column;padding:24px 24px 22px}',
-    '.mp-card .ico{width:54px;height:54px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--t);background:color-mix(in srgb,var(--t) 18%,rgba(0,0,0,.3));border:1px solid color-mix(in srgb,var(--t) 45%,transparent);backdrop-filter:blur(6px)}',
-    '.mp-card .num{position:absolute;top:24px;right:24px;font:700 11px "JetBrains Mono",monospace;color:rgba(255,255,255,.45)}',
-    '.mp-card .bd{display:flex;gap:5px;margin-top:16px;min-height:18px}.mp-card .bd .mp-badge{margin:0}',
-    '.mp-card .nm{font:900 26px/1.05 Inter,system-ui,sans-serif;letter-spacing:-.02em;margin-top:8px}',
-    '.mp-card .ds{font:500 13px/1.45 Inter,sans-serif;color:#cbd5e1;margin-top:8px;max-width:26ch}',
+    '.mp-card .in{position:absolute;inset:0;display:flex;flex-direction:column;padding:18px 20px 16px}',
+    '.mp-card .ico{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:19px;color:var(--t);background:color-mix(in srgb,var(--t) 18%,rgba(0,0,0,.3));border:1px solid color-mix(in srgb,var(--t) 45%,transparent);backdrop-filter:blur(6px)}',
+    '.mp-card .num{position:absolute;top:18px;right:20px;font:700 11px "JetBrains Mono",monospace;color:rgba(255,255,255,.45)}',
+    '.mp-card .bd{display:flex;gap:5px;margin-top:10px;min-height:18px}.mp-card .bd .mp-badge{margin:0}',
+    '.mp-card .nm{font:900 22px/1.05 Inter,system-ui,sans-serif;letter-spacing:-.02em;margin-top:6px}',
+    '.mp-card .ds{font:500 12.5px/1.4 Inter,sans-serif;color:#cbd5e1;margin-top:6px;max-width:26ch}',
     '.mp-card .ideal{margin-top:auto;padding-right:52px;font:600 10.5px Inter,sans-serif;color:#94a3b8;letter-spacing:.04em}',
     '.mp-card .ideal b{display:block;font:800 9.5px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--t);margin-bottom:3px}',
-    '.mp-card .ir{position:absolute;right:20px;bottom:20px;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--t);color:#05080f;font-size:16px;transform:scale(.7);opacity:0;transition:all .4s cubic-bezier(.2,.8,.2,1)}',
+    '.mp-card .ir{position:absolute;right:16px;bottom:16px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--t);color:#05080f;font-size:16px;transform:scale(.7);opacity:0;transition:all .4s cubic-bezier(.2,.8,.2,1)}',
     '.mp-card.act .ir{transform:scale(1);opacity:1}.mp-card.act:hover .ir{transform:translateX(4px)}',
     '.mp-card.off{filter:grayscale(.8);cursor:default}',
     '.mp-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:2px}',
@@ -208,7 +208,7 @@
     '.mp-puntos button.on::after{content:"";position:absolute;inset:0;background:var(--c);transform-origin:left;animation:mpAvance var(--dur,5s) linear forwards}',
     '.mp-carr.pausa .mp-puntos button.on::after{animation-play-state:paused}',
     '@keyframes mpAvance{from{transform:scaleX(0)}to{transform:scaleX(1)}}',
-    '@media(max-width:520px){.mp-carr{margin:4px -8px 0}.mp-pista{padding:14px 12% 18px;gap:10px}.mp-card{flex-basis:76%;height:310px}.mp-card .in{padding:20px}.mp-card .nm{font-size:23px}.mp-nav button.fl{display:none}}',
+    '@media(max-width:520px){.mp-carr{margin:4px -8px 0}.mp-pista{padding:12px 12% 16px;gap:10px}.mp-card{flex-basis:76%;height:232px}.mp-card .in{padding:16px 18px 14px}.mp-card .nm{font-size:20px}.mp-nav button.fl{display:none}}',
     '@media (prefers-reduced-motion:reduce){.mp-card,.mp-card .marca,.mp-puntos button.on::after{transition:none!important;animation:none!important}}',
     '@media (prefers-reduced-motion:reduce){.mp-cat::after,.mp-cat .ci::after,.mp-det,.mp-det .mp-tile,.mp-grupo::after,.mp-tile::before,.mp-tile .ic::after,.mp-gico::after,.mp-now .mini i,.mp-now .ir,.mp-hero .rd::before,.mp-hero .rd b,.mp-hero .ha,.mp-hero .hk::before,.mp-inicio{animation:none!important}.mp-anim *{animation:none!important}}'
   ].join('');
@@ -284,7 +284,7 @@
       '</span><span class="ir"><i class="fa-solid fa-arrow-right"></i></span></button>';
   }
 
-  // Carrusel: arrastre con mouse, deslizar con el dedo, flechas, teclado y avance automático cada 5 s (se pausa al interactuar)
+  // Carrusel: avanza solo cada 5 s. Arrastre, dedo, flechas, puntos o teclado lo mueven a mano y pausan el avance unos segundos.
   function carrusel(raiz) {
     var pista = raiz.querySelector('.mp-pista'), cards = [].slice.call(pista.children), puntos = [].slice.call(raiz.querySelectorAll('.mp-puntos button'));
     var act = 0, timer = null, DUR = 5000, pausado = false;
@@ -327,14 +327,20 @@
     raiz.querySelector('[data-d="1"]').onclick = function () { ir(act + 1); };
     puntos.forEach(function (p, k) { p.onclick = function () { ir(k); }; });
     raiz.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { ir(act + 1); e.preventDefault(); } if (e.key === 'ArrowLeft') { ir(act - 1); e.preventDefault(); } });
-    var parar = function () { pausado = true; raiz.classList.add('pausa'); clearTimeout(timer); };
-    var seguir = function () { pausado = false; raiz.classList.remove('pausa'); reiniciar(); };
-    raiz.addEventListener('mouseenter', parar); raiz.addEventListener('mouseleave', seguir);
-    pista.addEventListener('touchstart', parar, { passive: true }); pista.addEventListener('touchend', function () { setTimeout(seguir, 4000); }, { passive: true });
-    if (window.matchMedia('(prefers-reduced-motion:reduce)').matches) pausado = true;
+    // Cuando el usuario toca, arrastra, usa flechas o puntos: pausa 7 s y después sigue solo desde donde quedó.
+    var tPausa = null, ESPERA = 7000;
+    function pausaBreve() {
+      pausado = true; raiz.classList.add('pausa'); clearTimeout(timer); clearTimeout(tPausa);
+      tPausa = setTimeout(function () { pausado = false; raiz.classList.remove('pausa'); marcarDeNuevo(); reiniciar(); }, ESPERA);
+    }
+    function marcarDeNuevo() { var p = puntos[act]; if (p) { p.classList.remove('on'); void p.offsetWidth; p.classList.add('on'); } }
+    ['pointerdown', 'wheel', 'keydown'].forEach(function (ev) { raiz.addEventListener(ev, pausaBreve, { passive: true }); });
+    pista.addEventListener('touchstart', pausaBreve, { passive: true });
+    // Si la pestaña queda en segundo plano, no avanza; al volver sigue.
+    document.addEventListener('visibilitychange', function () { if (document.hidden) clearTimeout(timer); else if (!pausado) reiniciar(); });
     marcar(0); requestAnimationFrame(function () { pista.scrollLeft = cards[0].offsetLeft - (pista.clientWidth - cards[0].offsetWidth) / 2; });
     reiniciar();
-    var obs = new MutationObserver(function () { if (!document.body.contains(raiz)) { clearTimeout(timer); obs.disconnect(); } });
+    var obs = new MutationObserver(function () { if (!document.body.contains(raiz)) { clearTimeout(timer); clearTimeout(tPausa); obs.disconnect(); } });
     obs.observe(document.body, { childList: true, subtree: true });
   }
 
