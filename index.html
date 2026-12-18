@@ -588,7 +588,7 @@
     <script src="radar_anim.js?v=17"></script>
     <script src="compartir_radar.js?v=5"></script>
     <script src="goes_live.js?v=2" defer></script>
-    <script src="sat_celdas.js?v=6" defer></script>
+    <script src="sat_celdas.js?v=7" defer></script>
     <script>
         // ==========================================
         // DATA DE ESTACIONES METEOROLÓGICAS
@@ -1538,7 +1538,7 @@
                 radius: sitio.km * 1000, pane: 'radarPane', color: '#94a3b8', weight: 1.5, dashArray: '6 6',
                 fillColor: '#475569', fillOpacity: 0.22, interactive: true
             }).bindTooltip(`Sin cobertura de radar: ${code} (${RADAR_NOMBRE[code] || code}) fuera de servicio. Aquí no se puede asegurar si llueve o no.`, { sticky: true });
-            circulo.addTo(mapRadar);
+            // El círculo gris punteado ya no se dibuja: con el 2º respaldo el mapa muestra solo el seguimiento por satélite, limpio.
             SIN_RADAR[code] = { circulo, desde: r.registro ? new Date(r.registro.observation_time) : null };
         }
         // Imagen del mismo radar desde el visor oficial del SINARAME (Recursos Hídricos) cuando WebMet no lo entrega

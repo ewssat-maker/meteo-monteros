@@ -41,10 +41,11 @@
         const g = L.layerGroup();
         const pane = 'satCeldasPane';
         d.celdas.slice().reverse().forEach(c => {          // la principal se dibuja al final (arriba)
+            if (c.seguida === false && c.clase !== 'en desarrollo') return;   // las grises "sin seguimiento" no se dibujan: mapa limpio
             const col = color(c), des = c.clase === 'en desarrollo' || c.seguida === false;
             if (c.trayectoria && c.trayectoria.length > 1)
                 L.polyline(c.trayectoria.map(p => [p.lat, p.lon]), { pane, color: col, weight: 1.5, opacity: 0.55, dashArray: '2 4', interactive: false }).addTo(g);
-            L.polygon(c.contorno, { pane, color: col, weight: c.principal ? 3 : (des ? 1.2 : 2), dashArray: des ? '4 4' : null, fill: true, fillOpacity: des ? 0.04 : 0.10 })
+            L.polygon(c.contorno, { pane, color: col, weight: c.principal ? 3 : (des ? 1.2 : 2), dashArray: des ? '4 4' : null, fill: false })
                 .bindPopup(detalle(c), { maxWidth: 300 }).addTo(g);
             if (c.pronostico && c.pronostico.length && !des) {
                 const f = c.pronostico[c.pronostico.length - 1];
