@@ -178,6 +178,38 @@
     '@keyframes mpEntraSub{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}',
     '.mp-inicio{animation:mpVuelve .35s cubic-bezier(.2,.8,.2,1) both}',
     '@keyframes mpVuelve{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}',
+    /* ---------- Submenú en carrusel deslizable (tarjetas altas, arrastrables, con avance automático) ---------- */
+    '.mp-carr{position:relative;margin:4px -14px 0}',
+    '.mp-pista{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:18px calc(50% - 150px) 22px;scrollbar-width:none;cursor:grab;-webkit-overflow-scrolling:touch}',
+    '.mp-pista::-webkit-scrollbar{display:none}.mp-pista.arrastra{cursor:grabbing;scroll-snap-type:none;scroll-behavior:auto}',
+    '.mp-card{--t:#22d3ee;position:relative;isolation:isolate;flex:0 0 300px;height:340px;scroll-snap-align:center;border-radius:28px;overflow:hidden;cursor:pointer;text-align:left;color:#fff;border:0;padding:0;font:inherit;',
+    'background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--t) 55%,transparent),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--t) 22%,#0b1220),#070b14 75%);',
+    'box-shadow:0 30px 60px -34px color-mix(in srgb,var(--t) 80%,#000),0 0 0 1px rgba(255,255,255,.06) inset;transform:scale(.88);opacity:.55;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .5s,box-shadow .5s}',
+    '.mp-card.act{transform:scale(1);opacity:1;box-shadow:0 40px 80px -30px color-mix(in srgb,var(--t) 90%,#000),0 0 0 1px color-mix(in srgb,var(--t) 55%,transparent) inset}',
+    '.mp-card .marca{position:absolute;right:-26px;bottom:-30px;font-size:190px;line-height:1;color:var(--t);opacity:.13;z-index:-1;transition:transform .8s cubic-bezier(.2,.8,.2,1)}',
+    '.mp-card.act .marca{transform:rotate(-10deg) scale(1.08);opacity:.2}',
+    '.mp-card .in{position:absolute;inset:0;display:flex;flex-direction:column;padding:24px 24px 22px}',
+    '.mp-card .ico{width:54px;height:54px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--t);background:color-mix(in srgb,var(--t) 18%,rgba(0,0,0,.3));border:1px solid color-mix(in srgb,var(--t) 45%,transparent);backdrop-filter:blur(6px)}',
+    '.mp-card .num{position:absolute;top:24px;right:24px;font:700 11px "JetBrains Mono",monospace;color:rgba(255,255,255,.45)}',
+    '.mp-card .bd{display:flex;gap:5px;margin-top:16px;min-height:18px}.mp-card .bd .mp-badge{margin:0}',
+    '.mp-card .nm{font:900 26px/1.05 Inter,system-ui,sans-serif;letter-spacing:-.02em;margin-top:8px}',
+    '.mp-card .ds{font:500 13px/1.45 Inter,sans-serif;color:#cbd5e1;margin-top:8px;max-width:26ch}',
+    '.mp-card .ideal{margin-top:auto;padding-right:52px;font:600 10.5px Inter,sans-serif;color:#94a3b8;letter-spacing:.04em}',
+    '.mp-card .ideal b{display:block;font:800 9.5px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--t);margin-bottom:3px}',
+    '.mp-card .ir{position:absolute;right:20px;bottom:20px;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--t);color:#05080f;font-size:16px;transform:scale(.7);opacity:0;transition:all .4s cubic-bezier(.2,.8,.2,1)}',
+    '.mp-card.act .ir{transform:scale(1);opacity:1}.mp-card.act:hover .ir{transform:translateX(4px)}',
+    '.mp-card.off{filter:grayscale(.8);cursor:default}',
+    '.mp-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:2px}',
+    '.mp-nav button.fl{width:40px;height:40px;border-radius:50%;background:rgba(15,23,42,.85);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);color:#e2e8f0;cursor:pointer;font-size:14px;transition:all .2s}',
+    '.mp-nav button.fl:hover{background:var(--c);color:#05080f}',
+    '.mp-puntos{display:flex;gap:6px;align-items:center}',
+    '.mp-puntos button{width:8px;height:8px;border-radius:999px;border:0;padding:0;background:rgba(148,163,184,.35);cursor:pointer;transition:all .35s;position:relative;overflow:hidden}',
+    '.mp-puntos button.on{width:34px;background:rgba(148,163,184,.25)}',
+    '.mp-puntos button.on::after{content:"";position:absolute;inset:0;background:var(--c);transform-origin:left;animation:mpAvance var(--dur,5s) linear forwards}',
+    '.mp-carr.pausa .mp-puntos button.on::after{animation-play-state:paused}',
+    '@keyframes mpAvance{from{transform:scaleX(0)}to{transform:scaleX(1)}}',
+    '@media(max-width:520px){.mp-carr{margin:4px -8px 0}.mp-pista{padding:14px 12% 18px;gap:10px}.mp-card{flex-basis:76%;height:310px}.mp-card .in{padding:20px}.mp-card .nm{font-size:23px}.mp-nav button.fl{display:none}}',
+    '@media (prefers-reduced-motion:reduce){.mp-card,.mp-card .marca,.mp-puntos button.on::after{transition:none!important;animation:none!important}}',
     '@media (prefers-reduced-motion:reduce){.mp-cat::after,.mp-cat .ci::after,.mp-det,.mp-det .mp-tile,.mp-grupo::after,.mp-tile::before,.mp-tile .ic::after,.mp-gico::after,.mp-now .mini i,.mp-now .ir,.mp-hero .rd::before,.mp-hero .rd b,.mp-hero .ha,.mp-hero .hk::before,.mp-inicio{animation:none!important}.mp-anim *{animation:none!important}}'
   ].join('');
   document.head.appendChild(css);
@@ -202,32 +234,32 @@
   var GRUPOS = [
     { id: 'clima', c: '#22d3ee', ico: 'fa-cloud-bolt', tit: 'Tiempo y Clima Inteligente', sub: 'Monitoreo, radar, ríos y pronóstico en tiempo real',
       tiles: [
-        { nm: 'Tiempo Real', ds: 'Estaciones, máx/mín, lluvia y ranking', ico: 'fa-satellite-dish', t: '#34d399', live: true, ir: tocar("#vista-menu [onclick*=\"vista-telemetria\"]") },
-        { nm: 'Imagen Radar', ds: 'Radares, satélite, rayos y celdas de tormenta', ico: 'fa-satellite', t: '#38bdf8', live: true, ir: tocar("#vista-menu [onclick*=\"vista-radar\"]") },
-        { nm: 'Cauces de Ríos', ds: 'Niveles, umbrales y alertas', ico: 'fa-water', t: '#60a5fa', live: true, ir: tocar("#vista-menu [onclick*=\"vista-cauces\"]") },
-        { nm: 'Radar 3D', ds: 'Estructura de tormentas sobre el relieve', ico: 'fa-mountain-sun', t: '#a78bfa', ir: function () { location.href = 'radar3d.html'; } },
-        { nm: 'Pronóstico Inteligente', ds: 'Alertas y monitor con tus estaciones', ico: 'fa-cloud-sun-rain', t: '#fbbf24',
+        { nm: 'Tiempo Real', ideal: 'Productores, municipios y escuelas', ds: 'Estaciones, máx/mín, lluvia y ranking', ico: 'fa-satellite-dish', t: '#34d399', live: true, ir: tocar("#vista-menu [onclick*=\"vista-telemetria\"]") },
+        { nm: 'Imagen Radar', ideal: 'Seguir tormentas en curso', ds: 'Radares, satélite, rayos y celdas de tormenta', ico: 'fa-satellite', t: '#38bdf8', live: true, ir: tocar("#vista-menu [onclick*=\"vista-radar\"]") },
+        { nm: 'Cauces de Ríos', ideal: 'Defensa civil y crecidas', ds: 'Niveles, umbrales y alertas', ico: 'fa-water', t: '#60a5fa', live: true, ir: tocar("#vista-menu [onclick*=\"vista-cauces\"]") },
+        { nm: 'Radar 3D', ideal: 'Analizar granizo y topes', ds: 'Estructura de tormentas sobre el relieve', ico: 'fa-mountain-sun', t: '#a78bfa', ir: function () { location.href = 'radar3d.html'; } },
+        { nm: 'Pronóstico Inteligente', ideal: 'Planificar la semana en tu campo', ds: 'Alertas y monitor con tus estaciones', ico: 'fa-cloud-sun-rain', t: '#fbbf24',
           ir: tocar(function () { return document.getElementById('pronLiveCard') || document.getElementById('pronLiveFlot'); }) },
-        { nm: 'Informes Técnicos', ds: 'Informe agrometeorológico diario 6 h, verificable y firmado', ico: 'fa-file-signature', t: '#22d3ee', lock: true, ir: function () { location.href = 'informes.html'; } }
+        { nm: 'Informes Técnicos', ideal: 'Seguros, siniestros y respaldo oficial', ds: 'Informe agrometeorológico diario 6 h, verificable y firmado', ico: 'fa-file-signature', t: '#22d3ee', lock: true, ir: function () { location.href = 'informes.html'; } }
       ] },
     { id: 'agro', c: '#84cc16', ico: 'fa-seedling', tit: 'Agro Inteligente', sub: 'Decisiones de campo con datos',
       tiles: [
-        { nm: 'Riego Inteligente', ds: 'Balance hídrico y decisión de riego', ico: 'fa-droplet', t: '#0ea5e9',
+        { nm: 'Riego Inteligente', ideal: 'Decidir cuándo y cuánto regar', ds: 'Balance hídrico y decisión de riego', ico: 'fa-droplet', t: '#0ea5e9',
           ir: tocar(function () { return document.getElementById('riegoLiveCard') || document.getElementById('riegoLiveFlot'); }) },
-        { nm: 'Aplicación Precisa', ds: 'Ventanas para pre-emergentes según clima y malezas', ico: 'fa-spray-can-sparkles', t: '#a3e635', lock: true, ir: function () { location.href = 'aplicacion.html'; } },
-        { nm: 'Meteorología Aérea', ds: 'Meteorología para aplicación aérea · Meteorología para drones', ico: 'fa-plane', t: '#84cc16', lock: true, nuevo: true, ir: function () { location.href = 'aereo.html'; } }
+        { nm: 'Aplicación Precisa', ideal: 'Pulverizar en la ventana justa', ds: 'Ventanas para pre-emergentes según clima y malezas', ico: 'fa-spray-can-sparkles', t: '#a3e635', lock: true, ir: function () { location.href = 'aplicacion.html'; } },
+        { nm: 'Meteorología Aérea', ideal: 'Aeroaplicadores y drones', ds: 'Meteorología para aplicación aérea · Meteorología para drones', ico: 'fa-plane', t: '#84cc16', lock: true, nuevo: true, ir: function () { location.href = 'aereo.html'; } }
       ] },
     { id: 'mineria', c: '#f59e0b', ico: 'fa-helmet-safety', tit: 'Minería Inteligente', sub: 'Rayos, semáforos y satélite para operaciones mineras',
       tiles: [
-        { nm: 'Tablero Minero', ds: 'Semáforos, ventanas operativas y pronóstico por sitio', ico: 'fa-traffic-light', t: '#f59e0b', lock: true, ir: function () { location.href = 'mineria.html'; } },
-        { nm: 'Rayos en Vivo', ds: 'Satélite GOES-19: alerta por distancia y regla de 30 min', ico: 'fa-bolt', t: '#facc15', lock: true, ir: function () { location.href = 'mineria.html#rayos'; } },
-        { nm: 'Satélite y Ambiente', ds: 'Nieve, salmuera, vegas, turbidez y SO₂', ico: 'fa-earth-americas', t: '#fb923c', lock: true, ir: function () { location.href = 'mineria.html#satelite'; } }
+        { nm: 'Tablero Minero', ideal: 'Jefes de turno y seguridad', ds: 'Semáforos, ventanas operativas y pronóstico por sitio', ico: 'fa-traffic-light', t: '#f59e0b', lock: true, ir: function () { location.href = 'mineria.html'; } },
+        { nm: 'Rayos en Vivo', ideal: 'Suspender tareas a cielo abierto', ds: 'Satélite GOES-19: alerta por distancia y regla de 30 min', ico: 'fa-bolt', t: '#facc15', lock: true, ir: function () { location.href = 'mineria.html#rayos'; } },
+        { nm: 'Satélite y Ambiente', ideal: 'Monitoreo ambiental del sitio', ds: 'Nieve, salmuera, vegas, turbidez y SO₂', ico: 'fa-earth-americas', t: '#fb923c', lock: true, ir: function () { location.href = 'mineria.html#satelite'; } }
       ] },
     { id: 'now', c: '#38bdf8', ico: 'fa-display', tit: 'Nowcasting', sub: 'Vigilancia de tormentas minuto a minuto',
       tiles: [
-        { nm: 'Cuatro Monitores', ds: 'Radar, satélite, estaciones y ríos a la vez · pantallas grandes', ico: 'fa-table-cells-large', t: '#22d3ee', lock: true, ir: function () { location.href = 'nowcasting.html'; } },
-        { nm: 'Cuencas Alta y Media', ds: 'Sensores simulados de ríos de Tucumán · en prueba', ico: 'fa-water', t: '#38bdf8', lock: true, nuevo: true, ir: function () { location.href = 'cuencas.html'; } },
-        { nm: 'Rayos NOA', ds: 'Tucumán, Salta y Catamarca en vivo sobre el radar', ico: 'fa-bolt-lightning', t: '#facc15', live: true, ir: tocar("#vista-menu [onclick*=\"vista-radar\"]") }
+        { nm: 'Cuatro Monitores', ideal: 'Salas de situación', ds: 'Radar, satélite, estaciones y ríos a la vez · pantallas grandes', ico: 'fa-table-cells-large', t: '#22d3ee', lock: true, ir: function () { location.href = 'nowcasting.html'; } },
+        { nm: 'Cuencas Alta y Media', ideal: 'Anticipar crecidas aguas abajo', ds: 'Sensores simulados de ríos de Tucumán · en prueba', ico: 'fa-water', t: '#38bdf8', lock: true, nuevo: true, ir: function () { location.href = 'cuencas.html'; } },
+        { nm: 'Rayos NOA', ideal: 'Ver la actividad eléctrica regional', ds: 'Tucumán, Salta y Catamarca en vivo sobre el radar', ico: 'fa-bolt-lightning', t: '#facc15', live: true, ir: tocar("#vista-menu [onclick*=\"vista-radar\"]") }
       ] }
   ];
 
@@ -239,6 +271,71 @@
       '<span class="bd">' + (t.live ? '<span class="mp-badge live">en vivo</span>' : '') + (t.off ? '<span class="mp-badge">pronto</span>' : '') +
       (t.lock ? '<span class="mp-badge lock"><i class="fa-solid fa-lock"></i> acceso</span>' : '') + (t.nuevo ? '<span class="mp-badge live">nuevo</span>' : '') + '</span>' +
       '<span class="ds">' + t.ds + '</span></span></button>';
+  }
+
+  function cardHtml(t, i, g, n) {
+    var bd = (t.live ? '<span class="mp-badge live">en vivo</span>' : '') + (t.off ? '<span class="mp-badge">pronto</span>' : '') +
+      (t.lock ? '<span class="mp-badge lock"><i class="fa-solid fa-lock"></i> acceso</span>' : '') + (t.nuevo ? '<span class="mp-badge live">nuevo</span>' : '');
+    return '<button type="button" class="mp-card' + (t.off ? ' off' : '') + '" style="--t:' + t.t + '" data-g="' + g + '" data-i="' + i + '">' +
+      '<i class="marca fa-solid ' + t.ico + '"></i><span class="in">' +
+      '<span class="ico"><i class="fa-solid ' + t.ico + '"></i></span><span class="num">' + String(i + 1).padStart(2, '0') + ' / ' + String(n).padStart(2, '0') + '</span>' +
+      '<span class="bd">' + bd + '</span><span class="nm">' + t.nm + '</span><span class="ds">' + t.ds + '</span>' +
+      (t.ideal ? '<span class="ideal"><b>Ideal para</b>' + t.ideal + '</span>' : '') +
+      '</span><span class="ir"><i class="fa-solid fa-arrow-right"></i></span></button>';
+  }
+
+  // Carrusel: arrastre con mouse, deslizar con el dedo, flechas, teclado y avance automático cada 5 s (se pausa al interactuar)
+  function carrusel(raiz) {
+    var pista = raiz.querySelector('.mp-pista'), cards = [].slice.call(pista.children), puntos = [].slice.call(raiz.querySelectorAll('.mp-puntos button'));
+    var act = 0, timer = null, DUR = 5000, pausado = false;
+    function centro(i) { var c = cards[i]; pista.scrollTo({ left: c.offsetLeft - (pista.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' }); }
+    function marcar(i) {
+      if (i === act && cards[i].classList.contains('act')) return;
+      act = i; cards.forEach(function (c, k) { c.classList.toggle('act', k === i); });
+      puntos.forEach(function (p, k) { p.classList.remove('on'); if (k === i) { void p.offsetWidth; p.classList.add('on'); } });
+    }
+    function ir(i) { i = (i + cards.length) % cards.length; marcar(i); centro(i); reiniciar(); }
+    function reiniciar() { clearTimeout(timer); if (!pausado && cards.length > 1) timer = setTimeout(function () { ir(act + 1); }, DUR); }
+    raiz.style.setProperty('--dur', DUR + 'ms');
+    var t0 = null;
+    pista.addEventListener('scroll', function () {
+      clearTimeout(t0); t0 = setTimeout(function () {
+        var m = pista.scrollLeft + pista.clientWidth / 2, mejor = 0, d = 1e9;
+        cards.forEach(function (c, k) { var x = Math.abs(c.offsetLeft + c.offsetWidth / 2 - m); if (x < d) { d = x; mejor = k; } });
+        if (mejor !== act) { marcar(mejor); reiniciar(); }
+      }, 80);
+    }, { passive: true });
+    // arrastre con mouse
+    var arr = null;
+    pista.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') return; arr = { x: e.clientX, s: pista.scrollLeft, mov: false }; });
+    window.addEventListener('pointermove', function (e) {
+      if (!arr) return; var dx = e.clientX - arr.x;
+      if (Math.abs(dx) > 5) { arr.mov = true; pista.classList.add('arrastra'); }
+      if (arr.mov) pista.scrollLeft = arr.s - dx;
+    });
+    window.addEventListener('pointerup', function () {
+      if (!arr) return; var mov = arr.mov; arr = null; pista.classList.remove('arrastra');
+      if (mov) { pista.dataset.recien = '1'; setTimeout(function () { delete pista.dataset.recien; }, 60); setTimeout(function () { centro(act); }, 120); }
+    });
+    pista.addEventListener('click', function (e) {
+      var c = e.target.closest('.mp-card'); if (!c) return;
+      if (pista.dataset.recien) { e.stopPropagation(); return; }
+      var k = cards.indexOf(c);
+      if (k !== act) { e.stopPropagation(); ir(k); }        // la primera vez centra la tarjeta; la segunda la abre
+    }, true);
+    raiz.querySelector('[data-d="-1"]').onclick = function () { ir(act - 1); };
+    raiz.querySelector('[data-d="1"]').onclick = function () { ir(act + 1); };
+    puntos.forEach(function (p, k) { p.onclick = function () { ir(k); }; });
+    raiz.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { ir(act + 1); e.preventDefault(); } if (e.key === 'ArrowLeft') { ir(act - 1); e.preventDefault(); } });
+    var parar = function () { pausado = true; raiz.classList.add('pausa'); clearTimeout(timer); };
+    var seguir = function () { pausado = false; raiz.classList.remove('pausa'); reiniciar(); };
+    raiz.addEventListener('mouseenter', parar); raiz.addEventListener('mouseleave', seguir);
+    pista.addEventListener('touchstart', parar, { passive: true }); pista.addEventListener('touchend', function () { setTimeout(seguir, 4000); }, { passive: true });
+    if (window.matchMedia('(prefers-reduced-motion:reduce)').matches) pausado = true;
+    marcar(0); requestAnimationFrame(function () { pista.scrollLeft = cards[0].offsetLeft - (pista.clientWidth - cards[0].offsetWidth) / 2; });
+    reiniciar();
+    var obs = new MutationObserver(function () { if (!document.body.contains(raiz)) { clearTimeout(timer); obs.disconnect(); } });
+    obs.observe(document.body, { childList: true, subtree: true });
   }
 
   function armar() {
@@ -280,7 +377,7 @@
       var c = e.target.closest('.mp-cat,.mp-cat-now');
       if (c) { abrir(+c.dataset.g); return; }
       if (e.target.closest('.mp-volver')) { volver(); return; }
-      var b = e.target.closest('.mp-tile');
+      var b = e.target.closest('.mp-tile,.mp-card');
       if (b && !b.classList.contains('off')) { var t = GRUPOS[+b.dataset.g].tiles[+b.dataset.i]; if (t.ir) t.ir(); }
     });
     try { localStorage.removeItem('mp_cat'); } catch (e) { }
@@ -310,8 +407,12 @@
       '<section class="mp-det" style="--c:' + g.c + '">' +
       '<div class="mp-gcab"><span class="mp-gico"><i class="fa-solid ' + g.ico + '"></i></span><div>' +
       '<div class="mp-gtit">' + g.tit + '</div><div class="mp-gsub">' + g.sub + '</div></div></div>' +
-      '<div class="mp-tiles">' + g.tiles.map(function (t, i) { return tileHtml(t, i, gi); }).join('') + '</div></section>';
-    inclinacion(w);
+      '<div class="mp-carr" tabindex="0" aria-roledescription="carrusel" aria-label="' + g.tit + '">' +
+        '<div class="mp-pista">' + g.tiles.map(function (t, i) { return cardHtml(t, i, gi, g.tiles.length); }).join('') + '</div>' +
+        '<div class="mp-nav"><button type="button" class="fl" data-d="-1" aria-label="Anterior"><i class="fa-solid fa-arrow-left"></i></button>' +
+        '<div class="mp-puntos">' + g.tiles.map(function (t, i) { return '<button type="button" aria-label="' + t.nm + '"></button>'; }).join('') + '</div>' +
+        '<button type="button" class="fl" data-d="1" aria-label="Siguiente"><i class="fa-solid fa-arrow-right"></i></button></div></div></section>';
+    carrusel(w.querySelector('.mp-carr'));
     var mon = p.querySelector('.mp-mon');
     if (mon && mon.getBoundingClientRect().top < 0) setTimeout(function () { mon.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   }
