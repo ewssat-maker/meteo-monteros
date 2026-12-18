@@ -1358,7 +1358,7 @@
         const RADAR_PROXY = 'https://metricmoisture-backend.onrender.com/api/radar';
         const RADAR_SMN = 'https://metricmoisture-backend.onrender.com/api/radar_smn';   // respaldo: imagen oficial del SMN cuando WebMet no responde
         const RADAR_REFRESCO_MS = 60 * 1000;       // cada 1 min se busca una imagen nueva (antes 5 min: la animación quedaba muy atrás de WebMet)
-        const RADAR_CAIDA_MIN = 45;                // si TODOS los radares activos llevan más de 45 min sin imagen nueva (o fallan) se avisa que el servicio externo no responde
+        const RADAR_CAIDA_MIN = 25;                // si TODOS los radares activos llevan más de 25 min sin imagen nueva (o fallan) se avisa que el servicio externo no responde
         const RADAR_ATRASO_MIN = 30;               // aviso si la imagen tiene más de 30 min
         const RADAR_MAX_NATIVE_ZOOM = 10;          // ajustar si los tiles se ven borrosos o faltan
         let radarOpacidad = 0.7;
@@ -1543,13 +1543,13 @@
         }
         // Imagen del mismo radar desde el visor oficial del SINARAME (Recursos Hídricos) cuando WebMet no lo entrega
         const REEMP = {};                                                   // code -> {capa, info, t}
-        const REEMP_MAX_MIN = 70;                                           // más vieja que esto no sirve como reemplazo
+        const REEMP_MAX_MIN = 40;                                           // más vieja que esto no sirve como reemplazo (pasa al 2º respaldo GOES-19)
         async function pedirReemplazo(code) {
             const x = REEMP[code] || (REEMP[code] = { capa: null, info: null, t: 0, pidiendo: false });
-            if (x.pidiendo || (x.t && Date.now() - x.t < 4 * 60000)) return;
+            if (x.pidiendo || (x.t && Date.now() - x.t < 2 * 60000)) return;
             x.pidiendo = true;
             try {
-                const r = await fetch(`https://metricmoisture-backend.onrender.com/api/radar_sinarame/${code}/ultima`, { signal: AbortSignal.timeout(20000) });
+                const r = await fetch(`https://metricmoisture-backend.onrender.com/api/radar_sinarame/${code}/ultima`, { signal: AbortSignal.timeout(12000) });
                 const d = await r.json();
                 x.t = Date.now();
                 if (!r.ok || !d.url || d.edad_min > REEMP_MAX_MIN || !RADARES[code].activo || !radarCaido(code)) {
