@@ -21,13 +21,30 @@
   .grilla.uno { grid-template-columns:1fr; grid-template-rows:1fr; }
   .grilla.uno .mon:not(.max) { display:none; }
   .mon { position:relative; border:1px solid var(--borde); border-radius:10px; overflow:hidden; background:#000; display:flex; flex-direction:column; min-height:0; }
-  .mon .cab { display:flex; align-items:center; gap:6px; padding:5px 8px; background:var(--panel); border-bottom:1px solid var(--borde); flex-wrap:wrap; }
-  .mon .num { font:700 11px 'JetBrains Mono',monospace; color:var(--acento); }
-  .mon select { background:#0f172a; color:var(--txt); border:1px solid #334155; border-radius:6px; padding:3px 6px; font:600 12px Inter,sans-serif; }
-  .mon .acc { margin-left:auto; display:flex; gap:4px; }
-  .mon .acc button { background:transparent; border:1px solid #334155; color:var(--sub); border-radius:6px; padding:2px 7px; cursor:pointer; font:600 11px Inter,sans-serif; }
-  .mon .acc button:hover { color:var(--txt); border-color:var(--acento); }
-  .mon iframe { flex:1; width:100%; border:0; background:#05080f; }
+  .mon iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#05080f; }
+  /* Barra flotante del monitor: arriba al centro, discreta; se aclara al pasar el mouse */
+  .hud { position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:5; display:flex; align-items:center; gap:4px;
+         padding:3px; border-radius:999px; background:rgba(5,8,15,.72); border:1px solid rgba(34,211,238,.25); backdrop-filter:blur(8px);
+         opacity:.55; transition:opacity .25s; max-width:calc(100% - 16px); }
+  .mon:hover .hud, .hud.abierto { opacity:1; }
+  .hud button { background:transparent; border:0; color:var(--txt); font:600 12px Inter,sans-serif; padding:4px 9px; border-radius:999px; cursor:pointer; white-space:nowrap; }
+  .hud button:hover { background:rgba(34,211,238,.14); }
+  .hud .tit { display:flex; align-items:center; gap:6px; overflow:hidden; text-overflow:ellipsis; }
+  .hud .tit b { font:700 10px 'JetBrains Mono',monospace; color:var(--acento); }
+  .hud .ic { width:28px; padding:4px 0; color:var(--sub); }
+  .menu { position:absolute; top:44px; left:50%; transform:translateX(-50%); z-index:6; width:min(340px, calc(100% - 16px)); max-height:calc(100% - 56px); overflow:auto;
+          background:rgba(8,13,24,.96); border:1px solid rgba(34,211,238,.3); border-radius:16px; padding:12px; box-shadow:0 20px 50px -20px #000; display:none; }
+  .menu.on { display:block; }
+  .menu h4 { margin:10px 0 6px; font:700 10px 'JetBrains Mono',monospace; letter-spacing:.12em; color:var(--acento); text-transform:uppercase; }
+  .menu h4:first-child { margin-top:0; }
+  .menu select { width:100%; background:#0f172a; color:var(--txt); border:1px solid #334155; border-radius:9px; padding:7px 8px; font:600 12px Inter,sans-serif; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; }
+  .chips button { background:#0f172a; border:1px solid #334155; color:#cbd5e1; border-radius:999px; padding:4px 10px; font:600 11px Inter,sans-serif; cursor:pointer; }
+  .chips button.on { background:#0ea5e9; border-color:#0ea5e9; color:#05080f; font-weight:800; }
+  .fila { display:flex; align-items:center; gap:8px; font-size:12px; color:#cbd5e1; margin:4px 0; }
+  .fila input[type=range] { flex:1; accent-color:#0ea5e9; }
+  .fila .val { font:700 11px 'JetBrains Mono',monospace; color:var(--sub); min-width:34px; text-align:right; }
+  .menu .nota { font-size:10px; color:#64748b; margin-top:8px; line-height:1.4; }
   .velo { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:50; padding:20px; text-align:center; }
   .caja { max-width:380px; width:100%; background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:22px; }
   .caja h2 { margin:0 0 6px; font-size:17px; }
@@ -96,39 +113,132 @@
     return html + '</optgroup>';
   }
 
+  var CAMPOS_TXT = { COLMAX: 'Máx. col.', DBZH: 'Z 0,5°', ZDR: 'ZDR', KDP: 'KDP', VRAD: 'Doppler', RHOHV: 'RHOHV' };
+  var OPC = {};   // opciones de radar elegidas por monitor (se reaplican al recargar)
+  try { OPC = JSON.parse(ls.get('mp_nowcasting_opc') || '{}') || {}; } catch (e) { OPC = {}; }
+
   function armar() {
     var guard = []; try { guard = JSON.parse(ls.get('mp_nowcasting') || '[]'); } catch (e) { }
     var g = $('grilla'); g.innerHTML = '';
     for (var i = 0; i < 4; i++) {
       var id = POR_ID[guard[i]] ? guard[i] : DEFECTO[i];
       var m = document.createElement('div');
-      m.className = 'mon'; m.dataset.i = i;
-      m.innerHTML = '<div class="cab"><span class="num">M' + (i + 1) + '</span><select>' + opciones(id) + '</select>' +
-        '<div class="acc"><button data-a="rec" title="Recargar este monitor">⟳</button><button data-a="max" title="Agrandar / volver a 4">⤢</button></div></div>' +
-        '<iframe loading="eager" allow="fullscreen"></iframe>';
+      m.className = 'mon'; m.dataset.i = i; m.dataset.v = id;
+      m.innerHTML = '<iframe loading="eager" allow="fullscreen"></iframe>' +
+        '<div class="hud"><button class="tit" data-a="menu" title="Opciones de este monitor"><b>M' + (i + 1) + '</b><span></span> ▾</button>' +
+        '<button class="ic" data-a="rec" title="Recargar este monitor">⟳</button><button class="ic" data-a="max" title="Agrandar / volver a 4">⤢</button></div>' +
+        '<div class="menu"></div>';
       g.appendChild(m);
       cargarMonitor(m, id);
-      m.querySelector('select').addEventListener('change', function (ev) {
-        var mon = ev.target.closest('.mon'); cargarMonitor(mon, ev.target.value); guardar();
-      });
-      m.querySelector('[data-a=rec]').addEventListener('click', function (ev) { var f = ev.target.closest('.mon').querySelector('iframe'); f.src = f.src; });
+      m.querySelector('[data-a=menu]').addEventListener('click', function (ev) { alternarMenu(ev.target.closest('.mon')); });
+      m.querySelector('[data-a=rec]').addEventListener('click', function (ev) { var mon = ev.target.closest('.mon'); cargarMonitor(mon, mon.dataset.v); });
       m.querySelector('[data-a=max]').addEventListener('click', function (ev) {
         var mon = ev.target.closest('.mon'), on = !mon.classList.contains('max');
         document.querySelectorAll('.mon').forEach(function (x) { x.classList.remove('max'); });
         if (on) mon.classList.add('max');
         g.classList.toggle('uno', on);
       });
+      m.querySelector('iframe').addEventListener('load', function (ev) { reaplicar(ev.target.closest('.mon')); });
     }
   }
+  function titulo(m) { var v = POR_ID[m.dataset.v]; m.querySelector('.hud .tit span').textContent = v ? v.t : ''; }
   function cargarMonitor(m, id) {
     var v = POR_ID[id] || POR_ID[DEFECTO[0]];
-    m.querySelector('iframe').src = v.url + (v.url.indexOf('?') >= 0 ? '&' : '?') + 'mon=' + m.dataset.i + '&t=' + Date.now();
+    m.dataset.v = v.id; titulo(m);
+    var url = v.url + (v.url.indexOf('?') >= 0 ? '&' : '?') + 'mon=' + m.dataset.i + '&t=' + Date.now();
+    if (url.indexOf('embed=1') >= 0) url += '&menu=1';
+    m.querySelector('iframe').src = url;
+    m.querySelector('.menu').classList.remove('on'); m.querySelector('.hud').classList.remove('abierto');
   }
   function guardar() {
-    ls.set('mp_nowcasting', JSON.stringify([].map.call(document.querySelectorAll('.mon select'), function (s) { return s.value; })));
+    ls.set('mp_nowcasting', JSON.stringify([].map.call(document.querySelectorAll('.mon'), function (m) { return m.dataset.v; })));
+    ls.set('mp_nowcasting_opc', JSON.stringify(OPC));
+  }
+  function api(m) { try { return m.querySelector('iframe').contentWindow.__mpMon || null; } catch (e) { return null; } }
+
+  // Al cargar la vista, se reaplican las opciones extra que el usuario dejó en ese monitor
+  function reaplicar(m) {
+    var o = OPC[m.dataset.i]; if (!o) return;
+    var n = 0, iv = setInterval(async function () {
+      var a = api(m);
+      if (++n > 60) return clearInterval(iv);
+      if (!a) return;
+      clearInterval(iv);
+      if (a.vista !== 'radar') return;
+      await new Promise(function (r) { setTimeout(r, 2500); });
+      try {
+        if (o.radares) for (var c in o.radares) { var st = a.estado().radares; if (st && st[c] !== o.radares[c]) await a.radar(c, o.radares[c]); }
+        if (o.opacidad) a.opacidad(o.opacidad);
+        if (o.seguirRadar != null) a.seguirRadar(o.seguirRadar);
+        if (o.seguirSat != null) a.seguirSat(o.seguirSat);
+        if (o.leyenda === false) a.leyenda(false);
+        if (o.goesOp) a.goesOp(o.goesOp);
+        if (o.anim) a.animacion(true);
+      } catch (e) { }
+    }, 500);
+  }
+  function opc(m, k, v) { var i = m.dataset.i; OPC[i] = OPC[i] || {}; OPC[i][k] = v; guardar(); }
+
+  function alternarMenu(m) {
+    var men = m.querySelector('.menu'), on = !men.classList.contains('on');
+    document.querySelectorAll('.mon .menu').forEach(function (x) { x.classList.remove('on'); });
+    document.querySelectorAll('.mon .hud').forEach(function (x) { x.classList.remove('abierto'); });
+    if (on) { pintarMenu(m); men.classList.add('on'); m.querySelector('.hud').classList.add('abierto'); }
   }
 
-  // ---------- Acceso ----------
+  function pintarMenu(m) {
+    var men = m.querySelector('.menu'), a = api(m), e = a ? a.estado() : null, v = POR_ID[m.dataset.v] || {};
+    var chips = function (attr, lista, act) { return '<div class="chips">' + lista.map(function (x) { return '<button data-' + attr + '="' + x[0] + '" class="' + (x[0] === act ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>'; };
+    var h = '<h4>Vista</h4><select data-k="vista">' + opciones(m.dataset.v) + '</select>';
+    if (e && e.vista === 'radar') {
+      if (e.radares && v.id.indexOf('s-') !== 0) {
+        h += '<h4>Producto del radar</h4>' + chips('campo', Object.keys(CAMPOS_TXT).map(function (k) { return [k, CAMPOS_TXT[k]]; }), e.campo);
+        h += '<h4>Radares encendidos</h4><div class="chips">' + Object.keys(RAD).map(function (c) { return '<button data-radar="' + c + '" class="' + (e.radares[c] ? 'on' : '') + '">' + RAD[c] + '</button>'; }).join('') + '</div>';
+        h += '<div class="fila">Opacidad<input type="range" min="20" max="100" data-k="op" value="' + e.opacidad + '"><span class="val">' + e.opacidad + '%</span></div>';
+        h += '<h4>Animación y seguimiento</h4><div class="chips">' +
+          '<button data-t="anim" class="' + (e.anim ? 'on' : '') + '">▶ Animar últimas 6</button>' +
+          '<button data-t="segR" class="' + (e.seguirRadar ? 'on' : '') + '">Seguir celdas radar</button>' +
+          '<button data-t="segS" class="' + (e.seguirSat ? 'on' : '') + '">Seguir celdas satélite</button>' +
+          '<button data-t="ley" class="' + (e.leyenda ? 'on' : '') + '">Escala</button></div>';
+        h += '<h4>Centrar en</h4><div class="chips">' + Object.keys(RAD).map(function (c) { return '<button data-centro="' + c + '">' + RAD[c] + '</button>'; }).join('') + '</div>';
+      }
+      h += '<h4>Satélite GOES-19 superpuesto</h4>' + chips('goes', [['', 'Apagado'], ['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor']], e.goes);
+      if (e.goes) h += '<div class="fila">Opacidad satélite<input type="range" min="20" max="100" data-k="gop" value="' + e.goesOp + '"><span class="val">' + e.goesOp + '%</span></div>';
+    }
+    if (e) h += '<h4>Fondo</h4>' + chips('fondo', [['oscuro', 'Oscuro'], ['calles', 'Calles'], ['satelite', 'Satélite']], e.fondo);
+    h += '<div class="fila" style="margin-top:10px"><span>Zoom</span><div class="chips"><button data-z="1">＋</button><button data-z="-1">－</button></div></div>';
+    if (!a && (v.url || '').indexOf('embed=1') >= 0) h += '<p class="nota">Las opciones del mapa aparecen cuando el monitor termina de cargar.</p>';
+    if (!a && (v.url || '').indexOf('embed=1') < 0) h = h.replace(/<div class="fila" style="margin-top:10px">[\s\S]*$/, '');
+    men.innerHTML = h;
+
+    var re = function () { setTimeout(function () { if (men.classList.contains('on')) pintarMenu(m); }, 300); };
+    men.querySelector('[data-k=vista]').onchange = function () { delete OPC[m.dataset.i]; cargarMonitor(m, this.value); guardar(); };
+    men.querySelectorAll('[data-campo]').forEach(function (b) { b.onclick = async function () {
+      await a.campo(b.dataset.campo);
+      var rad = (m.dataset.v.match(/^r-(RMA\d+)/) || [])[1];
+      if (rad && POR_ID['r-' + rad + '-' + b.dataset.campo]) { m.dataset.v = 'r-' + rad + '-' + b.dataset.campo; titulo(m); guardar(); }
+      re(); }; });
+    men.querySelectorAll('[data-radar]').forEach(function (b) { b.onclick = async function () {
+      var on = !b.classList.contains('on'); b.classList.toggle('on', on); await a.radar(b.dataset.radar, on);
+      opc(m, 'radares', a.estado().radares); }; });
+    var op = men.querySelector('[data-k=op]');
+    if (op) op.oninput = function () { a.opacidad(+op.value); op.nextElementSibling.textContent = op.value + '%'; opc(m, 'opacidad', +op.value); };
+    var gop = men.querySelector('[data-k=gop]');
+    if (gop) gop.oninput = function () { a.goesOp(+gop.value); gop.nextElementSibling.textContent = gop.value + '%'; opc(m, 'goesOp', +gop.value); };
+    men.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () {
+      var on = !b.classList.contains('on'); b.classList.toggle('on', on);
+      if (b.dataset.t === 'anim') { a.animacion(on); opc(m, 'anim', on); }
+      if (b.dataset.t === 'segR') { a.seguirRadar(on); opc(m, 'seguirRadar', on); }
+      if (b.dataset.t === 'segS') { a.seguirSat(on); opc(m, 'seguirSat', on); }
+      if (b.dataset.t === 'ley') { a.leyenda(on); opc(m, 'leyenda', on); }
+    }; });
+    men.querySelectorAll('[data-centro]').forEach(function (b) { b.onclick = function () { a.centrar(b.dataset.centro); }; });
+    men.querySelectorAll('[data-goes]').forEach(function (b) { b.onclick = function () { a.goes(b.dataset.goes); re(); }; });
+    men.querySelectorAll('[data-fondo]').forEach(function (b) { b.onclick = function () { a.fondo(b.dataset.fondo); re(); }; });
+    men.querySelectorAll('[data-z]').forEach(function (b) { b.onclick = function () { if (a) a.zoom(+b.dataset.z); }; });
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.mon .menu.on').forEach(function (x) { alternarMenu(x.closest('.mon')); }); });
+
   function velo(html) { $('velo').style.display = 'flex'; $('velo-caja').innerHTML = html; }
   function pantallaChica() { return Math.max(screen.width, window.innerWidth) < ANCHO_MIN || Math.max(screen.height, window.innerHeight) < ALTO_MIN || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); }
 
@@ -181,7 +291,7 @@
     }
   }
 
-  $('b-recargar').onclick = function () { document.querySelectorAll('.mon').forEach(function (m) { cargarMonitor(m, m.querySelector('select').value); }); };
+  $('b-recargar').onclick = function () { document.querySelectorAll('.mon').forEach(function (m) { cargarMonitor(m, m.dataset.v); }); };
   $('b-salir').onclick = function () { ls.del('metric_token'); $('grilla').innerHTML = ''; pedirIngreso('Sesión cerrada.'); };
   setInterval(function () {
     $('reloj').textContent = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) + ' ART';

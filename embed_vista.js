@@ -82,6 +82,7 @@
         .forEach(function (m) { try { m && m.invalidateSize(); } catch (e) { } });
     });
     if (q.get('etiqueta')) avisar(q.get('etiqueta'));
+    if (q.get('menu') === '1') instalarApi();
     // botones flotantes del panel (Pronóstico/Riego, sonido, instalar): fuera del monitor
     var limpiar = function () {
       var caja = document.getElementById(CAJA);
@@ -92,5 +93,73 @@
     };
     limpiar(); [1500, 4000, 10000].forEach(function (t) { setTimeout(limpiar, t); });
   }
+  /* ---------- Control desde Nowcasting (?menu=1) ----------
+     Los botones que el mapa tiene arriba a la derecha (fondo, seguir celdas) y el zoom pasan al menú del monitor,
+     así el mapa queda limpio. Nowcasting los maneja con window.__mpMon (misma página, mismo origen). */
+  function instalarApi() {
+    var st = document.createElement('style');
+    st.textContent =
+      '#' + CAJA + ' .leaflet-top.leaflet-right, #' + CAJA + ' .leaflet-control-zoom{display:none!important}' +
+      '#rad-leyenda{transform:scale(.86);transform-origin:top left}' +
+      '#mp-anim-flot{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:9600;width:min(560px,calc(100vw - 24px));' +
+      'background:rgba(5,8,15,.88);border:1px solid rgba(56,189,248,.3);border-radius:14px;padding:8px 10px;backdrop-filter:blur(8px)}' +
+      '#mp-anim-flot #radar-anim{font-size:11px}';
+    document.head.appendChild(st);
+    var anim = { flot: null, origen: null };
+    function radarOn(code) { try { return !!(RADARES[code] && RADARES[code].activo); } catch (e) { return false; } }
+    function goesActual() { var b = document.querySelector('#goes-btns button[style*="#0ea5e9"]'); return b ? (b.getAttribute('data-b') || '') : ''; }
+    function opGoes() { var e = document.getElementById('goes-op'); return e ? +e.value : 80; }
+    window.__mpMon = {
+      vista: vista,
+      estado: function () {
+        var o = { vista: vista, fondo: (function () { try { return localStorage.getItem('mp_mapa_modo') || 'oscuro'; } catch (e) { return 'oscuro'; } })() };
+        if (vista === 'radar') {
+          o.campo = (typeof RADAR_CAMPO !== 'undefined') ? RADAR_CAMPO : 'COLMAX';
+          o.opacidad = (typeof radarOpacidad !== 'undefined') ? Math.round(radarOpacidad * 100) : 70;
+          o.radares = { RMA11: radarOn('RMA11'), RMA20: radarOn('RMA20'), RMA15: radarOn('RMA15') };
+          o.goes = goesActual(); o.goesOp = opGoes();
+          o.anim = !!anim.flot;
+          o.leyenda = !(document.getElementById('rad-leyenda') || { style: {} }).dataset.oculta;
+          try { o.seguirRadar = localStorage.getItem('mp_seguir_radar') !== '0'; } catch (e) { o.seguirRadar = true; }
+          var cs = document.getElementById('chk-sat-celdas'); o.seguirSat = cs ? cs.checked : false;
+        }
+        return o;
+      },
+      campo: function (v) { var s = document.getElementById('sel-campo'); if (s) s.value = v; return cambiarCampoRadar(v); },
+      opacidad: function (v) { cambiarOpacidadRadar(v); },
+      radar: async function (code, on) { var ck = document.getElementById('chk-' + code); if (ck) ck.checked = on; await toggleRadar(code, on, true); },
+      goes: function (b) { var e = document.querySelector('#goes-btns button[data-b="' + (b || '') + '"]'); if (e) e.click(); },
+      goesOp: function (v) { var e = document.getElementById('goes-op'); if (e) { e.value = v; e.dispatchEvent(new Event('input')); } },
+      seguirRadar: function (on) { try { localStorage.setItem('mp_seguir_radar', on ? '1' : '0'); } catch (e) { } window.dispatchEvent(new CustomEvent('mp-seguir-radar', { detail: { on: on, desde: 'mapa' } })); },
+      seguirSat: function (on) { window.dispatchEvent(new CustomEvent('mp-seguir-sat', { detail: { on: on } })); },
+      leyenda: function (on) { var l = document.getElementById('rad-leyenda'); if (!l) return; if (on) { delete l.dataset.oculta; l.style.removeProperty('display'); } else { l.dataset.oculta = '1'; l.style.setProperty('display', 'none', 'important'); } },
+      fondo: function (m) {
+        if (vista === 'radar' && typeof cambiarModoMapaRadar === 'function') return cambiarModoMapaRadar(m);
+        var b = document.querySelector('#' + CAJA + ' [data-modo="' + m + '"]'); if (b) b.click();
+      },
+      animacion: function (on) {
+        var w = document.getElementById('radar-anim'); if (!w) return;
+        if (on && !anim.flot) {
+          anim.origen = w.parentNode; anim.flot = document.createElement('div'); anim.flot.id = 'mp-anim-flot';
+          anim.flot.appendChild(w); document.body.appendChild(anim.flot);
+          var n = 0, iv = setInterval(function () {      // arranca apenas estén cargadas las imágenes
+            var p = w.querySelector('[data-ra="play"]');
+            if (!anim.flot || ++n > 40) return clearInterval(iv);
+            if (p && !p.disabled) { clearInterval(iv); if (p.textContent !== '⏸') p.click(); }
+          }, 500);
+        } else if (!on && anim.flot) {
+          var pp = w.querySelector('[data-ra="play"]'); if (pp && /❚|⏸|Pausa/.test(pp.textContent + pp.getAttribute('aria-label'))) pp.click();
+          anim.origen.appendChild(w); anim.flot.remove(); anim.flot = null;
+        }
+      },
+      centrar: function (code) {
+        var C = { RMA11: [-27.50, -64.91], RMA20: [-24.74, -64.25], RMA15: [-29.95, -66.98] };
+        try { if (C[code]) mapRadar.setView(C[code], 7); } catch (e) { }
+      },
+      zoom: function (d) { var m = vista === 'radar' ? mapRadar : vista === 'telemetria' ? mapTelemetria : mapCauces; try { d > 0 ? m.zoomIn() : m.zoomOut(); } catch (e) { } }
+    };
+    try { parent.postMessage({ mpMon: 'listo', mon: q.get('mon') }, location.origin); } catch (e) { }
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
