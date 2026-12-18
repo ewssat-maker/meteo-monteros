@@ -199,10 +199,14 @@
     '.mp-card .ir{position:absolute;right:16px;bottom:16px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--t);color:#05080f;font-size:16px;transform:scale(.7);opacity:0;transition:all .4s cubic-bezier(.2,.8,.2,1)}',
     '.mp-card.act .ir{transform:scale(1);opacity:1}.mp-card.act:hover .ir{transform:translateX(4px)}',
     '.mp-card.off{filter:grayscale(.8);cursor:default}',
-    '.mp-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:2px}',
-    '.mp-nav button.fl{width:40px;height:40px;border-radius:50%;background:rgba(15,23,42,.85);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);color:#e2e8f0;cursor:pointer;font-size:14px;transition:all .2s}',
-    '.mp-nav button.fl:hover{background:var(--c);color:#05080f}',
-    '.mp-puntos{display:flex;gap:6px;align-items:center}',
+    '.mp-nav{display:contents}',
+    '.mp-nav button.fl{position:absolute;top:calc(50% - 8px);transform:translateY(-50%);z-index:3;width:36px;height:64px;border-radius:14px;border:0;cursor:pointer;font-size:15px;color:#e2e8f0;',
+    'background:linear-gradient(90deg,rgba(5,8,15,.55),rgba(5,8,15,0));opacity:.28;transition:opacity .3s,color .3s,transform .3s}',
+    '.mp-nav button.fl[data-d="-1"]{left:6px}.mp-nav button.fl[data-d="1"]{right:6px;background:linear-gradient(270deg,rgba(5,8,15,.55),rgba(5,8,15,0))}',
+    '.mp-carr:hover .mp-nav button.fl{opacity:.75}.mp-nav button.fl:hover{opacity:1!important;color:var(--c)}',
+    '.mp-nav button.fl[data-d="-1"]:hover{transform:translate(-3px,-50%)}.mp-nav button.fl[data-d="1"]:hover{transform:translate(3px,-50%)}',
+    '.mp-puntos{display:none!important}',
+    '@media(max-width:520px){.mp-puntos{display:flex!important;justify-content:center;gap:6px;align-items:center;margin-top:2px}}',
     '.mp-puntos button{width:8px;height:8px;border-radius:999px;border:0;padding:0;background:rgba(148,163,184,.35);cursor:pointer;transition:all .35s;position:relative;overflow:hidden}',
     '.mp-puntos button.on{width:34px;background:rgba(148,163,184,.25)}',
     '.mp-puntos button.on::after{content:"";position:absolute;inset:0;background:var(--c);transform-origin:left;animation:mpAvance var(--dur,5s) linear forwards}',
@@ -287,7 +291,7 @@
   // Carrusel: avanza solo cada 5 s. Arrastre, dedo, flechas, puntos o teclado lo mueven a mano y pausan el avance unos segundos.
   function carrusel(raiz) {
     var pista = raiz.querySelector('.mp-pista'), cards = [].slice.call(pista.children), puntos = [].slice.call(raiz.querySelectorAll('.mp-puntos button'));
-    var act = 0, timer = null, DUR = 5000, pausado = false;
+    var act = 0, timer = null, DUR = 1000, pausado = false;   // cambia de tarjeta cada 1 s
     function centro(i) { var c = cards[i]; pista.scrollTo({ left: c.offsetLeft - (pista.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' }); }
     function marcar(i) {
       if (i === act && cards[i].classList.contains('act')) return;

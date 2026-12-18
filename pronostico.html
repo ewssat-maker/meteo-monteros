@@ -120,7 +120,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:
    <div class="mapwrap"><div id="mapa"></div><div class="seg varm" id="var"><button data-v="tmax" class="on"><i class="fa-solid fa-temperature-arrow-up"></i>Máxima</button><button data-v="tmin"><i class="fa-solid fa-temperature-arrow-down"></i>Mínima</button><button data-v="lluvia"><i class="fa-solid fa-cloud-rain"></i>Lluvia</button></div><div class="seg fondo" id="fondo"><button data-m="oscuro"><i class="fa-solid fa-moon"></i>Oscuro</button><button data-m="calles"><i class="fa-solid fa-road"></i>Calles</button><button data-m="satelite"><i class="fa-solid fa-earth-americas"></i>Satélite</button></div><div class="scan on" id="scan"></div>
     <div class="hud" id="hud"><b>Cargando la red…</b>Interpolando estaciones</div>
     <div class="ley" id="ley"></div></div>
-   <div class="tiempo"><button class="play" id="play" aria-label="Animar los días"><i class="fa-solid fa-play"></i></button><div class="dias4" id="d4"></div></div>
+   <div class="tiempo"><button class="play" id="play" aria-label="Animar los días"><i class="fa-solid fa-play"></i></button><div class="dias4" id="d4"></div><button class="play" id="compartir" aria-label="Compartir imagen del mapa" title="Compartir imagen del mapa"><i class="fa-solid fa-share-nodes"></i></button></div>
    <p class="mu" id="metodo" style="margin:10px 0 0"></p>
   </section>
   <section class="panel pos" id="pos"><h3>Tu posición</h3><div class="cargando"><div class="rueda"></div><span>Buscando tu ubicación y la estación más cercana…</span></div></section>
@@ -213,11 +213,13 @@ function esc_(v){if(v==="lluvia"||!DATA)return ESC[v];DATA._esc=DATA._esc||{};if
 function usadas(v,d){const todas=DATA.estaciones.filter(e=>valor(e,v,d)!=null),corr=todas.filter(e=>{const p=e.pron[String(d)];return p&&p.corregido});
  return corr.length>=6?{lista:corr,solo:true,n:todas.length}:{lista:todas,solo:false,n:todas.length}}
 function valor(e,v,d){const p=e.pron&&e.pron[String(d)];return p?p[v]:null}
-function malla(v,d){const k=REG+v+d;if(MALLAS[k])return MALLAS[k];
- const bb=DATA.bbox,E=esc_(v),pts=usadas(v,d).lista.map(e=>({la:e.lat,lo:e.lon,v:valor(e,v,d),z:e._z}));
+function malla(v,d){const k=REG+v+d;if(MALLAS[k])return MALLAS[k];const cv=campo(v,d,DATA.bbox,340);return MALLAS[k]=cv?cv.toDataURL():null}
+/* Campo interpolado (IDW + corrección por altura) sobre un recuadro y un ancho en píxeles dados. */
+function campo(v,d,bb,W){
+ const E=esc_(v),pts=usadas(v,d).lista.map(e=>({la:e.lat,lo:e.lon,v:valor(e,v,d),z:e._z}));
  if(pts.length<3)return null;const tmp=v!=="lluvia",LAP=0.0065;
  pts.forEach(p=>{p.w=tmp&&p.z!=null?p.v+LAP*p.z:p.v});
- const W=340,yN=lat2y(bb[2],0),yS=lat2y(bb[0],0),H=Math.round(W*(yS-yN)/((bb[3]-bb[1])/360));
+ const yN=lat2y(bb[2],0),yS=lat2y(bb[0],0),H=Math.round(W*(yS-yN)/((bb[3]-bb[1])/360));
  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const cx=cv.getContext("2d"),img=cx.createImageData(W,H),D=img.data;
  const cosl=Math.cos((bb[0]+bb[2])/2*Math.PI/180);
  for(let j=0;j<H;j++){const yy=yN+(yS-yN)*(j+.5)/H,lat=Math.atan(Math.sinh(Math.PI*(1-2*yy)))*180/Math.PI;
@@ -227,7 +229,7 @@ function malla(v,d){const k=REG+v+d;if(MALLAS[k])return MALLAS[k];
    const a=1,c=color(x,E),o=(j*W+i)*4;
    let al=1;if(!c){D[o+3]=0;continue}
    D[o]=c[0];D[o+1]=c[1];D[o+2]=c[2];D[o+3]=Math.round(205*a*al)}}
- cx.putImageData(img,0,0);return MALLAS[k]=cv.toDataURL()}
+ cx.putImageData(img,0,0);return cv}
 function pintar(){if(!DATA)return;const url=malla(VAR,DIA);const bb=DATA.bbox,b=[[bb[0],bb[1]],[bb[2],bb[3]]];
  const vieja=CAPA;if(url){CAPA=L.imageOverlay(url,b,{opacity:0,interactive:false,className:"capa"}).addTo(MAP);let t0=null;
   const an=ts=>{t0=t0||ts;const k=Math.min(1,(ts-t0)/600);CAPA.setOpacity(.82*k);if(vieja)vieja.setOpacity(.82*(1-k));if(k<1)requestAnimationFrame(an);else if(vieja)MAP.removeLayer(vieja)};requestAnimationFrame(an)}
@@ -259,6 +261,83 @@ function diasUI(){$("d4").innerHTML=DATA.dias.map((f,i)=>`<button data-d="${i}" 
 function parar(){if(PLAY){clearInterval(PLAY);PLAY=null;$("play").classList.remove("on");$("play").innerHTML='<i class="fa-solid fa-play"></i>'}}
 $("play").onclick=()=>{if(PLAY){parar();return}$("play").classList.add("on");$("play").innerHTML='<i class="fa-solid fa-pause"></i>';
  const paso=()=>{DIA=(DIA+1)%DATA.dias.length;diasUI();pintar()};paso();PLAY=setInterval(paso,1800)};
+
+/* ---------- Compartir imagen del mapa ----------
+   Administrador: solo el campo pronosticado recortado a la provincia, con límites y la escala, sin marcas.
+   Resto de los usuarios: el mapa completo como se ve, con encabezado y marca de agua MetricPoint · Clivanta360. */
+function cargarImg(src){return new Promise(ok=>{const im=new Image();im.crossOrigin="anonymous";im.onload=()=>ok(im);im.onerror=()=>ok(null);im.src=src})}
+function escalaCanvas(cx,x,y,w,E,claro){
+ const tx=claro?"#0f172a":"#e2e8f0",sub=claro?"#475569":"#94a3b8";
+ cx.fillStyle=tx;cx.font="700 15px Inter,Arial,sans-serif";cx.textAlign="left";cx.fillText(`${E.t} (${E.u})`,x,y);
+ const by=y+10,bh=14;
+ if(E.disc){const n=E.col.length,cw=w/n;E.col.forEach((c,i)=>{cx.fillStyle=c;cx.fillRect(x+i*cw,by,cw-1,bh)});
+  cx.fillStyle=sub;cx.font="11px Inter,Arial,sans-serif";cx.textAlign="center";E.niv.forEach((nv,i)=>cx.fillText(String(nv),x+i*cw+cw/2,by+bh+14))}
+ else{const g=cx.createLinearGradient(x,0,x+w,0);E.st.forEach(s=>g.addColorStop(Math.min(1,Math.max(0,(s[0]-E.min)/(E.max-E.min))),s[1]));cx.fillStyle=g;cx.fillRect(x,by,w,bh);
+  cx.fillStyle=sub;cx.font="11px Inter,Arial,sans-serif";const pasos=6;for(let i=0;i<=pasos;i++){const v=E.min+(E.max-E.min)*i/pasos;cx.textAlign=i===0?"left":i===pasos?"right":"center";cx.fillText(String(Math.round(v)),x+w*i/pasos,by+bh+14)}}
+ cx.textAlign="left";return by+bh+22}
+
+async function imagenLimpia(){
+ const P=LIM&&LIM[REG];if(!P){throw new Error("todavía no cargaron los límites provinciales")}
+ let la0=90,la1=-90,lo0=180,lo1=-180;P.poli.forEach(([la,lo])=>{la0=Math.min(la0,la);la1=Math.max(la1,la);lo0=Math.min(lo0,lo);lo1=Math.max(lo1,lo)});
+ const pad=.04,bb=[la0-pad,lo0-pad,la1+pad,lo1+pad],W=1000,yN=lat2y(bb[2],0),yS=lat2y(bb[0],0),H=Math.round(W*(yS-yN)/((bb[3]-bb[1])/360));
+ const cf=campo(VAR,DIA,bb,W);if(!cf)throw new Error("no hay estaciones suficientes para este día");
+ const M=40,ESCH=70,cv=document.createElement("canvas");cv.width=W+2*M;cv.height=H+2*M+ESCH;const cx=cv.getContext("2d");
+ cx.fillStyle="#0b1220";cx.fillRect(0,0,cv.width,cv.height);
+ const px=([la,lo])=>[M+(lo-bb[1])/(bb[3]-bb[1])*W,M+(lat2y(la,0)-yN)/(yS-yN)*H];
+ const camino=pts=>{cx.beginPath();pts.forEach((p,i)=>{const[x,y]=px(p);i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.closePath()};
+ cx.save();camino(P.poli);cx.clip();cx.imageSmoothingEnabled=true;cx.globalAlpha=1;cx.drawImage(cf,M,M,W,H);cx.restore();
+ cx.lineJoin="round";cx.strokeStyle="rgba(255,255,255,.45)";cx.lineWidth=.9;(P.deptos||[]).forEach(d=>{camino(d);cx.stroke()});
+ cx.strokeStyle="#f8fafc";cx.lineWidth=2.6;camino(P.poli);cx.stroke();
+ escalaCanvas(cx,M,H+2*M+8,W,esc_(VAR),false);
+ return cv}
+
+async function imagenCompleta(){
+ const el=$("mapa"),r=el.getBoundingClientRect(),K=2,W=Math.round(r.width),H=Math.round(r.height),TOP=64,BOT=78;
+ const cv=document.createElement("canvas");cv.width=W*K;cv.height=(H+TOP+BOT)*K;const cx=cv.getContext("2d");cx.scale(K,K);
+ cx.fillStyle="#0b1220";cx.fillRect(0,0,W,H+TOP+BOT);
+ cx.save();cx.translate(0,TOP);cx.beginPath();cx.rect(0,0,W,H);cx.clip();
+ const z=MAP.getZoom(),pb=MAP.getPixelBounds(),org=MAP.getPixelOrigin?null:null,c=MODOS[FONDO.m]||MODOS.oscuro;
+ const off=MAP.containerPointToLayerPoint([0,0]),tl=MAP.getPixelBounds().min;
+ const capaTiles=async tpl=>{const t0x=Math.floor(pb.min.x/256),t1x=Math.floor(pb.max.x/256),t0y=Math.floor(pb.min.y/256),t1y=Math.floor(pb.max.y/256),zz=Math.min(z,(tpl===c.base[0]&&c.base[1].maxNativeZoom)||z),f=2**(z-zz);
+  const tareas=[];for(let x=t0x;x<=t1x;x++)for(let y=t0y;y<=t1y;y++){const sx=Math.floor(x/f),sy=Math.floor(y/f);
+   tareas.push(cargarImg(tpl.replace("{z}",zz).replace("{x}",sx).replace("{y}",sy)).then(im=>{if(!im)return;const tw=256*f;cx.drawImage(im,(x%f)*256/f,(y%f)*256/f,256/f,256/f,x*256-pb.min.x,y*256-pb.min.y,256,256)}))}
+  await Promise.all(tareas)};
+ try{await capaTiles(c.base[0])}catch(e){}
+ if(CAPA){const im=await cargarImg(malla(VAR,DIA));if(im){const bb=DATA.bbox,a=MAP.latLngToContainerPoint([bb[2],bb[1]]),b=MAP.latLngToContainerPoint([bb[0],bb[3]]);cx.globalAlpha=.82;cx.drawImage(im,a.x,a.y,b.x-a.x,b.y-a.y);cx.globalAlpha=1}}
+ if(LIM){const cl=FONDO.m==="calles";for(const k of ["tucuman","salta"]){const P=LIM[k];if(!P)continue;
+  const camino=pts=>{cx.beginPath();pts.forEach((p,i)=>{const q=MAP.latLngToContainerPoint(p);i?cx.lineTo(q.x,q.y):cx.moveTo(q.x,q.y)});cx.closePath()};
+  cx.strokeStyle=cl?"rgba(51,65,85,.5)":"rgba(226,232,240,.45)";cx.lineWidth=.8;(P.deptos||[]).forEach(d=>{camino(d);cx.stroke()});
+  cx.strokeStyle=cl?"#1e293b":"#f8fafc";cx.lineWidth=2.4;camino(P.poli);cx.stroke()}}
+ if(c.sobre)try{await capaTiles(c.sobre)}catch(e){}
+ for(const e of visibles()){const v=valor(e,VAR,DIA);if(v==null)continue;const q=MAP.latLngToContainerPoint([e.lat,e.lon]);if(q.x<0||q.y<0||q.x>W||q.y>H)continue;
+  cx.fillStyle=cconf(e.confiabilidad);cx.beginPath();cx.arc(q.x,q.y,4.5,0,7);cx.fill();cx.strokeStyle="#050a14";cx.lineWidth=1.5;cx.stroke();
+  if(MAP.getZoom()>=8){const t=VAR==="lluvia"?f1(v)+" mm":f0(v)+"°";cx.font="700 11px Inter,Arial,sans-serif";cx.lineWidth=3;cx.strokeStyle="#050a14";cx.strokeText(t,q.x+7,q.y+4);cx.fillStyle="#fff";cx.fillText(t,q.x+7,q.y+4)}}
+ // marca de agua en diagonal
+ cx.save();cx.globalAlpha=.09;cx.fillStyle="#fff";cx.font="800 30px Inter,Arial,sans-serif";cx.rotate(-Math.PI/9);
+ for(let y=-H;y<H*2;y+=150)for(let x=-W;x<W*2;x+=430)cx.fillText("MetricPoint · Clivanta360",x,y);cx.restore();
+ cx.restore();
+ // encabezado
+ cx.fillStyle="#e2e8f0";cx.font="800 20px Inter,Arial,sans-serif";cx.fillText(`Pronóstico inteligente · ${DATA.nombre}`,16,28);
+ cx.fillStyle="#22d3ee";cx.font="600 13px Inter,Arial,sans-serif";cx.fillText(`${ESC[VAR].t} · ${dlar(DATA.dias[DIA])}`,16,50);
+ cx.textAlign="right";cx.fillStyle="#fff";cx.font="900 18px Inter,Arial,sans-serif";cx.fillText("MetricPoint",W-16,30);
+ cx.fillStyle="#94a3b8";cx.font="700 11px Inter,Arial,sans-serif";cx.fillText("CLIVANTA360",W-16,48);cx.textAlign="left";
+ // escala y pie
+ const y2=escalaCanvas(cx,16,H+TOP+20,Math.min(520,W-32),esc_(VAR),false);
+ cx.fillStyle="#64748b";cx.font="10px Inter,Arial,sans-serif";cx.textAlign="right";
+ cx.fillText(`Generado ${new Date().toLocaleString("es-AR",{dateStyle:"short",timeStyle:"short"})} · estaciones de la red con corrección propia`,W-16,H+TOP+BOT-10);cx.textAlign="left";
+ return cv}
+
+async function compartirImagen(){
+ const b=$("compartir");if(b.disabled)return;b.disabled=true;const ic=b.innerHTML;b.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i>';
+ try{
+  const cv=DATA&&DATA.es_admin?await imagenLimpia():await imagenCompleta();
+  const blob=await new Promise(ok=>cv.toBlob(ok,"image/png"));if(!blob)throw new Error("no se pudo armar la imagen");
+  const nom=`pronostico-${REG}-${VAR}-${DATA.dias[DIA]}.png`,file=new File([blob],nom,{type:"image/png"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:`${ESC[VAR].t} · ${dlar(DATA.dias[DIA])}`})}catch(e){if(e.name!=="AbortError")throw e}}
+  else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+ }catch(e){alert("No se pudo compartir la imagen: "+e.message)}
+ finally{b.disabled=false;b.innerHTML=ic}}
+$("compartir").onclick=compartirImagen;
 document.querySelectorAll("#reg button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#reg button").forEach(x=>x.classList.toggle("on",x===b));REG=b.dataset.r;cargarRegion()});
 document.querySelectorAll("#var button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#var button").forEach(x=>x.classList.toggle("on",x===b));VAR=b.dataset.v;pintar()});
 async function cargarRegion(){parar();$("scan").classList.add("on");$("hud").innerHTML="<b>Consultando la red…</b>Pronóstico corregido de cada estación";
