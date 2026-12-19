@@ -154,6 +154,25 @@
         <p id="vig-msg" class="text-[11px] text-slate-300 mt-2"></p>
         <div id="vig-hist" class="mt-2 space-y-1 text-[11px]"></div>
       </div>
+      <div id="pluv" class="bg-slate-900 border border-slate-700 rounded-2xl p-4 text-xs text-slate-300">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <p class="font-black text-sm"><i class="fa-solid fa-cloud-rain mr-1 text-sky-400"></i>Pluviómetros en revisión</p>
+          <span id="pluv-n" class="rounded-full px-2 py-0.5 text-[10px] font-black bg-slate-700">…</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mb-2">El vigía pone en revisión la lluvia que no confirman las vecinas ni el radar. Vos decidís: <b>Mide bien</b> la libera, recupera su lluvia y el vigía no la vuelve a descartar; <b>Mide mal</b> la deja en revisión hasta cuando elijas.</p>
+        <div class="flex items-center gap-2 mb-2"><span class="text-[11px]">Tu decisión dura:</span>
+          <select id="pluv-dur" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[11px]"><option value="24">24 horas</option><option value="72" selected>3 días</option><option value="168">7 días</option><option value="720">30 días</option><option value="">Hasta que yo la cambie</option></select></div>
+        <div id="pluv-lista" class="space-y-2"></div>
+        <p class="font-bold text-slate-200 mt-3">Marcadas por vos como confiables</p>
+        <div id="pluv-conf" class="space-y-1 mt-1"></div>
+        <p class="font-bold text-slate-200 mt-3">Poner otra estación en revisión</p>
+        <div class="flex flex-wrap gap-2 mt-1">
+          <select id="pluv-est" class="flex-1 min-w-[180px] bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[11px]"></select>
+          <input id="pluv-nota" placeholder="Nota (opcional)" class="flex-1 min-w-[120px] bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[11px]">
+          <button id="pluv-poner" class="btn bg-red-700 text-white rounded-lg px-3 py-1.5 text-[11px] font-bold">Poner en revisión</button>
+        </div>
+        <p id="pluv-msg" class="text-[11px] mt-2"></p>
+      </div>
       <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 text-xs text-slate-300">
         <div class="flex items-center justify-between gap-2 mb-2">
           <p class="font-black text-sm"><i class="fa-solid fa-gauge-high mr-1 text-sky-400"></i>Demoras del servidor</p>
@@ -576,7 +595,46 @@ $('vig-rev').onclick = async () => {
   } catch (e) { $('vig-msg').textContent = e.message; }
 };
 
+// ---------------------------------------------------------------- pluviómetros en revisión (decisión del administrador)
+function fpl(iso) { return iso ? new Date(iso).toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : 'sin fecha de fin'; }
+async function cargarPluv() {
+  const d = await (await fetch(BASE + '/api/lluvia/cuarentena')).json();
+  const l = d.estaciones || [], c = d.confiables || [];
+  $('pluv-n').textContent = l.length ? l.length + ' en revisión' : 'todas sumando';
+  $('pluv-n').className = 'rounded-full px-2 py-0.5 text-[10px] font-black ' + (l.length ? 'bg-amber-600 text-white' : 'bg-emerald-700 text-white');
+  $('pluv-lista').innerHTML = l.length ? l.map(e => `<div class="border-t border-slate-800 pt-2">
+      <div class="flex flex-wrap items-center gap-1"><b class="text-slate-100">${esc(e.nombre)}</b><span class="rounded px-1.5 text-[10px] bg-slate-700">${esc(e.red || e.id)}</span>${e.manual ? '<span class="rounded px-1.5 text-[10px] bg-amber-700 text-white">decisión tuya</span>' : '<span class="rounded px-1.5 text-[10px] bg-slate-700">vigía</span>'}</div>
+      <div class="text-[11px] text-slate-400">${esc(e.motivo)}</div>
+      <div class="text-[11px] text-slate-500">Desde ${fpl(e.desde)} · hasta ${fpl(e.hasta)}</div>
+      <div class="flex gap-2 mt-1"><button class="btn bg-emerald-700 text-white rounded-lg px-3 py-1 text-[11px] font-bold" data-pl="liberar" data-id="${esc(e.id)}">Mide bien: liberar</button>
+      ${e.manual ? `<button class="btn bg-slate-700 text-white rounded-lg px-3 py-1 text-[11px] font-bold" data-pl="automatico" data-id="${esc(e.id)}">Volver a automático</button>`
+                 : `<button class="btn bg-red-700 text-white rounded-lg px-3 py-1 text-[11px] font-bold" data-pl="cuarentena" data-id="${esc(e.id)}">Mide mal: mantener</button>`}</div></div>`).join('')
+    : '<p class="text-slate-500">Ninguna: todos los pluviómetros suman lluvia.</p>';
+  $('pluv-conf').innerHTML = c.length ? c.map(e => `<div class="flex flex-wrap items-center gap-2"><b class="text-slate-100">${esc(e.nombre)}</b><span class="text-[11px] text-emerald-400">confiable hasta ${fpl(e.hasta)}</span>
+      <button class="btn bg-slate-700 text-white rounded-lg px-2 py-0.5 text-[10px] font-bold" data-pl="automatico" data-id="${esc(e.id)}">Volver a automático</button></div>`).join('')
+    : '<p class="text-slate-500">Ninguna.</p>';
+  document.querySelectorAll('#pluv [data-pl]').forEach(b => b.onclick = () => decidirPluv(b.dataset.id, b.dataset.pl));
+  if (!$('pluv-est').options.length) {
+    const k = await (await fetch(BASE + '/api/lluvia/estaciones_lista')).json();
+    $('pluv-est').innerHTML = (k.estaciones || []).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)} (${esc(e.red || e.id)})</option>`).join('');
+  }
+}
+async function decidirPluv(id, accion) {
+  const m = $('pluv-msg'); m.className = 'text-[11px] mt-2 text-slate-300'; m.textContent = 'Guardando…';
+  try {
+    const horas = accion === 'automatico' ? null : ($('pluv-dur').value || null);
+    const j = await api('/api/lluvia/cuarentena/decidir', { est_id: id, accion, horas, nota: $('pluv-nota').value });
+    m.className = 'text-[11px] mt-2 text-emerald-300';
+    m.textContent = accion === 'liberar' ? `${j.nombre}: liberada${j.rehechas ? ', ' + j.rehechas + ' lecturas de lluvia recuperadas' : ''}${j.rehacer_posible === false ? ' (red DRH: la lluvia ya anulada no se puede recuperar)' : ''}. Confiable hasta ${fpl(j.confiable_hasta)}.`
+      : accion === 'cuarentena' ? `${j.nombre}: en revisión hasta ${fpl(j.hasta)}.` : `${j.nombre}: vuelve al control automático del vigía.`;
+    $('pluv-nota').value = '';
+    await cargarPluv();
+  } catch (e) { m.className = 'text-[11px] mt-2 text-red-300'; m.textContent = 'No se pudo: ' + e.message; }
+}
+$('pluv-poner').onclick = () => decidirPluv($('pluv-est').value, 'cuarentena');
+
 async function cargarSistema() {
+  cargarPluv().catch(e => { $('pluv-lista').textContent = 'No se pudo leer la lista: ' + e.message; });
   cargarVigia().catch(e => { $('vig-comp').textContent = 'No se pudo leer el estado: ' + e.message; });
   const d = await api('/api/admin/sistema');
   const barra = d.bd_pct != null ? `<div class="h-2 bg-slate-800 rounded-full overflow-hidden mt-1"><div class="h-full ${d.bd_pct > 80 ? 'bg-red-500' : d.bd_pct > 50 ? 'bg-amber-400' : 'bg-emerald-500'}" style="width:${Math.min(100, d.bd_pct)}%"></div></div>` : '';
