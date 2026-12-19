@@ -41,12 +41,23 @@
       <button id="salir" class="underline">Salir</button>
     </div>
 
-    <nav class="grid grid-cols-4 gap-1 bg-slate-900 border border-slate-700 rounded-xl p-1" role="tablist">
+    <nav class="grid grid-cols-5 gap-1 bg-slate-900 border border-slate-700 rounded-xl p-1" role="tablist">
       <button class="tab rounded-lg py-2 text-xs font-bold" data-tab="cuentas" role="tab"><i class="fa-solid fa-users mr-1"></i>Cuentas</button>
       <button class="tab rounded-lg py-2 text-xs font-bold" data-tab="solicitudes" role="tab"><i class="fa-solid fa-inbox mr-1"></i>Pedidos <span id="b-sol" class="hidden ml-1 bg-red-500 text-white rounded-full px-1.5 text-[10px]"></span></button>
       <button class="tab rounded-lg py-2 text-xs font-bold" data-tab="alertas" role="tab"><i class="fa-solid fa-bell mr-1"></i>Alertas</button>
       <button class="tab rounded-lg py-2 text-xs font-bold" data-tab="sistema" role="tab"><i class="fa-solid fa-server mr-1"></i>Sistema</button>
+      <button class="tab rounded-lg py-2 text-xs font-bold" data-tab="lab" role="tab"><i class="fa-solid fa-flask mr-1"></i>Lab</button>
     </nav>
+
+    <!-- ============ LABORATORIO DE TORMENTAS (privado) ============ -->
+    <section id="tab-lab" class="hidden space-y-3">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 text-xs text-slate-300">
+        <p class="font-black text-sm"><i class="fa-solid fa-cloud-bolt mr-1 text-amber-400"></i>Laboratorio de tormentas · Valle de Lerma</p>
+        <p class="text-[11px] text-slate-400 mt-1">Privado: solo lo ve el administrador. Fase 1: dónde y a qué hora nacen las tormentas, según los rayos GLM de octubre a abril desde 2018. El GLM ubica con un error de 8 a 10 km y el primer rayo llega 15 a 30 min después de que la nube empieza a crecer: los mapas marcan zonas de disparo, no cerros exactos.</p>
+        <div id="lab-res" class="mt-2 text-[11px]"></div>
+      </div>
+      <div id="lab-img" class="space-y-3"></div>
+    </section>
 
     <!-- ============ CUENTAS ============ -->
     <section id="tab-cuentas" class="space-y-3">
@@ -301,7 +312,7 @@ $('dg-medir').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- pestañas
-const TABS = ['cuentas', 'solicitudes', 'alertas', 'sistema'];
+const TABS = ['cuentas', 'solicitudes', 'alertas', 'sistema', 'lab'];
 function irA(t) {
   if (!TABS.includes(t)) t = 'cuentas';
   TABS.forEach(k => $('tab-' + k).classList.toggle('hidden', k !== t));
@@ -310,6 +321,7 @@ function irA(t) {
   if (t === 'cuentas') cargarCuentas().catch(e => alert(e.message));
   if (t === 'solicitudes') cargarSol().catch(e => alert(e.message));
   if (t === 'alertas') cargar().catch(e => alert(e.message));
+  if (t === 'lab') cargarLab().catch(e => { $('lab-res').textContent = 'No se pudo cargar: ' + e.message; });
   if (t === 'sistema') cargarSistema().catch(e => { $('sis').textContent = e.message; });
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => irA(b.dataset.tab));
@@ -632,6 +644,27 @@ async function decidirPluv(id, accion) {
   } catch (e) { m.className = 'text-[11px] mt-2 text-red-300'; m.textContent = 'No se pudo: ' + e.message; }
 }
 $('pluv-poner').onclick = () => decidirPluv($('pluv-est').value, 'cuarentena');
+
+// ---------------------------------------------------------------- laboratorio de tormentas (privado)
+const LAB_TIT = { lerma_disparo_total: 'Dónde nacen las tormentas (todas las horas)', lerma_disparo_por_hora: 'Dónde nacen según la hora local',
+  lerma_disparo_por_regimen: 'Dónde nacen según el tipo de día', lerma_ciclo_diario: 'A qué hora nacen', lerma_altura_disparo: 'A qué altura nacen', lerma_desplazamiento: 'Hacia dónde se mueven' };
+const LAB_ORD = ['lerma_disparo_total', 'lerma_disparo_por_hora', 'lerma_disparo_por_regimen', 'lerma_ciclo_diario', 'lerma_altura_disparo', 'lerma_desplazamiento'];
+let labCargado = false;
+async function cargarLab() {
+  if (labCargado) return;
+  const d = await api('/api/admin/lab');
+  const r = d.resumen || {};
+  const meses = { 10: 'oct', 11: 'nov', 12: 'dic', 1: 'ene', 2: 'feb', 3: 'mar', 4: 'abr' };
+  $('lab-res').innerHTML = r.temporadas ? `<p>${esc(r.tormentas_lerma)} tormentas en ${esc(r.temporadas)} temporadas · hora pico de nacimiento: <b>${esc(r.hora_pico)} h</b></p>
+    <p>Por temporada y mes: ${[10, 11, 12, 1, 2, 3, 4].map(m => meses[m] + ' ' + Math.round((r.por_mes || {})[m] || 0)).join(' · ')}</p>` : 'Todavía no hay resultados.';
+  const nombres = (d.imagenes || []).map(f => f.replace('.png', '')).sort((a, b) => (LAB_ORD.indexOf(a) + 99) % 99 - (LAB_ORD.indexOf(b) + 99) % 99);
+  $('lab-img').innerHTML = nombres.map(n => `<figure class="bg-slate-900 border border-slate-700 rounded-2xl p-3"><figcaption class="text-xs font-bold text-slate-200 mb-2">${esc(LAB_TIT[n] || n)}</figcaption><img id="lab-${n}" alt="${esc(LAB_TIT[n] || n)}" class="w-full rounded-lg bg-white"></figure>`).join('');
+  for (const n of nombres) {
+    const resp = await fetch(BASE + '/api/admin/lab/' + n + '.png', { headers: { Authorization: 'Bearer ' + token } });
+    if (resp.ok) $('lab-' + n).src = URL.createObjectURL(await resp.blob());
+  }
+  labCargado = true;
+}
 
 async function cargarSistema() {
   cargarPluv().catch(e => { $('pluv-lista').textContent = 'No se pudo leer la lista: ' + e.message; });
