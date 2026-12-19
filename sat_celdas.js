@@ -4,7 +4,7 @@
    ★ tope que sobresale (corriente ascendente muy fuerte) · ⚡ salto de rayos (suele anticipar granizo y viento). */
 (function () {
     const API = 'https://metricmoisture-backend.onrender.com/api/satceldas';
-    const CADA_MS = 3 * 60000;
+    const CADA_MS = 60000;                    // cada 1 min (antes 3): la imagen nueva aparece apenas el servidor la procesa
     const COL = { principal: '#ef4444', otra: '#f97316', marcada: '#94a3b8', desarrollo: '#facc15' };
     const S = { capa: null, timer: null, datos: null, activo: true };
     try { S.activo = localStorage.getItem('mp_sat_celdas') !== '0'; } catch (e) { }
@@ -22,6 +22,7 @@
         if (c.seguida === false) l.push(`<span style="color:#cbd5e1">Marcada, sin seguimiento: ${esc(c.motivo_sin_seguimiento)}.</span>`);
         if (c.yunque_tmed_k != null) l.push(`Yunque: ${Math.round(c.yunque_km2)} km², tope medio ${gradC(c.yunque_tmed_k)} °C`);
         l.push(`Tope de la nube: <b>${gradC(c.tmin_k)} °C</b> · núcleo ${Math.round(c.area_km2)} km²`);
+        if (c.por_rayos) l.push('⚡ Celda marcada por rayos: el tope todavía no llega a −52 °C o el yunque la tapa, pero los rayos muestran una corriente ascendente activa');
         if (c.en_sistema) l.push('Núcleo dentro de una línea o complejo de tormentas (sistema convectivo): se sigue cada núcleo por separado');
         if (c.overshooting) l.push(`★ Tope que sobresale (${esc(c.ot_dif_k)} °C más frío que el yunque): corriente ascendente muy fuerte`);
         l.push(`Rayos: ${c.rayos_min} por minuto` + (c.salto_rayos ? ` · <b style="color:#fde047">⚡ salto de rayos</b>: ${esc(c.salto_motivo)}` : ''));
