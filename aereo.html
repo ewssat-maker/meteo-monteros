@@ -778,7 +778,7 @@
     if (resPlan._guardado) return resPlan._guardado;
     $('b-guardar').disabled = true;
     try {
-      var r = await fetch(BACK + '/api/aereo/planes', { method: 'POST', headers: H(true), body: JSON.stringify(Object.assign(entrada(resPlan.seleccion.salida), { nombre: resPlan.campos.map(function (c) { return c.nombre; }).join(', ') })) });
+      var r = await conLimite(BACK + '/api/aereo/planes', { method: 'POST', headers: H(true), body: JSON.stringify(Object.assign(entrada(resPlan.seleccion.salida), { nombre: resPlan.campos.map(function (c) { return c.nombre; }).join(', ') })) });
       var j = await r.json();
       if (!r.ok) throw new Error(j.error || r.status);
       resPlan._guardado = j.plan;
@@ -799,6 +799,13 @@
   function cerrarVisor() { $('visor').style.display = 'none'; document.body.classList.remove('con-visor'); }
   $('visor-cerrar').onclick = cerrarVisor;
   $('visor-imprimir').onclick = function () { window.print(); };
+  // Límite de espera: si el servidor no responde en 90 s, se avisa en lugar de quedar colgado.
+  function conLimite(url, op, ms) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 90000);
+    return fetch(url, Object.assign({}, op, { signal: c.signal })).catch(function (e) {
+      throw new Error(e && e.name === 'AbortError' ? 'El servidor tardó demasiado. Probá de nuevo en un minuto.' : 'Sin respuesta del servidor. Probá de nuevo en un minuto.');
+    }).finally(function () { clearTimeout(t); });
+  }
   async function informe(planGuardado) {
     visor('<div class="cargando">Generando el informe… (recalcula el plan con el último pronóstico)</div>');
     try {
@@ -807,7 +814,7 @@
         if (!resPlan || !resPlan.seleccion) throw new Error('Primero calculá un plan.');
         P = resPlan._guardado || await guardarPlan(true);
       }
-      var r = await fetch(BACK + '/api/aereo/informes', { method: 'POST', headers: H(true), body: JSON.stringify({ plan: P.id }) });
+      var r = await conLimite(BACK + '/api/aereo/informes', { method: 'POST', headers: H(true), body: JSON.stringify({ plan: P.id }) });
       var j = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(j.error || ('error ' + r.status));
       mostrarInforme(j);
