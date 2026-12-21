@@ -493,6 +493,13 @@
       if (!j || j.status === 'offline' || j.temp === '--' || j.temp == null) throw new Error('sin datos');
       return { temp: +j.temp, hr: j.humedad !== '--' ? +j.humedad : null, viento: j.viento !== '--' ? +j.viento : null, lluvia: j.lluvia !== '--' ? +j.lluvia : null, hora: j.hora };
     }
+    if (e.fuente === 'EEAOC') {                              // estaciones de la Obispo Colombres: tienen su propio dato, no están en WU
+      var ee = await (await fetch(BACK + '/api/lluvia/eeaoc/actual/' + encodeURIComponent(e.id), { cache: 'no-store' })).json();
+      if (!ee || ee.status !== 'online' || ee.temp == null) throw new Error('sin datos');
+      var nn = function (v) { return v == null || v === '' || isNaN(v) ? null : +v; };
+      return { temp: +ee.temp, hr: nn(ee.humedad), viento: nn(ee.viento), lluvia: nn(ee.lluvia), hora: String(ee.hora || '').slice(-5) };
+    }
+    if (e.fuente !== 'WU') throw new Error('fuente sin lectura');
     var w = await (await fetch(BACK + '/api/wu/' + encodeURIComponent(e.id), { cache: 'no-store' })).json();
     if (!w || !w.observation) throw new Error('sin datos');
     var o = w.observation, im = o.imperial || {};
