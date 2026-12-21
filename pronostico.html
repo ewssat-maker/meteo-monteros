@@ -58,9 +58,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:
 #mapa.claro{background:#e5e7eb}
 .fondo{position:absolute;right:10px;top:10px;z-index:700}
 .varm{position:absolute;right:10px;top:52px;z-index:700;background:#050a14d9;backdrop-filter:blur(6px)}
-.varm{display:flex;flex-wrap:wrap;max-width:calc(100% - 20px)}.varm button{padding:5px 9px;font-size:12px}
+.varm{display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:min(300px,calc(100% - 20px))}.varm button{padding:5px 9px;font-size:12px}
 .hsl{grid-column:1/-1;display:flex;align-items:center;gap:10px}.hsl input{flex:1;accent-color:#22d3ee}.hsl b{font:700 12px ui-monospace,monospace;color:var(--tx);min-width:120px;text-align:right}
-@media(max-width:640px){.fondo,.varm{left:10px;right:auto}.hud{top:96px!important;max-width:calc(100% - 20px)}.leaflet-control-zoom{display:none}}
+@media(max-width:640px){.fondo,.varm{left:10px;right:auto}.varm{flex-wrap:nowrap;overflow-x:auto;max-width:calc(100% - 20px);justify-content:flex-start;scrollbar-width:none}.varm button{flex:none}.hud{top:96px!important;max-width:calc(100% - 20px)}.leaflet-control-zoom{display:none}}
 .ticks.dsc{display:flex}.ticks.dsc span{flex:1;text-align:center;font-size:9px}
 .leaflet-control-attribution{font-size:8px!important;line-height:1.3!important;padding:0 4px!important;background:#050a14b3!important;color:#7f94b5!important}
 .leaflet-control-attribution a{color:#7f94b5!important}
