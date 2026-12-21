@@ -99,7 +99,14 @@
     etiquetas = {};
   }
 
+  // Las estaciones se van agregando de a varias al abrir el mapa: se espera un momento
+  // a que la lista quede completa y se hace un solo pedido en lugar de uno por cada tanda.
   function cargar() {
+    clearTimeout(timer);
+    timer = setTimeout(cargarYa, 600);
+  }
+
+  function cargarYa() {
     clearTimeout(timer);
     var ids = lista().map(function (it) { return partes(it.val); })
       .filter(function (p) { return p.fuente === 'WU' || p.fuente === 'SNIH' || p.fuente === 'EEAOC'; })
