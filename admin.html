@@ -56,6 +56,11 @@
         <p class="text-[11px] text-slate-400 mt-1">Privado: solo lo ve el administrador. Fase 1: dónde y a qué hora nacen las tormentas, según los rayos GLM de octubre a abril desde 2018. El GLM ubica con un error de 8 a 10 km y el primer rayo llega 15 a 30 min después de que la nube empieza a crecer: los mapas marcan zonas de disparo, no cerros exactos.</p>
         <div id="lab-res" class="mt-2 text-[11px]"></div>
       </div>
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 text-xs text-slate-300">
+        <p class="font-black text-sm"><i class="fa-solid fa-calendar-day mr-1 text-sky-400"></i>Pronóstico propio · probabilidad de tormenta</p>
+        <p class="text-[11px] text-slate-400 mt-1">Corrida diaria con el GFS de las 00 UTC (sale de madrugada). Cada casilla: probabilidad de que haya rayos en ese sector y franja horaria; entre paréntesis, lo normal para el mes. Se verifica sola con los rayos GLM dos días después (✔ hubo tormenta · · no hubo).</p>
+        <div id="lab-pro" class="mt-3 text-[11px]">Cargando…</div>
+      </div>
       <div id="lab-img" class="space-y-3"></div>
     </section>
 
@@ -652,6 +657,7 @@ const LAB_ORD = ['lerma_disparo_total', 'lerma_disparo_por_hora', 'lerma_disparo
 let labCargado = false;
 async function cargarLab() {
   if (labCargado) return;
+  cargarLabPronostico();
   const d = await api('/api/admin/lab');
   const r = d.resumen || {};
   const meses = { 10: 'oct', 11: 'nov', 12: 'dic', 1: 'ene', 2: 'feb', 3: 'mar', 4: 'abr' };
@@ -664,6 +670,33 @@ async function cargarLab() {
     if (resp.ok) $('lab-' + n).src = URL.createObjectURL(await resp.blob());
   }
   labCargado = true;
+}
+const LAB_SEC = { cumbres_oeste: 'Cumbres del oeste', valle_norte: 'Valle norte', valle_centro: 'Valle centro', valle_sur: 'Valle sur' };
+const LAB_FR = ['12-16', '16-20', '20-24', '00-06'], LAB_FRT = { '12-16': '12–16 h', '16-20': '16–20 h', '20-24': '20–24 h', '00-06': '00–06 h' };
+function labColor(p) { return p == null ? '#1e293b' : p >= 0.6 ? '#b91c1c' : p >= 0.4 ? '#c2410c' : p >= 0.25 ? '#a16207' : p >= 0.1 ? '#365314' : '#1e293b'; }
+function labTabla(filas, conObs) {
+  const m = {}; filas.forEach(f => m[f.sector + '|' + f.franja] = f);
+  return `<table class="w-full text-[11px] border-separate" style="border-spacing:3px"><thead><tr class="text-slate-500"><th></th>${LAB_FR.map(f => `<th class="font-normal">${LAB_FRT[f]}</th>`).join('')}</tr></thead><tbody>` +
+    Object.keys(LAB_SEC).map(s => `<tr><td class="text-slate-300 pr-1 whitespace-nowrap">${LAB_SEC[s]}</td>${LAB_FR.map(fr => {
+      const x = m[s + '|' + fr] || {}; const obs = conObs && x.observado != null ? (x.observado ? ' ✔' : ' ·') : '';
+      return `<td class="text-center rounded-md py-1 text-white" style="background:${labColor(x.prob)}"><b>${x.prob == null ? '--' : Math.round(x.prob * 100) + '%'}</b>${obs}<span class="block text-[9px] text-slate-300">(${x.clim == null ? '--' : Math.round(x.clim * 100) + '%'})</span></td>`;
+    }).join('')}</tr>`).join('') + '</tbody></table>';
+}
+async function cargarLabPronostico() {
+  try {
+    const d = await api('/api/admin/lab/pronostico');
+    if (!d.dias || !d.dias.length) { $('lab-pro').textContent = d.aviso || 'Todavía no hay pronósticos guardados.'; return; }
+    const hoy = d.dias[0], v = d.verificacion;
+    const fecha = f => new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+    let h = `<p class="font-bold text-slate-200 mb-1">${esc(fecha(hoy.fecha))}</p>` + labTabla(hoy.filas, true);
+    if (v) h += `<p class="mt-3">Verificado en los últimos 45 días: <b>${v.casos}</b> casillas, ${v.tormentas_totales} con tormenta. ` +
+      `Con 40 % o más avisó <b>${v.avisos_40}</b> veces y acertó <b>${v.avisos_40_acertados}</b>` +
+      (v.mejora_vs_climatologia_pct != null ? ` · error ${v.mejora_vs_climatologia_pct >= 0 ? v.mejora_vs_climatologia_pct + ' % menor' : Math.abs(v.mejora_vs_climatologia_pct) + ' % mayor'} que la climatología` : '') + '.</p>';
+    const prev = d.dias.slice(1, 8);
+    if (prev.length) h += `<details class="mt-3"><summary class="cursor-pointer text-slate-400">Días anteriores</summary>` +
+      prev.map(x => `<p class="font-bold text-slate-300 mt-3 mb-1">${esc(fecha(x.fecha))}</p>` + labTabla(x.filas, true)).join('') + '</details>';
+    $('lab-pro').innerHTML = h;
+  } catch (e) { $('lab-pro').textContent = 'No se pudo leer el pronóstico: ' + e.message; }
 }
 
 async function cargarSistema() {
