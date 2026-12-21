@@ -21,7 +21,9 @@
     /^\/api\/wu\//,
     /^\/api\/snih\//,
     /^\/api\/cuencas\/semaforo(\?|$)/,
-    /^\/api\/radar_sinarame\//
+    /^\/api\/radar_sinarame\//,
+    /^\/api\/tiempo_real\/resumen(\?|$)/,
+    /^\/api\/ina\//
   ];
 
   var original = window.fetch.bind(window);
@@ -43,7 +45,10 @@
       else if (Array.isArray(h)) h.forEach(function (x) { if (/^authorization$/i.test(x[0])) auth = x[1]; });
       else Object.keys(h).forEach(function (k) { if (/^authorization$/i.test(k)) auth = h[k]; });
     }
-    return url.href + '|' + auth;
+    // Las fechas de consulta (timeStart/timeEnd) cambian por milisegundos entre módulos:
+    // para comparar pedidos se redondean al minuto (el pedido real sale igual que antes).
+    var clave = url.href.replace(/(\d{4}-\d\d-\d\dT\d\d(?:%3A|:)\d\d)(?:%3A|:)\d\d(?:\.\d+)?Z/g, '$1');
+    return clave + '|' + auth;
   }
 
   window.fetch = function (input, init) {
