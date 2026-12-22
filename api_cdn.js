@@ -6,7 +6,7 @@
  */
 (function () {
   'use strict';
-  var CDN = '';   // p. ej. 'https://metricpoint-api.<cuenta>.workers.dev'
+  var CDN = 'https://metricpoint-api.clivanta.workers.dev';   // Worker de Cloudflare (cloudflare/worker_api.js del backend)
   var ORIGEN = 'https://metricmoisture-backend.onrender.com';
   try { if (localStorage.getItem('mp_sin_cdn') === '1') CDN = ''; } catch (e) { }
   window.MP_API_CDN = CDN;
