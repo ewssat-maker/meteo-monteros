@@ -196,10 +196,11 @@
       const h = E.hist[code];
       E.capas[code] = h.obs.map(o => {
         const bb = o.bbox;
-        const capa = L.tileLayer(absUrl(o.tile_url), {
-          pane: cfg.pane, opacity: 0, minZoom: 4, maxNativeZoom: 10, maxZoom: 18,
-          bounds: L.latLngBounds([bb.min_lat, bb.min_lon], [bb.max_lat, bb.max_lon])
-        });
+        const opc = { pane: cfg.pane, opacity: 0, minZoom: 4, maxNativeZoom: 10, maxZoom: 18,
+          bounds: L.latLngBounds([bb.min_lat, bb.min_lon], [bb.max_lat, bb.max_lon]) };
+        const campo = h.campo || (cfg.campo && cfg.campo());
+        const limpia = (campo === 'COLMAX' || campo === 'DBZH') && L.tileLayer.limpia && window.MPRadarLimpio && MPRadarLimpio.activo();
+        const capa = limpia ? L.tileLayer.limpia(absUrl(o.tile_url), opc, (z, x, y) => urlProxy(o.id, z, x, y)) : L.tileLayer(absUrl(o.tile_url), opc);
         // si WebMet ya no entrega una imagen vieja, se pide a través del servidor propio
         capa.on('tileerror', e => {
           if (e.tile && !e.tile.dataset.fb) { e.tile.dataset.fb = '1'; e.tile.src = urlProxy(o.id, e.coords.z, e.coords.x, e.coords.y); }
@@ -528,7 +529,8 @@
     });
 
     cargarUmbrales();
-    return { sincronizar, setOpacidad: mostrar, parar, estado: () => E };
+    function redibujar() { activos().forEach(code => { if (E.hist[code].obs.length >= 2) armarCapas(code); }); mostrar(); }
+    return { sincronizar, setOpacidad: mostrar, parar, redibujar, estado: () => E };
   }
 
   window.RadarAnim = { crear };

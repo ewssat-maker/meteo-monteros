@@ -523,6 +523,10 @@
                     <input type="range" min="20" max="100" value="70" oninput="cambiarOpacidadRadar(this.value)" class="flex-1 accent-sky-500 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer">
                     <i class="fa-solid fa-droplet text-sky-500 text-[10px]"></i>
                 </div>
+                <label class="mt-1 flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none" title="Borra los ecos sueltos (ruido, insectos, falsos ecos) que no forman nubes. Solo en Máx. columna y Z 0,5°.">
+                    <input id="chk-radar-limpio" type="checkbox" class="accent-sky-500" onchange="cambiarRadarLimpio(this.checked)">
+                    Limpiar ruido (ecos sueltos)
+                </label>
             </div>
 
             <div id="rad-mapa-caja" class="relative overflow-hidden z-0">
@@ -587,7 +591,8 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="marca_agua.js?v=1"></script>
     <script src="embed_vista.js?v=4"></script>
-    <script src="radar_anim.js?v=17"></script>
+    <script src="radar_limpio.js?v=1"></script>
+    <script src="radar_anim.js?v=18"></script>
     <script src="compartir_radar.js?v=5"></script>
     <script src="goes_live.js?v=2" defer></script>
     <script src="sat_celdas.js?v=8" defer></script>
@@ -1466,10 +1471,10 @@
             const bounds = L.latLngBounds([bb.min_lat, bb.min_lon], [bb.max_lat, bb.max_lon]);
             const url = reg.tile_url.startsWith('http') ? reg.tile_url : RADAR_WEBMET + reg.tile_url;
 
-            const nueva = L.tileLayer(url, {
-                pane: 'radarPane', bounds: bounds, opacity: r.oculto ? 0 : radarOpacidad,
-                minZoom: 4, maxNativeZoom: RADAR_MAX_NATIVE_ZOOM, maxZoom: 18
-            }).addTo(mapRadar);
+            const opc = { pane: 'radarPane', bounds: bounds, opacity: r.oculto ? 0 : radarOpacidad, minZoom: 4, maxNativeZoom: RADAR_MAX_NATIVE_ZOOM, maxZoom: 18 };
+            const nueva = (radarLimpioActivo(campo)
+                ? L.tileLayer.limpia(url, opc, (z, x, y) => `${RADAR_PROXY}/tile/${reg.id}/${z}/${x}/${y}.png`)
+                : L.tileLayer(url, opc)).addTo(mapRadar);
             if (r.capa) mapRadar.removeLayer(r.capa);   // se saca la vieja recién con la nueva ya puesta
             r.capa = nueva;
             r.registro = reg;
@@ -1824,6 +1829,22 @@
             await cargarRadar(code);
             if (r.centrar && !r.auto && r.activo && r.bounds) { try { mapRadar.fitBounds(r.bounds, { padding: [10, 10] }); } catch (e) {} }
         }
+
+        // Limpieza de ruido del radar (radar_limpio.js): solo en los campos de reflectividad
+        function radarLimpioActivo(campo) {
+            return (campo === 'COLMAX' || campo === 'DBZH') && typeof L.tileLayer.limpia === 'function' && window.MPRadarLimpio && MPRadarLimpio.activo();
+        }
+        async function cambiarRadarLimpio(si) {
+            if (window.MPRadarLimpio) MPRadarLimpio.activar(si);
+            await Promise.all(Object.keys(RADARES).map(async code => {
+                const r = RADARES[code];
+                if (!r.activo) return;
+                r.registro = null;                                   // se vuelve a dibujar la última imagen
+                try { await actualizarRadar(code); } catch (e) { }
+            }));
+            if (RA && RA.redibujar) RA.redibujar();
+        }
+        document.addEventListener('DOMContentLoaded', () => { const c = document.getElementById('chk-radar-limpio'); if (c) c.checked = !window.MPRadarLimpio || MPRadarLimpio.activo(); });
 
         function cambiarOpacidadRadar(valor) {
             radarOpacidad = valor / 100;
