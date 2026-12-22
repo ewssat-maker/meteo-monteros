@@ -157,10 +157,12 @@ $("salir").onclick=()=>{try{localStorage.removeItem("metric_token")}catch(e){};T
 function mostrar(){$("login").classList.toggle("hid",!!TOK);$("app").classList.toggle("hid",!TOK);$("salir").classList.toggle("hid",!TOK);if(TOK)iniciar()}
 
 /* ---------- escalas de color ---------- */
+const TST=[[-10,"#6b21a8"],[-5,"#3b3fb6"],[0,"#2f6fd6"],[5,"#26a7d8"],[10,"#2fcfae"],[15,"#8fe06a"],[20,"#c8e64a"],[25,"#e7e14a"],[30,"#f7b03c"],[35,"#f2742e"],[40,"#e03a2c"],[45,"#9d1240"]];
 const ESC={
- tmax:{min:0,max:42,u:"°C",t:"Temperatura máxima",st:[[0,"#2b3f9e"],[6,"#2f6fd6"],[12,"#26a7d8"],[17,"#2fcfae"],[21,"#8fe06a"],[25,"#e7e14a"],[29,"#f7b03c"],[33,"#f2742e"],[37,"#e03a2c"],[42,"#9d1240"]]},
- tmin:{min:-6,max:28,u:"°C",t:"Temperatura mínima",st:[[-6,"#6b21a8"],[-2,"#3b3fb6"],[2,"#2f6fd6"],[6,"#26a7d8"],[10,"#2fcfae"],[14,"#8fe06a"],[18,"#e7e14a"],[22,"#f7b03c"],[28,"#e03a2c"]]},
- temp:{min:-6,max:42,u:"°C",t:"Temperatura",st:[[-6,"#6b21a8"],[0,"#2b3f9e"],[6,"#2f6fd6"],[12,"#26a7d8"],[17,"#2fcfae"],[21,"#8fe06a"],[25,"#e7e14a"],[29,"#f7b03c"],[33,"#f2742e"],[37,"#e03a2c"],[42,"#9d1240"]]},
+ /* Temperatura: escala FIJA de −10 a 45 °C (igual para máxima, mínima y hora a hora; no se estira con los datos) */
+ tmax:{min:-10,max:45,fija:true,ticks:[-10,0,10,20,30,40,45],u:"°C",t:"Temperatura máxima",st:TST},
+ tmin:{min:-10,max:45,fija:true,ticks:[-10,0,10,20,30,40,45],u:"°C",t:"Temperatura mínima",st:TST},
+ temp:{min:-10,max:45,fija:true,ticks:[-10,0,10,20,30,40,45],u:"°C",t:"Temperatura",st:TST},
  pp3:{min:0,max:30,u:"mm",t:"Lluvia en 3 h",disc:true,niv:[0.2,0.5,1,2,5,10,15,20,30],col:["#bfe3f5","#7ec4ea","#3f9fdc","#2a6fc0","#2fa36b","#f2d541","#f29b30","#e0501f","#7a1a7a"],st:[[0,"#bfe3f5"],[30,"#7a1a7a"]]},
  viento:{min:0,max:60,u:"km/h",t:"Viento",st:[[0,"#1e3a5f"],[8,"#2f6fd6"],[15,"#2fcfae"],[22,"#8fe06a"],[30,"#e7e14a"],[40,"#f2742e"],[50,"#e03a2c"],[60,"#9d1240"]]},
  lluvia:{min:0,max:100,u:"mm",t:"Lluvia del día",disc:true,niv:[0.2,1,2,5,10,15,20,30,50,75,100],col:["#bfe3f5","#7ec4ea","#3f9fdc","#2a6fc0","#2fa36b","#9acd32","#f2d541","#f29b30","#e0501f","#b1202a","#7a1a7a"],st:[[0,"#bfe3f5"],[100,"#7a1a7a"]]}};
@@ -213,9 +215,9 @@ function iniMapa(){MAP=L.map("mapa",{zoomControl:false,dragging:!L.Browser.mobil
  ponerFondo(modoGuardado());LIMC.addTo(MAP);cargarLimites();
  document.querySelectorAll("#fondo button").forEach(b=>b.onclick=ev=>{ev.stopPropagation();ponerFondo(b.dataset.m)});
  L.DomEvent.disableClickPropagation($("fondo"));L.DomEvent.disableClickPropagation($("var"));
- MARC.addTo(MAP);MAP.on("zoomend",()=>{if(DATA)marcas()});
+ MARC.addTo(MAP);BARB.addTo(MAP);MAP.on("zoomend",()=>{if(DATA)marcas()});MAP.on("moveend",()=>{if(DATA)barbas()});
  MAP.on("click",e=>cercana(e.latlng.lat,e.latlng.lng,"punto elegido en el mapa"))}
-function esc_(v){if(ESC[v].disc||!DATA)return ESC[v];DATA._esc=DATA._esc||{};if(DATA._esc[v])return DATA._esc[v];
+function esc_(v){if(ESC[v].disc||ESC[v].fija||!DATA)return ESC[v];DATA._esc=DATA._esc||{};if(DATA._esc[v])return DATA._esc[v];
  const E=ESC[v],vs=[];const N=esH(v)?(DATA.horas||[]).length:DATA.dias.length;DATA.estaciones.forEach(e=>{for(let d=0;d<N;d++){const x=valor(e,v,d);if(x!=null)vs.push(x)}});
  if(vs.length<5)return E;vs.sort((a,b)=>a-b);const q=k=>vs[Math.min(vs.length-1,Math.max(0,Math.round(k*(vs.length-1))))];
  const lo=Math.floor(q(.02)-4),hi=Math.ceil(q(.98)+1),f=x=>lo+(x-E.min)/(E.max-E.min)*(hi-lo);
@@ -245,7 +247,31 @@ function pintar(){if(!DATA)return;const url=malla(VAR,DIA);const bb=DATA.bbox,b=
  const vieja=CAPA;if(url){CAPA=L.imageOverlay(url,b,{opacity:0,interactive:false,className:"capa"}).addTo(MAP);let t0=null;
   const an=ts=>{t0=t0||ts;const k=Math.min(1,(ts-t0)/600);CAPA.setOpacity(.82*k);if(vieja)vieja.setOpacity(.82*(1-k));if(k<1)requestAnimationFrame(an);else if(vieja)MAP.removeLayer(vieja)};requestAnimationFrame(an)}
  else if(vieja){MAP.removeLayer(vieja);CAPA=null}
- marcas();leyenda();hud()}
+ marcas();barbas();leyenda();hud()}
+/* ---------- barbas de viento (modo Viento) ----------
+   Grilla regular en pantalla (~70 px). En cada punto se interpola el viento (u, v) de las estaciones con la misma
+   ponderación que el mapa. Asta hacia DE DONDE viene el viento, con las barbas en ese extremo (convención
+   meteorológica del hemisferio sur: barbas del lado izquierdo, hacia la baja presión; en nudos) y una punta de flecha en el otro extremo que marca HACIA DONDE sopla. */
+const BARB=L.layerGroup();
+function barbaSVG(kmh,dir,claro){const kt=kmh/1.852,col=claro?"#0f172a":"#f8fafc",halo=claro?"rgba(255,255,255,.85)":"rgba(2,6,23,.75)";
+ const L_=26,pts=[];let n=Math.round(kt/5)*5,y=-L_;const ban=Math.floor(n/50);n-=ban*50;const ent=Math.floor(n/10);n-=ent*10;const med=n>=5?1:0;
+ let el="";for(let i=0;i<ban;i++){el+=`<path d="M0 ${y} L-9 ${y+3} L0 ${y+6} Z" fill="${col}"/>`;y+=9}
+ for(let i=0;i<ent;i++){el+=`<line x1="0" y1="${y}" x2="-10" y2="${y-4}"/>`;y+=4}
+ if(med){if(!ban&&!ent)y+=4;el+=`<line x1="0" y1="${y}" x2="-5.5" y2="${y-2.2}"/>`}
+ const calma=kt<2.5;
+ const cuerpo=calma?`<circle r="4" fill="none"/>`:`<line x1="0" y1="${-L_}" x2="0" y2="${L_*0.42}"/><path d="M-3.6 ${L_*0.42-4} L0 ${L_*0.42+2} L3.6 ${L_*0.42-4}" fill="none"/>${el}`;
+ return `<svg width="64" height="64" viewBox="-32 -32 64 64" style="overflow:visible"><g transform="rotate(${calma?0:dir}) scale(1.1)"><g stroke="${halo}" stroke-width="4" stroke-linecap="round" fill="${halo}">${cuerpo}</g><g stroke="${col}" stroke-width="1.6" stroke-linecap="round">${cuerpo}</g></g></svg>`}
+function barbas(){BARB.clearLayers();if(!DATA||VAR!=="viento"||!MAP)return;
+ const pts=DATA.estaciones.map(e=>{const v=e.h&&e.h.viento?e.h.viento[DIA]:null,d=e.h&&e.h.vdir?e.h.vdir[DIA]:null;if(v==null||d==null)return null;
+  const r=d*Math.PI/180;return {la:e.lat,lo:e.lon,u:-v*Math.sin(r),w:-v*Math.cos(r)}}).filter(Boolean);   // u, w: hacia donde va (este, norte)
+ if(pts.length<3)return;const bb=DATA.bbox,sz=MAP.getSize(),paso=70,claro=FONDO.m==="calles";
+ for(let y=paso/2;y<sz.y;y+=paso)for(let x=paso/2;x<sz.x;x+=paso){const ll=MAP.containerPointToLatLng([x,y]);
+  if(ll.lat<bb[0]||ll.lat>bb[2]||ll.lng<bb[1]||ll.lng>bb[3])continue;
+  const cosl=Math.cos(ll.lat*Math.PI/180);let sw=0,su=0,sv=0,dmin=1e9;
+  for(const p of pts){const dx=(ll.lng-p.lo)*cosl,dy=ll.lat-p.la,d2=dx*dx+dy*dy+1e-6;dmin=Math.min(dmin,d2);const w=1/(d2*d2);sw+=w;su+=w*p.u;sv+=w*p.w}
+  if(dmin>0.6*0.6)continue;                                   // lejos de toda estación: no se dibuja
+  const u=su/sw,v=sv/sw,kmh=Math.hypot(u,v),de=(Math.atan2(-u,-v)*180/Math.PI+360)%360;   // dirección de donde viene
+  BARB.addLayer(L.marker(ll,{interactive:false,keyboard:false,icon:L.divIcon({className:"barba",html:barbaSVG(kmh,de,claro),iconSize:[64,64],iconAnchor:[32,32]})}))}}
 function cconf(c){return !c||!c.nivel?"#7f94b5":c.nivel==="alta"?"#34d399":c.nivel==="media"?"#f59e0b":"#f43f5e"}
 /* Con zoom alejado se muestra una estación por celda (la más confiable); al acercar aparecen todas. */
 function rango(e){const c=e.confiabilidad;return (c&&c.nivel?{alta:3,media:2,baja:1}[c.nivel]:0)*1000+(c&&c.n||0)}
@@ -261,7 +287,7 @@ function marcas(){MARC.clearLayers();const chica=MAP.getZoom()<8;for(const e of 
 function leyenda(){const E=esc_(VAR),pie=`<div class="tt" style="margin:6px 0 0"><span style="color:#34d399">●</span> alta <span style="color:#f59e0b">●</span> media <span style="color:#f43f5e">●</span> baja confiabilidad</div>`;
  if(E.disc){$("ley").innerHTML=`<div class="tt">${E.t} (${E.u})</div><div class="gr" style="display:flex">${E.col.map(c=>`<i style="flex:1;background:${c}"></i>`).join("")}</div><div class="ticks dsc">${E.niv.map(n=>`<span>${n}</span>`).join("")}</div>`+pie;return}
  const g=E.st.map(s=>`${s[1]} ${(s[0]-E.min)/(E.max-E.min)*100}%`).join(",");
- $("ley").innerHTML=`<div class="tt">${E.t} (${E.u})</div><div class="gr" style="background:linear-gradient(90deg,${g})"></div><div class="ticks"><span>${E.min}</span><span>${Math.round((E.min+E.max)/2)}</span><span>${E.max}</span></div>`+pie}
+ $("ley").innerHTML=`<div class="tt">${E.t} (${E.u})</div><div class="gr" style="background:linear-gradient(90deg,${g})"></div>${E.ticks?`<div class="ticks" style="position:relative;height:14px">${E.ticks.map(t=>`<span style="position:absolute;left:${(t-E.min)/(E.max-E.min)*100}%;transform:translateX(${t===E.min?0:t===E.max?-100:-50}%)">${t}</span>`).join("")}</div>`:`<div class="ticks"><span>${E.min}</span><span>${Math.round((E.min+E.max)/2)}</span><span>${E.max}</span></div>`}${VAR==="viento"?`<div class="tt" style="margin:4px 0 0">Barbas: intensidad en nudos (media = 5 · entera = 10 · banderín = 50; 1 nudo ≈ 1,85 km/h). La flecha marca hacia dónde sopla.</div>`:""}`+pie}
 function media(v,d){const vs=DATA.estaciones.map(e=>valor(e,v,d)).filter(x=>x!=null);return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null}
 function hud(){const U=usadas(VAR,DIA),vs=U.lista.map(e=>valor(e,VAR,DIA));if(!vs.length){$("hud").innerHTML=esH(VAR)&&!DATA.horas?"<b>Cargando…</b>Pronóstico hora a hora":"<b>Sin datos</b>para este momento";return}
  const mx=Math.max(...vs),mn=Math.min(...vs),e1=U.lista.find(e=>valor(e,VAR,DIA)===mx),m=media(VAR,DIA),m0=media(VAR,0);
@@ -286,7 +312,9 @@ function escalaCanvas(cx,x,y,w,E,claro){
  if(E.disc){const n=E.col.length,cw=w/n;E.col.forEach((c,i)=>{cx.fillStyle=c;cx.fillRect(x+i*cw,by,cw-1,bh)});
   cx.fillStyle=sub;cx.font="11px Inter,Arial,sans-serif";cx.textAlign="center";E.niv.forEach((nv,i)=>cx.fillText(String(nv),x+i*cw+cw/2,by+bh+14))}
  else{const g=cx.createLinearGradient(x,0,x+w,0);E.st.forEach(s=>g.addColorStop(Math.min(1,Math.max(0,(s[0]-E.min)/(E.max-E.min))),s[1]));cx.fillStyle=g;cx.fillRect(x,by,w,bh);
-  cx.fillStyle=sub;cx.font="11px Inter,Arial,sans-serif";const pasos=6;for(let i=0;i<=pasos;i++){const v=E.min+(E.max-E.min)*i/pasos;cx.textAlign=i===0?"left":i===pasos?"right":"center";cx.fillText(String(Math.round(v)),x+w*i/pasos,by+bh+14)}}
+  cx.fillStyle=sub;cx.font="11px Inter,Arial,sans-serif";
+  if(E.ticks)E.ticks.forEach(t=>{const k=(t-E.min)/(E.max-E.min);cx.textAlign=k<=0?"left":k>=1?"right":"center";cx.fillText(String(t),x+w*k,by+bh+14)});
+  else{const pasos=6;for(let i=0;i<=pasos;i++){const v=E.min+(E.max-E.min)*i/pasos;cx.textAlign=i===0?"left":i===pasos?"right":"center";cx.fillText(String(Math.round(v)),x+w*i/pasos,by+bh+14)}}}
  cx.textAlign="left";return by+bh+22}
 
 async function imagenLimpia(){
@@ -363,7 +391,7 @@ async function cargarHoras(){if(!DATA||DATA._cargandoH)return;const reg=REG;DATA
  try{const j=await api("/api/pronostico/mapa_horas?region="+reg);if(reg!==REG||!DATA)return;
   const por={};DATA.estaciones.forEach(e=>por[e.id]=e);
   (j.estaciones||[]).forEach(s=>{let e=por[s.id];if(!e){e={id:s.id,nombre:s.nombre,fuente:s.fuente,lat:s.lat,lon:s.lon,_z:DEMF?DEMF(s.lat,s.lon):null};DATA.estaciones.push(e);por[s.id]=e}
-   e.h={temp:s.temp,pp3:s.pp3,viento:s.viento};e.aj=s.ajuste});
+   e.h={temp:s.temp,pp3:s.pp3,viento:s.viento,vdir:s.vdir};e.aj=s.ajuste});
   DATA.horas=j.horas||[];DATA.hmetodo=j.metodo;DATA.hconaj=j.con_ajuste||0;if(DATA._esc){delete DATA._esc.temp;delete DATA._esc.viento}
   Object.keys(MALLAS).forEach(k=>{if(/temp|pp3|viento/.test(k))delete MALLAS[k]});metodoUI()}
  catch(e){$("hud").innerHTML="<b>No se pudo cargar el pronóstico hora a hora</b>"+esc(e.message)}
