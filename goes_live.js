@@ -66,6 +66,27 @@
       '<div style="font-size:10px;color:#94a3b8;margin-top:2px">' + (m.nombre || BANDAS[S.banda]) + (m.unidad ? " · " + m.unidad : "") + '</div>';
   }
 
+  /* Escala sobre el mapa (arriba a la izquierda) cuando está el radar satelital: misma presentación que la del radar */
+  function escalaMapa() {
+    var m = mapa(); if (!m) return;
+    if (S.ctlEsc && (S.banda !== "radar" || !S.meta || !(S.meta.leyenda || []).length)) { try { m.removeControl(S.ctlEsc); } catch (e) {} S.ctlEsc = null; }
+    if (S.banda !== "radar" || !S.meta || !(S.meta.leyenda || []).length) return;
+    var st = S.meta.leyenda, lo = st[0][0], hi = st[st.length - 1][0];
+    var g = st.map(function (s) { return s[1] + " " + ((s[0] - lo) / (hi - lo) * 100).toFixed(1) + "%"; }).join(",");
+    var html = '<div style="background:rgba(2,6,23,.82);border:1px solid rgba(148,163,184,.35);border-radius:8px;padding:5px 8px;min-width:170px;font-family:system-ui">' +
+      '<div style="font:800 9px system-ui;letter-spacing:.06em;color:#38bdf8;text-transform:uppercase;margin-bottom:3px">Radar satelital · dBZ</div>' +
+      '<div style="height:8px;border-radius:4px;background:linear-gradient(to right,' + g + ')"></div>' +
+      '<div style="display:flex;justify-content:space-between;font:700 8px monospace;color:#cbd5e1;margin-top:2px">' +
+      [10, 20, 30, 40, 50, 60].map(function (v) { return "<span>" + v + "</span>"; }).join("") + '</div>' +
+      '<div style="font-size:8px;color:#94a3b8;margin-top:2px">GOES-19 · orientativo</div></div>';
+    if (!S.ctlEsc) {
+      S.ctlEsc = L.control({ position: "topleft" });
+      S.ctlEsc.onAdd = function () { var d = L.DomUtil.create("div"); d.id = "goes-escala"; L.DomEvent.disableClickPropagation(d); return d; };
+      S.ctlEsc.addTo(m);
+    }
+    var el = document.getElementById("goes-escala"); if (el) el.innerHTML = html;
+  }
+
   function mostrar(i) {
     var m = mapa(), c = S.cuadros[i]; if (!m || !c) return;
     S.i = i; var url = BACK + c.url, b = c.bounds || S.meta.bounds;      // cada cuadro con sus propios límites
@@ -89,7 +110,8 @@
         mensaje(banda === "vis" ? "Todavía no hay cuadros del visible (solo se generan de día)." : "Todavía no hay cuadros de esta banda.");
         return;
       }
-      $("goes-ctl").style.display = "block"; $("goes-sl").max = S.cuadros.length - 1; leyenda(); precargar();
+      $("goes-ctl").style.display = "block"; $("goes-sl").max = S.cuadros.length - 1; leyenda(); escalaMapa(); precargar();
+      if (banda === "radar") try { window.dispatchEvent(new CustomEvent("mp-goes", { detail: { banda: banda } })); } catch (e) {}   // refresca el seguimiento
       var ult = S.cuadros[S.cuadros.length - 1].epoch;
       if (banda === "vis" && (Date.now() / 1000 - ult) > 3 * 3600) mensaje("El visible solo hay de día. Último cuadro: " + hora(ult) + ".");
       mostrar(conservar && S.i < S.cuadros.length ? S.i : S.cuadros.length - 1);
@@ -99,7 +121,8 @@
   }
   function elegir(b) {
     detener(); if (S.refresco) { clearInterval(S.refresco); S.refresco = null; }
-    S.banda = b; botones(); quitarCapa(); mensaje(""); $("goes-ctl").style.display = "none";
+    S.banda = b; botones(); quitarCapa(); mensaje(""); $("goes-ctl").style.display = "none"; escalaMapa();
+    try { window.MP_GOES_BANDA = b; window.dispatchEvent(new CustomEvent("mp-goes", { detail: { banda: b } })); } catch (e) {}
     $("goes-desc").textContent = b ? DESC[b] : "Imagen del satélite debajo del radar. Elegí una banda.";
     if (!b) return;
     mensaje("Cargando…"); cargar(b, false);

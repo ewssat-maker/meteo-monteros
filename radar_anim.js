@@ -38,7 +38,7 @@
     const r = grados * Math.PI / 180;
     return [p[0] + km * Math.cos(r) / 111.32, p[1] + km * Math.sin(r) / (111.32 * Math.cos(p[0] * Math.PI / 180))];
   }
-  const NOMBRES = { RMA11: 'Termas de Río Hondo', RMA20: 'Las Lajitas', RMA15: 'Patquía' };
+  const NOMBRES = { RMA11: 'Termas de Río Hondo', RMA20: 'Las Lajitas', RMA15: 'Patquía', SATR: 'Radar satelital' };
   const nom = code => NOMBRES[String(code).toUpperCase()] || code;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -355,7 +355,7 @@
       if (!E.seguir) return;
       let mejor = null;
       const todas = [], otrasSueltas = [];
-      const sinC = (cfg.sinarame && cfg.sinarame()) || [];
+      const sinC = ((cfg.sinarame && cfg.sinarame()) || []).concat((cfg.satRadar && cfg.satRadar()) || []);
       [...new Set(activos().concat(sinC))].forEach(code => {
         const s = E.seg[code]; if (!s) return;
         (s.ecos_nuevos_sin_confirmar || []).forEach(e => L.circleMarker([e.lat, e.lon], { radius: 8, color: '#ffffff', weight: 2, dashArray: '3 4', fillOpacity: 0 })
@@ -424,6 +424,7 @@
       const ver = ++E.ver;
       const lista = cfg.activos() || [], campo = cfg.campo();
       const sinC = (cfg.sinarame && cfg.sinarameBackend && cfg.sinarame()) || [];
+      const satC = (cfg.satRadar && cfg.satRadarUrl && cfg.satRadar()) || [];   // seguimiento sobre el radar satelital (GOES-19)
       // Clasificación por dBZ y seguimiento de celdas solo valen para los campos de reflectividad (COLMAX, Z@0.5);
       // con ZDR/KDP se muestra la animación con los colores originales de WebMet.
       const esDbz = campo === 'COLMAX' || campo === 'DBZH';
@@ -487,8 +488,10 @@
         } catch (e) { /* sin seguimiento */ }
         }).concat(sinC.map(async code => {      // radares que se ven con la imagen del SINARAME
           try { const s = await json(`${cfg.sinarameBackend}/${code}/seguimiento`); if (ver === E.ver) E.seg[code] = s; } catch (e) { delete E.seg[code]; }
+        })).concat(satC.map(async code => {     // radar satelital: mismo método de seguimiento, celdas del GOES-19
+          try { const s = await json(cfg.satRadarUrl); if (ver === E.ver) E.seg[code] = s; } catch (e) { delete E.seg[code]; }
         })));
-        Object.keys(E.seg).forEach(c => { if (!lista.includes(c) && !sinC.includes(c)) delete E.seg[c]; });
+        Object.keys(E.seg).forEach(c => { if (!lista.includes(c) && !sinC.includes(c) && !satC.includes(c)) delete E.seg[c]; });
         if (ver === E.ver) dibujarSeguimiento();
       }
     }

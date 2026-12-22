@@ -593,9 +593,9 @@
     <script src="marca_agua.js?v=1"></script>
     <script src="embed_vista.js?v=6"></script>
     <script src="radar_limpio.js?v=1"></script>
-    <script src="radar_anim.js?v=18"></script>
+    <script src="radar_anim.js?v=19"></script>
     <script src="compartir_radar.js?v=5"></script>
-    <script src="goes_live.js?v=4" defer></script>
+    <script src="goes_live.js?v=5" defer></script>
     <script src="sat_celdas.js?v=8" defer></script>
     <script>
         // ==========================================
@@ -1931,8 +1931,11 @@
                     activos: () => Object.keys(RADARES).filter(c => RADARES[c].activo && !radarCaido(c) && !reemplazado(c)),   // un radar caído (o reemplazado por el SINARAME) no entra a la animación de WebMet, aunque sea el único encendido
                     campo: () => RADAR_CAMPO, opacidad: () => radarOpacidad, respaldoActivo, ocultarSimple,
                     sinarame: () => Object.keys(REEMP).filter(reemplazado),          // seguimiento con imágenes del SINARAME mientras WebMet no entrega el radar
-                    sinarameBackend: 'https://metricmoisture-backend.onrender.com/api/radar_sinarame'
+                    sinarameBackend: 'https://metricmoisture-backend.onrender.com/api/radar_sinarame',
+                    satRadar: () => window.MP_GOES_BANDA === 'radar' ? ['SATR'] : [],                 // seguimiento de celdas sobre el radar satelital
+                    satRadarUrl: 'https://metricmoisture-backend.onrender.com/api/goes/radar/seguimiento'
                 });
+                window.addEventListener('mp-goes', ev => { window.MP_GOES_BANDA = ev.detail && ev.detail.banda; try { RA.sincronizar(); } catch (e) { } });
             } catch (e) {
                 console.warn('Animación del radar no disponible:', e.message);
                 const c = document.getElementById('radar-anim');
