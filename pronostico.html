@@ -17,6 +17,13 @@ h1{font-size:17px;margin:0;display:flex;gap:10px;align-items:center;letter-spaci
 @keyframes lat{50%{opacity:.35}}
 main{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:14px;display:grid;gap:14px}
 .panel{background:linear-gradient(180deg,#0e1a2e,var(--pn));border:1px solid var(--ln);border-radius:16px;padding:14px;min-width:0;position:relative;overflow:hidden}
+.tg{display:grid;grid-template-columns:minmax(120px,1.2fr) repeat(4,1fr);gap:4px;font-size:12px;margin-top:10px}
+.tg .c{border-radius:8px;padding:7px 4px;text-align:center;line-height:1.15}.tg .c b{font-size:15px;display:block}.tg .c small{font-size:10px;opacity:.85}
+.tg .h{color:var(--mu);font-size:11px;text-align:center;align-self:end;padding-bottom:2px}.tg .s{align-self:center;font-size:12px}.tg .s small{display:block;color:var(--mu);font-size:10px;line-height:1.2}
+.tley{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--mu);margin-top:8px}.tley i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.tres{font-size:14px;line-height:1.45;margin:4px 0 2px}#tmapa{height:260px;border-radius:12px;margin-top:10px;border:1px solid var(--ln)}
+details.tinfo{margin-top:10px;font-size:12px;color:#c7d3e8}details.tinfo summary{cursor:pointer;color:var(--ac)}details.tinfo li{margin:3px 0}
+@media(max-width:640px){.tg{grid-template-columns:minmax(92px,1fr) repeat(4,1fr);font-size:11px}.tg .c b{font-size:13px}}
 .panel h3{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--mu);letter-spacing:.08em;text-transform:uppercase}
 button,select,input{font:inherit;color:var(--tx);background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:8px 11px}
 button{cursor:pointer}button.pri{background:var(--ac);color:#03222b;border:0;font-weight:700}
@@ -124,6 +131,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:
    <div class="tiempo"><button class="play" id="play" aria-label="Animar los días"><i class="fa-solid fa-play"></i></button><div class="dias4" id="d4"></div><button class="play" id="compartir" aria-label="Compartir imagen del mapa" title="Compartir imagen del mapa"><i class="fa-solid fa-share-nodes"></i></button></div>
    <p class="mu" id="metodo" style="margin:10px 0 0"></p>
   </section>
+  <section class="panel hid" id="torm"><h3><i class="fa-solid fa-cloud-bolt" style="color:#fbbf24"></i> Tormentas en el Valle de Lerma</h3><div id="tormc"><p class="mu">Cargando…</p></div></section>
   <section class="panel pos" id="pos"><h3>Tu posición</h3><div class="cargando"><div class="rueda"></div><span>Buscando tu ubicación y la estación más cercana…</span></div></section>
  </div>
  <section class="panel"><h3 id="grt">Próximas 72 horas</h3><canvas id="gr" aria-label="Pronóstico de las próximas 72 horas"></canvas>
@@ -413,9 +421,52 @@ async function cargarHoras(){if(!DATA||DATA._cargandoH)return;const reg=REG;DATA
  catch(e){$("hud").innerHTML="<b>No se pudo cargar el pronóstico hora a hora</b>"+esc(e.message)}
  finally{if(DATA)DATA._cargandoH=false;$("scan").classList.remove("on")}}
 function metodoUI(){if(!DATA)return;$("metodo").textContent=(esH(VAR)&&DATA.hmetodo?DATA.hmetodo:DATA.metodo)+(DEMF?"":" (Relieve no disponible: interpolación sin corrección por altura.)")}
+/* ---------- Tormentas en el Valle de Lerma (pestaña Salta) ---------- */
+const TNIV={baja:"#334155","moderada":"#ca8a04","alta":"#ea580c","muy alta":"#dc2626"};
+let TMAP=null,TCAPA=null;
+function tColor(n){return TNIV[n]||"#1e293b"}
+async function tormentas(){const box=$("torm");if(REG!=="salta"){box.classList.add("hid");return}box.classList.remove("hid");
+ let d;try{d=await api("/api/pronostico/tormentas_lerma")}catch(e){$("tormc").innerHTML=`<p class="mu">No se pudo cargar: ${esc(e.message)}</p>`;return}
+ if(!d.fecha){$("tormc").innerHTML=`<p class="mu">${esc(d.aviso||"Sin pronóstico de tormentas todavía.")}</p>`;return}
+ const F=d.franjas,S=d.sectores,m={};d.filas.forEach(f=>m[f.sector+"|"+f.franja]=f);
+ const pc=p=>p==null?"--":Math.round(p*100)+"%";
+ // lo más importante en una frase
+ const top=d.filas.filter(f=>f.prob!=null).sort((a,b)=>b.prob-a.prob)[0];
+ const nomS=id=>(S.find(x=>x.id===id)||{}).nombre||id,nomF=id=>(F.find(x=>x.id===id)||{}).nombre||id;
+ const fecha=new Date(d.fecha+"T12:00:00").toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"});
+ let res;if(!top||top.prob<0.15)res=`<b>Sin señal de tormentas</b> en el Valle de Lerma: todas las franjas están por debajo del 15 %.`;
+ else{const altos=d.filas.filter(f=>f.prob>=0.3).sort((a,b)=>b.prob-a.prob);
+  res=`Mayor probabilidad: <b>${esc(nomS(top.sector))}, ${esc(nomF(top.franja))}</b> — <b style="color:${tColor(top.nivel)}">${pc(top.prob)} (${top.nivel})</b>${top.veces_normal?`, ${String(top.veces_normal).replace(".",",")} veces lo normal para la época`:""}.`+
+   (altos.length>1?` Además ${altos.slice(1,4).map(f=>`${esc(nomS(f.sector))} ${esc(nomF(f.franja))} (${pc(f.prob)})`).join(", ")}.`:"")}
+ const celdas=S.map(s=>`<div class="s"><b>${esc(s.nombre)}</b><small>${esc(s.zona)}</small></div>`+F.map(f=>{const x=m[s.id+"|"+f.id]||{};
+   const ok=x.observado==null?"":x.observado?" · <span title='Hubo rayos'>⚡ hubo</span>":" · <span title='No hubo rayos'>no hubo</span>";
+   return `<div class="c" style="background:${tColor(x.nivel)}" title="${esc(s.nombre)} · ${esc(f.nombre)}: ${pc(x.prob)} (lo normal ${pc(x.clim)})"><b>${pc(x.prob)}</b><small>${x.nivel||""}${ok}</small><small style="display:block">normal ${pc(x.clim)}</small></div>`}).join("")).join("");
+ const v=d.verificacion_30d;
+ $("tormc").innerHTML=`<p class="mu" style="margin:0">${esc(fecha)}${d.es_hoy?"":" (último disponible)"} · probabilidad de tormenta (rayos) en cada sector y horario</p>
+  <p class="tres">${res}</p>
+  <div id="tmapa"></div>
+  <div class="tg"><div></div>${F.map(f=>`<div class="h">${esc(f.nombre)}</div>`).join("")}${celdas}</div>
+  <div class="tley">${Object.entries({baja:"Baja (< 15 %)",moderada:"Moderada (15–30 %)",alta:"Alta (30–50 %)","muy alta":"Muy alta (≥ 50 %)"}).map(([k,t])=>`<span><i style="background:${TNIV[k]}"></i>${t}</span>`).join("")}</div>
+  ${v?`<p class="mu" style="margin:8px 0 0">Control de los últimos 30 días con rayos del satélite: hubo tormenta en ${v.con_tormenta} de ${v.casos} sector-franjas; con aviso alto (30 % o más) avisó ${v.avisos_altos} veces y en ${v.avisos_altos_con_tormenta} hubo tormenta${v.mejora_vs_normal_pct!=null?` · error ${v.mejora_vs_normal_pct>=0?f0(v.mejora_vs_normal_pct)+" % menor":f0(Math.abs(v.mejora_vs_normal_pct))+" % mayor"} que usar lo normal de la época`:""}.</p>`:""}
+  <details class="tinfo"><summary>Cómo leerlo (equipo técnico)</summary><ul>
+   <li><b>Qué es "tormenta":</b> al menos un rayo detectado por el satélite GOES-19 (sensor GLM) dentro del sector en esa franja horaria.</li>
+   <li><b>La probabilidad</b> está calibrada: cuando dice 40 %, en el pasado hubo tormenta unas 4 de cada 10 veces. "Normal" es la frecuencia histórica de ese sector y franja en este mes.</li>
+   <li><b>Cómo se usa:</b> "alta" o "muy alta" = día y horario para reforzar la vigilancia con el radar y el seguimiento de celdas (Nowcasting). No reemplaza al aviso oficial del SMN.</li>
+   <li><b>Las tormentas del valle nacen en las cumbres del oeste</b> a primera hora de la tarde y bajan al valle hacia el atardecer: por eso se muestra ese sector aparte.</li>
+   <li><b>Límites:</b> dice si habrá tormenta, no su intensidad (granizo, ráfagas o lluvia fuerte se siguen con el radar). Los sectores son zonas de unos 30–60 km; el satélite ubica los rayos con 8–10 km de error.</li>
+   <li><b>Origen:</b> ${esc(d.metodo)}</li></ul></details>`;
+ // mapa de sectores coloreados por el máximo del día (o por la franja elegida en la grilla)
+ if(TMAP){TMAP.remove();TMAP=null}
+ TMAP=L.map("tmapa",{zoomControl:false,attributionControl:false,dragging:!L.Browser.mobile,scrollWheelZoom:false}).setView([-25.0,-65.6],9);
+ const c=MODOS[FONDO.m]||MODOS.oscuro;L.tileLayer(c.base[0],c.base[1]).addTo(TMAP);if(c.sobre)L.tileLayer(c.sobre,{maxZoom:18}).addTo(TMAP);
+ const g=L.featureGroup().addTo(TMAP);
+ S.forEach(s=>{const xs=F.map(f=>m[s.id+"|"+f.id]).filter(x=>x&&x.prob!=null),mx=xs.sort((a,b)=>b.prob-a.prob)[0]||{};
+  L.rectangle([[s.lat[0],s.lon[0]],[s.lat[1],s.lon[1]]],{color:"#f8fafc",weight:1.2,fillColor:tColor(mx.nivel),fillOpacity:.55}).addTo(g)
+   .bindTooltip(`<b>${esc(s.nombre)}</b><br>Máximo del día: ${pc(mx.prob)} (${mx.nivel||"--"}) · ${esc(nomF(mx.franja||""))}`,{permanent:true,direction:"center",className:"tip"})});
+ TMAP.fitBounds(g.getBounds(),{padding:[6,6]})}
 async function cargarRegion(){parar();$("scan").classList.add("on");$("hud").innerHTML="<b>Consultando la red…</b>Pronóstico corregido de cada estación";
  try{DATA=await api("/api/pronostico/mapa?region="+REG)}catch(e){$("hud").innerHTML="<b>No se pudo cargar</b>"+esc(e.message);$("scan").classList.remove("on");return}
- encuadrar();DIA=0;MALLAS={};
+ encuadrar();DIA=0;MALLAS={};tormentas();
  {const b=DATA.bbox.slice();DATA.estaciones.forEach(e=>{if(e.pron){b[0]=Math.min(b[0],e.lat);b[1]=Math.min(b[1],e.lon);b[2]=Math.max(b[2],e.lat);b[3]=Math.max(b[3],e.lon)}});
   DATA.bbox=[b[0]-.6,b[1]-.6,b[2]+.6,b[3]+.6]}
  $("hud").innerHTML="<b>Modelando el relieve…</b>Corrección por altura";
