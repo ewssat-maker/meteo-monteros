@@ -1,14 +1,15 @@
-/* MetricPoint Live · satélite GOES-19 (infrarrojo, visible y vapor de agua) sobre Salta, Jujuy, Tucumán y Catamarca.
+/* MetricPoint Live · satélite GOES-19 (infrarrojo, visible, vapor de agua y tope nuboso) sobre Salta, Jujuy, Tucumán y Catamarca.
    Se agrega al módulo Radar: elegís la banda, se dibuja debajo del radar y se anima con los últimos cuadros.
    Si el backend no responde, el radar queda como estaba. Requiere que index.html tenga el mapa del radar (mapRadar) y #radar-anim. */
 (function () {
   "use strict";
   var BACK = (window.METRIC_BACKEND || "https://metricmoisture-backend.onrender.com");
-  var BANDAS = { ir: "Infrarrojo", vis: "Visible", va: "Vapor de agua" };
+  var BANDAS = { ir: "Infrarrojo", vis: "Visible", va: "Vapor de agua", tope: "Tope nuboso" };
   var DESC = {
     ir: "Temperatura del tope de las nubes: cuanto más frío (blanco, rojo, violeta), más alto el tope. Sirve de día y de noche.",
     vis: "Imagen como la vería el ojo desde el espacio. Solo hay de día; el brillo muestra el espesor de las nubes.",
-    va: "Humedad en la media y alta troposfera (6,2 µm): zonas claras = aire húmedo o nubes altas; zonas oscuras = aire seco."
+    va: "Humedad en la media y alta troposfera (6,2 µm): zonas claras = aire húmedo o nubes altas; zonas oscuras = aire seco.",
+    tope: "Altura del tope de las nubes en km sobre el nivel del mar (producto de NOAA, cada 10 min, ~10 km de detalle). Más de 12 km (naranja, rojo, violeta): tormentas profundas. Sin nube: transparente. Sirve de día y de noche."
   };
   var S = { banda: null, cuadros: [], i: 0, capa: null, meta: null, play: false, timer: null, refresco: null, opac: 0.8, cache: {} };
   var $ = function (id) { return document.getElementById(id); };
@@ -20,7 +21,7 @@
     d.id = "goes-panel"; d.className = "mt-1 border-t border-slate-700/50 pt-2";
     d.innerHTML =
       '<span class="text-[10px] text-slate-400 uppercase tracking-wider block mb-1"><i class="fa-solid fa-satellite mr-1"></i> Satélite GOES-19</span>' +
-      '<div id="goes-btns" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div>' +
+      '<div id="goes-btns" style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px"></div>' +
       '<p id="goes-desc" class="text-[10px] leading-snug text-slate-400 mt-1.5"></p>' +
       '<div id="goes-ctl" style="display:none">' +
         '<div style="display:flex;align-items:center;gap:8px;margin-top:6px">' +
@@ -56,6 +57,7 @@
     var lo = st[0][0], hi = st[st.length - 1][0], g = st.map(function (s) { return s[1] + " " + ((s[0] - lo) / (hi - lo) * 100).toFixed(1) + "%"; }).join(",");
     var marcas = "";
     if (S.banda === "vis") marcas = '<span>oscuro</span><span>brillante</span>';
+    else if (S.banda === "tope") for (var k = lo; k <= hi; k += 3) marcas += '<span>' + k + '</span>';
     else for (var v = Math.ceil(lo / 20) * 20; v <= hi; v += 20) marcas += '<span>' + v + '</span>';
     e.innerHTML = '<div style="height:10px;border-radius:5px;background:linear-gradient(to right,' + g + ')"></div>' +
       '<div style="display:flex;justify-content:space-between;font:10px monospace;color:#94a3b8;margin-top:2px">' + marcas + '</div>' +
