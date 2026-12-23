@@ -782,7 +782,7 @@
         // aparte (limites_provincias.json, Natural Earth) en blanco pleno: provincias bien marcadas, departamentos tenues.
         const ZOOM_DEPTOS = 7, OPAC_DEPTOS = 0.45;
         let LIM_PROV = null; const LIM_PROV_ESPERA = [];
-        fetch('limites_provincias.json?v=1').then(r => r.json()).then(j => { LIM_PROV = j; LIM_PROV_ESPERA.splice(0).forEach(f => f()); }).catch(() => {});
+        fetch('limites_provincias.json?v=2').then(r => r.json()).then(j => { LIM_PROV = j; LIM_PROV_ESPERA.splice(0).forEach(f => f()); }).catch(() => {});
         function limitesSuaves(mapa, sobreActual) {
             let capa = null;
             function ajustar() {
