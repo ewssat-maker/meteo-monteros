@@ -777,6 +777,27 @@
                       sobre: [ESRI_LIMITES, { maxZoom: 18 }],
                       credito: 'Esri · Maxar' }
         };
+        // Límites: con zoom alto la capa de Esri suma las líneas de los departamentos con el mismo blanco que las provinciales
+        // y satura el mapa. Desde ZOOM_DEPTOS esa capa (nombres + límites) baja a OPAC_DEPTOS y las provincias se dibujan
+        // aparte (limites_provincias.json, Natural Earth) en blanco pleno: provincias bien marcadas, departamentos tenues.
+        const ZOOM_DEPTOS = 7, OPAC_DEPTOS = 0.45;
+        let LIM_PROV = null; const LIM_PROV_ESPERA = [];
+        fetch('limites_provincias.json?v=1').then(r => r.json()).then(j => { LIM_PROV = j; LIM_PROV_ESPERA.splice(0).forEach(f => f()); }).catch(() => {});
+        function limitesSuaves(mapa, sobreActual) {
+            let capa = null;
+            function ajustar() {
+                const sobre = sobreActual(), z = mapa.getZoom(), alto = z >= ZOOM_DEPTOS;
+                if (sobre) sobre.setOpacity(alto ? OPAC_DEPTOS : 1);
+                if (!LIM_PROV) return;
+                if (!capa) capa = L.layerGroup(LIM_PROV.map(l => L.polyline(l, { pane: 'labelsPane', color: '#ffffff', weight: 1.6, opacity: 0.95, interactive: false })));
+                const ver = alto && !!sobre;                        // en modo Calles no hay capa de límites de Esri
+                if (ver && !mapa.hasLayer(capa)) capa.addTo(mapa);
+                if (!ver && mapa.hasLayer(capa)) mapa.removeLayer(capa);
+            }
+            mapa.on('zoomend', ajustar);
+            if (!LIM_PROV) LIM_PROV_ESPERA.push(ajustar);
+            return ajustar;
+        }
         const MAPA_MODO = { actual: null, base: null, sobre: null, ctl: null };
         function modoMapaGuardado() {
             let m = null; try { m = localStorage.getItem('mp_mapa_modo'); } catch (e) {}
@@ -792,6 +813,8 @@
             if (MAPA_MODO.base) mapRadar.removeLayer(MAPA_MODO.base);
             if (MAPA_MODO.sobre) mapRadar.removeLayer(MAPA_MODO.sobre);
             Object.assign(MAPA_MODO, { actual: modo, base: base, sobre: sobre });
+            if (!MAPA_MODO.lim) MAPA_MODO.lim = limitesSuaves(mapRadar, () => MAPA_MODO.sobre);
+            MAPA_MODO.lim();
             const cont = document.getElementById('mapaRadar');
             if (cont) cont.style.background = modo === 'calles' ? '#e5e7eb' : '#0a0a0a';
             try { localStorage.setItem('mp_mapa_modo', modo); } catch (e) {}
@@ -835,6 +858,8 @@
                 if (est.base) mapa.removeLayer(est.base);
                 if (est.sobre) mapa.removeLayer(est.sobre);
                 est.base = base; est.sobre = sobre;
+                if (!est.lim) est.lim = limitesSuaves(mapa, () => est.sobre);
+                est.lim();
                 const c = document.getElementById(idCont); if (c) c.style.background = modo === 'calles' ? '#e5e7eb' : '#0a0a0a';
                 try { localStorage.setItem('mp_mapa_modo', modo); } catch (e) {}
                 est.ctl.querySelectorAll('button').forEach(b => { const on = b.dataset.modo === modo;
