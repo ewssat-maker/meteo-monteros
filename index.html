@@ -528,6 +528,11 @@
                     <input id="chk-radar-limpio" type="checkbox" class="accent-sky-500" onchange="cambiarRadarLimpio(this.checked)">
                     Limpiar ruido (ecos sueltos)
                 </label>
+                <label class="mt-1 flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none" title="Pinta en amarillo, naranja o rojo las localidades a las que podría llegar una tormenta en los próximos 60 min, según su intensidad (umbrales de la OMM). Orientativo.">
+                    <input id="chk-avisos-loc" type="checkbox" class="accent-amber-400" checked onchange="window.MPAvisos && MPAvisos.activar(this.checked)">
+                    Advertencias por localidad (OMM)
+                </label>
+                <div id="avisos-loc-lista" class="text-[10px] leading-tight"></div>
             </div>
 
             <div id="rad-mapa-caja" class="relative overflow-hidden z-0">
@@ -592,6 +597,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="marca_agua.js?v=1"></script>
     <script src="embed_vista.js?v=6"></script>
+    <script src="avisos_localidades.js?v=1"></script>
     <script src="radar_limpio.js?v=1"></script>
     <script src="radar_anim.js?v=19"></script>
     <script src="compartir_radar.js?v=5"></script>
@@ -1949,6 +1955,9 @@
         // El mapa del radar se crea recién al abrir el módulo, por eso la animación se inicia de forma diferida.
         function iniciarAnimacion() {
             if (RA || !mapRadar) return;
+            try {
+                if (window.MPAvisos) { MPAvisos.iniciar(mapRadar, document.getElementById('avisos-loc-lista')); const ch = document.getElementById('chk-avisos-loc'); MPAvisos.activar(!ch || ch.checked); }
+            } catch (e) { console.warn('Advertencias por localidad no disponibles:', e.message); }
         try {   // si radar_anim.js no se cargó, el resto del radar (incluida la escala) sigue funcionando
                 RA = RadarAnim.crear({
                     map: mapRadar, pane: 'radarPane', contenedor: document.getElementById('radar-anim'),
