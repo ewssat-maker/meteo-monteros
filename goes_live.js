@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var BACK = (window.METRIC_BACKEND || "https://metricmoisture-backend.onrender.com");
-  var BANDAS = { ir: "Infrarrojo", vis: "Visible", va: "Vapor de agua", tope: "Tope nuboso", radar: "Radar sat." };
+  var BANDAS = { ir: "Infrarrojo", vis: "Visible", va: "Vapor de agua", tope: "Tope nuboso", radar: "Vigía 360" };
   var DESC = {
     ir: "Temperatura del tope de las nubes: cuanto más frío (blanco, rojo, violeta), más alto el tope. Sirve de día y de noche.",
     vis: "Imagen como la vería el ojo desde el espacio. Solo hay de día; el brillo muestra el espesor de las nubes.",

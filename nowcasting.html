@@ -90,7 +90,7 @@
     });
     V.push({ g: 'Radar ' + RAD[r], id: 'r-' + r + '-COLMAX-ir', t: RAD[r] + ' · Máx. columna + infrarrojo', url: 'index.html?embed=1&vista=radar&radar=' + r + '&campo=COLMAX&goes=ir' });
   });
-  [['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor de agua'], ['tope', 'Tope nuboso'], ['radar', 'Radar satelital']].forEach(function (b) {
+  [['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor de agua'], ['tope', 'Tope nuboso'], ['radar', 'Vigía 360']].forEach(function (b) {
     V.push({ g: 'Satélite GOES-19', id: 's-' + b[0], t: 'Satélite · ' + b[1], url: 'index.html?embed=1&vista=radar&radar=no&goes=' + b[0] });
   });
   [['tucuman', 'Tucumán'], ['salta', 'Salta'], ['catamarca', 'Catamarca']].forEach(function (p) {
@@ -203,7 +203,7 @@
           '<button data-t="ley" class="' + (e.leyenda ? 'on' : '') + '">Escala</button></div>';
         h += '<h4>Centrar en</h4><div class="chips">' + Object.keys(RAD).map(function (c) { return '<button data-centro="' + c + '">' + RAD[c] + '</button>'; }).join('') + '</div>';
       }
-      h += '<h4>Satélite GOES-19 superpuesto</h4>' + chips('goes', [['', 'Apagado'], ['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor'], ['tope', 'Tope'], ['radar', 'Radar sat.']], e.goes);
+      h += '<h4>Satélite GOES-19 superpuesto</h4>' + chips('goes', [['', 'Apagado'], ['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor'], ['tope', 'Tope'], ['radar', 'Vigía 360']], e.goes);
       if (e.goes) h += '<div class="fila">Opacidad satélite<input type="range" min="20" max="100" data-k="gop" value="' + e.goesOp + '"><span class="val">' + e.goesOp + '%</span></div>';
     }
     if (e) h += '<h4>Fondo</h4>' + chips('fondo', [['oscuro', 'Oscuro'], ['calles', 'Calles'], ['satelite', 'Satélite']], e.fondo);
