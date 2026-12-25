@@ -9,6 +9,7 @@
  *    Cada píxel original CONSERVA su clase de color (el valor suavizado no puede salir de su escalón; solo el borde exterior,
  *    el eco más débil, se puede correr menos de un píxel) y entre píxeles el valor
  *    nunca supera al de los vecinos: se redondean los bordes, la intensidad no baja ni sube.
+ *    `pinta` ([[valor, color], ...], mismas unidades que `escala`) dibuja ese campo con otros colores: lluvia en mm/h.
  */
 (function () {
   'use strict';
@@ -88,25 +89,25 @@
   function pesos(f) { var g = f * f, h = g * f; return [-0.5 * h + g - 0.5 * f, 1.5 * h - 2.5 * g + 1, -1.5 * h + 2 * g + 0.5 * f, 0.5 * h - 0.5 * g]; }
 
   /* fx: columna de la imagen original para cada columna del canvas; fy: ídem filas */
-  function pintar(ctx, C, fx, fy) {
+  function pintar(ctx, C, fx, fy, P, min) {
     var A = fx.length, B = fy.length, im = ctx.createImageData(A, B), o = im.data, W = C.W, H = C.H, v = C.v, x, y;
     var px = [], ix = new Int32Array(A);
     for (x = 0; x < A; x++) { var s = fx[x] - C.x0; ix[x] = Math.floor(s); px.push(pesos(s - ix[x])); }
-    var P = C.pal, np = P.length;
+    var np = P.length;
     for (y = 0; y < B; y++) {
       var r = fy[y] - C.y0, j = Math.floor(r); if (j < 0 || j >= H - 1) continue;
       var py = pesos(r - j), f0 = (j ? j - 1 : 0) * W, f1 = j * W, f2 = f1 + W, f3 = (j + 2 < H ? j + 2 : H - 1) * W;
       for (x = 0; x < A; x++) {
         var i = ix[x]; if (i < 0 || i >= W - 1) continue;
         var a = v[f1 + i], b = v[f1 + i + 1], c = v[f2 + i], d = v[f2 + i + 1];
-        var mx = Math.max(a, b, c, d); if (mx < C.min) continue;
+        var mx = Math.max(a, b, c, d); if (mx < min) continue;
         var mn = Math.min(a, b, c, d), q = px[x], l = i ? i - 1 : 0, g = i + 2 < W ? i + 2 : W - 1;
         var z = py[0] * (q[0] * v[f0 + l] + q[1] * v[f0 + i] + q[2] * v[f0 + i + 1] + q[3] * v[f0 + g]) +
                 py[1] * (q[0] * v[f1 + l] + q[1] * a + q[2] * b + q[3] * v[f1 + g]) +
                 py[2] * (q[0] * v[f2 + l] + q[1] * c + q[2] * d + q[3] * v[f2 + g]) +
                 py[3] * (q[0] * v[f3 + l] + q[1] * v[f3 + i] + q[2] * v[f3 + i + 1] + q[3] * v[f3 + g]);
         z = z < mn ? mn : z > mx ? mx : z;
-        if (z < C.min) continue;
+        if (z < min) continue;
         var k = 0; while (k + 1 < np && z >= P[k + 1][0]) k++;
         var e = (y * A + x) * 4; o[e] = P[k][1]; o[e + 1] = P[k][2]; o[e + 2] = P[k][3]; o[e + 3] = C.alfa;
       }
@@ -168,7 +169,10 @@
         var fx = new Float64Array(A), fy = new Float64Array(B);
         for (x = 0; x < A; x++) fx[x] = col(x + 0.5) - 0.5;
         for (y = 0; y < B; y++) fy[y] = fila(y + 0.5) - 0.5;
-        pintar(ctx, C, fx, fy); return;
+        var t = this.options.pinta;
+        if (t) pintar(ctx, C, fx, fy, t.map(function (q) { var c = parseInt(q[1].slice(1), 16); return [q[0], c >> 16, (c >> 8) & 255, c & 255]; }), t[0][0]);
+        else pintar(ctx, C, fx, fy, C.pal, C.min);
+        return;
       }
       // imagen común: por franjas, cada una en su latitud
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -182,5 +186,11 @@
   });
   L.imagenSuave = function (u, b, o) { return new L.ImagenSuave(u, b, o); };
   L.imagenSuave.precargar = function (u) { traer(u).catch(function () { }); };
+  /* Lluvia estimada (mm/h) a partir del Vigía 360: R = 0,225 · (Z/300)^(1/1,4), con tope en 53 dBZ (granizo) ≈ 23 mm/h.
+   * El 0,225 sale de 929 pares hora-pluviómetro de la tormenta del 24 al 25/12/2026. Probado con las horas que no se usaron
+   * para calibrar: acierto (CSI) en ≥1 mm/h de 0,42 a 0,55, contra 0,26 a 0,28 de la estimación anterior por infrarrojo.
+   * Con una sola tormenta: conviene revisarlo. Los picos muy fuertes quedan por debajo de lo medido. */
+  var MMH = [[0.5, '#78c8ff'], [2, '#2878ff'], [5, '#1ec85a'], [10, '#fae628'], [20, '#ff961e']];
+  L.imagenSuave.lluvia = { mmh: MMH, pinta: MMH.map(function (q) { return [10 * Math.log10(300 * Math.pow(q[0] / 0.225, 1.4)), q[1]]; }) };
   L.imagenSuave._campo = campo;                                 // para las pruebas
 })();

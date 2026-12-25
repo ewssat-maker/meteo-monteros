@@ -601,8 +601,8 @@
     <script src="radar_limpio.js?v=1"></script>
     <script src="radar_anim.js?v=19"></script>
     <script src="compartir_radar.js?v=5"></script>
-    <script src="imagen_suave.js?v=1" defer></script>
-    <script src="goes_live.js?v=8" defer></script>
+    <script src="imagen_suave.js?v=2" defer></script>
+    <script src="goes_live.js?v=9" defer></script>
     <script src="sat_celdas.js?v=8" defer></script>
     <script>
         // ==========================================
@@ -1670,6 +1670,18 @@
 
         // Estimación satelital dentro de la zona sin radar (GOES-19 infrarrojo + rayos, calibrada con pluviómetros)
         const SAT = { capa: null, pidiendo: false, t: 0, info: null };
+        // Con el Vigía 360 o la lluvia elegidos a mano, la capa automática se esconde para no taparlos
+        const opacSatLluvia = () => ['radar', 'lluvia'].includes(window.MP_GOES_BANDA) ? 0 : 0.85;
+        window.addEventListener('mp-goes', ev => { window.MP_GOES_BANDA = ev.detail && ev.detail.banda; if (SAT.capa) SAT.capa.setOpacity(opacSatLluvia()); });
+        async function lluviaVigia() {
+            try {
+                if (!L.imagenSuave) return null;
+                const j = await (await fetch('https://metricmoisture-backend.onrender.com/api/goes/radar/lista')).json();
+                const c = (j.cuadros || []).slice(-1)[0], esc = j.meta && j.meta.leyenda;
+                if (!c || !esc || Date.now() / 1000 - c.epoch > 45 * 60) return null;
+                return { vigia: true, png: 'https://metricmoisture-backend.onrender.com' + c.url, bounds: c.bounds || j.meta.bounds, escala: esc, hora: c.epoch * 1000 };
+            } catch (e) { return null; }
+        }
         async function capaSatelital() {
             const caidos = Object.keys(SIN_RADAR);
             if (!caidos.length || !mapRadar) { if (SAT.capa) { try { mapRadar.removeLayer(SAT.capa); } catch (e) { } SAT.capa = null; SAT.info = null; } return; }
@@ -1678,14 +1690,17 @@
             try {
                 // Todo el NOA (caja completa del servidor): sin recortar por la zona caída ni excluir los radares que funcionan,
                 // así la estimación sigue hacia Salta y Jujuy aunque Las Lajitas (RMA20) esté activo.
-                const r = await fetch('https://metricmoisture-backend.onrender.com/api/satlluvia');
-                const d = await r.json();
-                if (!r.ok || !d.png) throw new Error(d.error || 'HTTP ' + r.status);
+                let d = await lluviaVigia();                      // primero la del Vigía 360 (acierta cerca del doble); si no hay cuadro reciente, la anterior
+                if (!d) {
+                    const r = await fetch('https://metricmoisture-backend.onrender.com/api/satlluvia');
+                    d = await r.json();
+                    if (!r.ok || !d.png) throw new Error(d.error || 'HTTP ' + r.status);
+                }
                 if (!Object.keys(SIN_RADAR).length) return;
                 if (!mapRadar.getPane('satLluviaPane')) { const p = mapRadar.createPane('satLluviaPane'); p.style.zIndex = 395; p.style.pointerEvents = 'none'; }
-                const esc = (d.leyenda_mm_h && d.colores) ? d.leyenda_mm_h.map((u, i) => [u, d.colores[i]]) : null;
-                const nueva = (L.imagenSuave ? L.imagenSuave(d.png, d.bounds, { pane: 'satLluviaPane', opacity: 0.85, escala: esc })
-                    : L.imageOverlay(d.png, d.bounds, { pane: 'satLluviaPane', opacity: 0.85 })).addTo(mapRadar);
+                const esc = d.vigia ? d.escala : (d.leyenda_mm_h && d.colores) ? d.leyenda_mm_h.map((u, i) => [u, d.colores[i]]) : null;
+                const nueva = (L.imagenSuave ? L.imagenSuave(d.png, d.bounds, { pane: 'satLluviaPane', opacity: opacSatLluvia(), escala: esc, pinta: d.vigia ? L.imagenSuave.lluvia.pinta : null })
+                    : L.imageOverlay(d.png, d.bounds, { pane: 'satLluviaPane', opacity: opacSatLluvia() })).addTo(mapRadar);
                 if (SAT.capa) mapRadar.removeLayer(SAT.capa);
                 SAT.capa = nueva; SAT.t = Date.now(); SAT.info = d;
                 avisoExterno(true);
@@ -1695,6 +1710,8 @@
         function textoSatelital() {
             const d = SAT.info; if (!d) return '';
             const h = new Date(d.hora).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+            if (d.vigia) return ` En todo el NOA se muestra la LLUVIA ESTIMADA por satélite (Vigía 360, GOES-19; imagen de las ${h}): ` +
+                `orientativa, menos precisa que un radar. Celeste débil, azul 2 mm/h, verde 5, amarillo 10, naranja 20 o más.`;
             const cal = d.calibracion && d.calibracion.n >= 5 ? `, calibrada con ${d.calibracion.n} pluviómetros` : ', todavía sin calibrar con pluviómetros';
             return ` En todo el NOA se muestra una ESTIMACIÓN SATELITAL de lluvia (GOES-19 infrarrojo + rayos${cal}; imagen de las ${h}): ` +
                 `orientativa, menos precisa que un radar — celeste débil, azul 2 mm/h, verde 5, amarillo 10, naranja 20, rojo 35+.`;

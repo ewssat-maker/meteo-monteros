@@ -4,12 +4,13 @@
 (function () {
   "use strict";
   var BACK = (window.METRIC_BACKEND || "https://metricmoisture-backend.onrender.com");
-  var BANDAS = { ir: "Infrarrojo", vis: "Visible", va: "Vapor de agua", tope: "Tope nuboso", radar: "Vigía 360" };
+  var BANDAS = { ir: "Infrarrojo", vis: "Visible", va: "Vapor de agua", tope: "Tope nuboso", radar: "Vigía 360", lluvia: "Lluvia mm/h" };
   var DESC = {
     ir: "Temperatura del tope de las nubes: cuanto más frío (blanco, rojo, violeta), más alto el tope. Sirve de día y de noche.",
     vis: "Imagen como la vería el ojo desde el espacio. Solo hay de día; el brillo muestra el espesor de las nubes.",
     va: "Humedad en la media y alta troposfera (6,2 µm): zonas claras = aire húmedo o nubes altas; zonas oscuras = aire seco.",
     radar: "Imagen tipo radar (dBZ, misma escala que el radar) calculada con el GOES-19 para el NOA y entrenada contra los radares de Las Lajitas y Termas: tope de las nubes, vapor de agua, rayos GLM y corrección de paralaje; además se bajan los ecos donde las estaciones no midieron lluvia en los últimos 30 min. Orientativa: el satélite ve el tope, no la lluvia; útil cuando el radar no está.",
+    lluvia: "Lluvia estimada en mm por hora a partir del Vigía 360 (GOES-19, cada 10 min), calibrada con los pluviómetros de la tormenta del 24 al 25 de diciembre. Sirve aunque se caigan los radares y las estaciones. Orientativa: los picos muy fuertes salen por debajo de lo real y puede marcar lluvia donde solo hay nube alta.",
     tope: "Altura del tope de las nubes en km sobre el nivel del mar (producto de NOAA, cada 10 min, ~10 km de detalle). Más de 12 km (naranja, rojo, violeta): tormentas profundas. Sin nube: transparente. Sirve de día y de noche."
   };
   var S = { banda: null, cuadros: [], i: 0, capa: null, meta: null, play: false, timer: null, refresco: null, opac: 0.8, cache: {} };
@@ -17,6 +18,7 @@
   function hora(epoch) { return new Date(epoch * 1000).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" }); }
   function mapa() { try { return (typeof mapRadar !== "undefined") ? mapRadar : null; } catch (e) { return null; } }
 
+  function deVigia() { return S.banda === "radar" || S.banda === "lluvia"; }        // la lluvia se calcula sobre los mismos cuadros
   function panel() {
     var d = document.createElement("div");
     d.id = "goes-panel"; d.className = "mt-1 border-t border-slate-700/50 pt-2";
@@ -56,6 +58,7 @@
 
   function leyenda() {
     var m = S.meta, e = $("goes-leg"); if (!m || !e) return;
+    if (S.banda === "lluvia") { e.innerHTML = barraLluvia(10); return; }
     var st = m.leyenda || []; if (!st.length) { e.innerHTML = ""; return; }
     var lo = st[0][0], hi = st[st.length - 1][0], g = st.map(function (s) { return s[1] + " " + ((s[0] - lo) / (hi - lo) * 100).toFixed(1) + "%"; }).join(",");
     var marcas = "";
@@ -68,11 +71,17 @@
       '<div style="font-size:10px;color:#94a3b8;margin-top:2px">' + (m.nombre || BANDAS[S.banda]) + (m.unidad ? " · " + m.unidad : "") + '</div>';
   }
 
+  function barraLluvia(px) {
+    var t = L.imagenSuave.lluvia.mmh;
+    return '<div style="display:flex;gap:1px;border-radius:4px;overflow:hidden">' + t.map(function (q) { return '<span style="flex:1;height:' + (px - 1) + 'px;background:' + q[1] + '"></span>'; }).join("") + '</div>' +
+      '<div style="display:flex;font:700 9px monospace;color:#cbd5e1;margin-top:2px">' + t.map(function (q, i) { return '<span style="flex:1">' + String(q[0]).replace(".", ",") + (i === t.length - 1 ? "+" : "") + "</span>"; }).join("") + "</div>";
+  }
+
   /* Escala sobre el mapa (arriba a la izquierda) cuando está el radar satelital: misma presentación que la del radar */
   function escalaMapa() {
     var m = mapa(); if (!m) return;
-    if (S.ctlEsc && (S.banda !== "radar" || !S.meta || !(S.meta.leyenda || []).length)) { try { m.removeControl(S.ctlEsc); } catch (e) {} S.ctlEsc = null; }
-    if (S.banda !== "radar" || !S.meta || !(S.meta.leyenda || []).length) return;
+    if (S.ctlEsc && (!deVigia() || !S.meta || !(S.meta.leyenda || []).length)) { try { m.removeControl(S.ctlEsc); } catch (e) {} S.ctlEsc = null; }
+    if (!deVigia() || !S.meta || !(S.meta.leyenda || []).length) return;
     var st = S.meta.leyenda, lo = st[0][0], hi = st[st.length - 1][0];
     var g = st.map(function (s) { return s[1] + " " + ((s[0] - lo) / (hi - lo) * 100).toFixed(1) + "%"; }).join(",");
     var html = '<div style="background:rgba(2,6,23,.82);border:1px solid rgba(148,163,184,.35);border-radius:8px;padding:5px 8px;min-width:170px;font-family:system-ui">' +
@@ -81,6 +90,9 @@
       '<div style="display:flex;justify-content:space-between;font:700 8px monospace;color:#cbd5e1;margin-top:2px">' +
       [10, 20, 30, 40, 50, 60].map(function (v) { return "<span>" + v + "</span>"; }).join("") + '</div>' +
       '<div style="font-size:8px;color:#94a3b8;margin-top:2px">GOES-19 · orientativo</div></div>';
+    if (S.banda === "lluvia") html = '<div style="background:rgba(2,6,23,.82);border:1px solid rgba(148,163,184,.35);border-radius:8px;padding:5px 8px;min-width:170px;font-family:system-ui">' +
+      '<div style="font:800 9px system-ui;letter-spacing:.06em;color:#38bdf8;text-transform:uppercase;margin-bottom:3px">Lluvia estimada · mm/h</div>' + barraLluvia(9) +
+      '<div style="font-size:8px;color:#94a3b8;margin-top:2px">Vigía 360 · GOES-19 · orientativo</div></div>';
     if (!S.ctlEsc) {
       S.ctlEsc = L.control({ position: "topleft" });
       S.ctlEsc.onAdd = function () { var d = L.DomUtil.create("div"); d.id = "goes-escala"; L.DomEvent.disableClickPropagation(d); return d; };
@@ -95,7 +107,7 @@
     // radar satelital: el último cuadro se corre según el movimiento medido de las tormentas hasta la hora actual
     // (la imagen llega con ~15 min de demora). Probado: a +20 min el acierto en ≥40 dBZ pasa de 0,58 a 0,63.
     var corrido = 0, mv = S.meta && S.meta.mov, chk = $("goes-ahora");
-    if (S.banda === "radar" && i === S.cuadros.length - 1 && mv && chk && chk.checked) {
+    if (deVigia() && i === S.cuadros.length - 1 && mv && chk && chk.checked) {
       corrido = Math.max(0, Math.min(40, (Date.now() / 1000 - c.epoch) / 60));
       var h = corrido / 60, dy = (mv.dlat_h || 0) * h, dx = (mv.dlon_h || 0) * h;
       b = [[b[0][0] + dy, b[0][1] + dx], [b[1][0] + dy, b[1][1] + dx]];
@@ -103,7 +115,7 @@
     if (!S.capa) {
       if (!m.getPane("goesPane")) { m.createPane("goesPane").style.zIndex = 240; m.getPane("goesPane").style.pointerEvents = "none"; }
       // imagen_suave.js: cada fila en su latitud y, en el Vigía 360, bordes redondeados al acercar el zoom (misma intensidad)
-      S.capa = L.imagenSuave ? L.imagenSuave(url, b, { pane: "goesPane", opacity: S.opac, escala: S.banda === "radar" ? S.meta.leyenda : null }).addTo(m)
+      S.capa = L.imagenSuave ? L.imagenSuave(url, b, { pane: "goesPane", opacity: S.opac, escala: deVigia() ? S.meta.leyenda : null, pinta: S.banda === "lluvia" ? L.imagenSuave.lluvia.pinta : null }).addTo(m)
         : L.imageOverlay(url, b, { pane: "goesPane", opacity: S.opac, interactive: false }).addTo(m);
     } else { S.capa.setBounds(L.latLngBounds(b)); S.capa.setUrl(url); }
     $("goes-sl").value = i; $("goes-hora").textContent = corrido >= 1 ? hora(c.epoch + corrido * 60) + "*" : hora(c.epoch);
@@ -116,7 +128,7 @@
 
   async function cargar(banda, conservar) {
     try {
-      var r = await fetch(BACK + "/api/goes/" + banda + "/lista"); var j = await r.json();
+      var r = await fetch(BACK + "/api/goes/" + (banda === "lluvia" ? "radar" : banda) + "/lista"); var j = await r.json();
       if (S.banda !== banda) return;
       S.cuadros = j.cuadros || []; S.meta = j.meta || {};
       if (!S.cuadros.length || !S.meta.bounds) {
@@ -124,7 +136,7 @@
         mensaje(banda === "vis" ? "Todavía no hay cuadros del visible (solo se generan de día)." : "Todavía no hay cuadros de esta banda.");
         return;
       }
-      $("goes-ahora-l").style.display = (banda === "radar" && S.meta.mov) ? "flex" : "none";
+      $("goes-ahora-l").style.display = (deVigia() && S.meta.mov) ? "flex" : "none";
       $("goes-ctl").style.display = "block"; $("goes-sl").max = S.cuadros.length - 1; leyenda(); escalaMapa(); precargar();
       if (banda === "radar") try { window.dispatchEvent(new CustomEvent("mp-goes", { detail: { banda: banda } })); } catch (e) {}   // refresca el seguimiento
       var ult = S.cuadros[S.cuadros.length - 1].epoch;
@@ -146,6 +158,7 @@
 
   function iniciar() {
     var cont = $("radar-anim"), m = mapa();
+    if (typeof L !== "undefined" && !L.imagenSuave) delete BANDAS.lluvia;
     if (!cont || !m || $("goes-panel") || typeof L === "undefined") return false;
     var host = cont.parentNode, p = panel(); host.parentNode.insertBefore(p, host.nextSibling);
     botones(); $("goes-desc").textContent = "Imagen del satélite debajo del radar. Elegí una banda.";
