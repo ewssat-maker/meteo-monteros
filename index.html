@@ -786,7 +786,7 @@
         // Límites: con zoom alto la capa de Esri suma las líneas de los departamentos con el mismo blanco que las provinciales
         // y satura el mapa. Desde ZOOM_DEPTOS esa capa (nombres + límites) baja a OPAC_DEPTOS y las provincias se dibujan
         // aparte (limites_provincias.json, Natural Earth) en blanco pleno: provincias bien marcadas, departamentos tenues.
-        const ZOOM_DEPTOS = 7, OPAC_DEPTOS = 0.45;
+        const ZOOM_DEPTOS = 7, OPAC_DEPTOS = 0.7;
         let LIM_PROV = null; const LIM_PROV_ESPERA = [];
         fetch('limites_provincias.json?v=2').then(r => r.json()).then(j => { LIM_PROV = j; LIM_PROV_ESPERA.splice(0).forEach(f => f()); }).catch(() => {});
         function limitesSuaves(mapa, sobreActual) {
