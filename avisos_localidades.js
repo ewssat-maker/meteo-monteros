@@ -6,6 +6,8 @@
  *   Amarillo  ≥ 40 dBZ   lluvia fuerte     (≥ 10 mm/h)
  *   Naranja   ≥ 50 dBZ   lluvia violenta   (≥ 50 mm/h), o ≥ 45 dBZ intensificándose
  *   Rojo      ≥ 55 dBZ con posible granizo, o ≥ 60 dBZ: tormenta severa, granizo de 2 cm o más (criterio OMM de severidad)
+ * Se pinta la ZONA de la localidad (8 km) con un color suave, debajo del radar y del Vigía: no hay puntos ni carteles fijos.
+ * Tocando la zona se abre el detalle. Se prende y apaga con el botón chico del mapa o desde el panel; queda guardado.
  * Es orientativo: lo calcula el sistema con la trayectoria de cada celda; no reemplaza los avisos oficiales.
  */
 window.MPAvisos = (function () {
@@ -20,8 +22,8 @@ window.MPAvisos = (function () {
     naranja: { n: 2, color: '#f97316', titulo: 'Lluvia muy intensa', texto: 'lluvia violenta (50 mm/h o más, OMM) y ráfagas' },
     rojo: { n: 3, color: '#ef4444', titulo: 'Tormenta severa', texto: 'tormenta severa con posible granizo de 2 cm o más (OMM)' },
   };
-  const MAX_MIN = 60, CADA_MS = 60000;
-  let mapa = null, capa = null, lista = null, activo = false, timer = null, LOC = null;
+  const MAX_MIN = 60, CADA_MS = 60000, RADIO_M = 8000, SUAVE = 0.34, CLAVE = 'mp_avisos_loc';
+  let mapa = null, capa = null, lista = null, activo = false, timer = null, LOC = null, boton = null;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
@@ -71,10 +73,12 @@ window.MPAvisos = (function () {
   function dibujar(av) {
     if (!capa) return;
     capa.clearLayers();
-    av.forEach(a => {
+    // los más graves se dibujan al final (quedan arriba). La transparencia es de toda la capa: donde se superponen dos
+    // localidades vecinas el color no se suma ni se oscurece
+    av.slice().reverse().forEach(a => {
       const N = NIVELES[a.nivel];
-      const m = L.circleMarker([a.lat, a.lon], { radius: a.nivel === 'rojo' ? 8 : 6.5, color: '#0f172a', weight: 1.5, fillColor: N.color, fillOpacity: 0.95, pane: 'avisosPane' })
-        .bindTooltip('<b>' + esc(a.localidad) + '</b> · ' + N.titulo + ' ' + cuando(a.en_min), { direction: 'top', offset: [0, -6], permanent: a.nivel !== 'amarillo', className: 'text-[10px] font-bold' })
+      const m = L.circle([a.lat, a.lon], { radius: RADIO_M, stroke: false, fillColor: N.color, fillOpacity: 1, pane: 'avisosPane' })
+        .bindTooltip('<b>' + esc(a.localidad) + '</b> · ' + N.titulo + ' ' + cuando(a.en_min), { direction: 'top', className: 'text-[10px] font-bold' })
         .bindPopup('<div style="font:12px system-ui;max-width:240px"><b>' + esc(a.localidad) + '</b><br>' +
           '<span style="display:inline-block;margin:3px 0;padding:1px 6px;border-radius:4px;background:' + N.color + ';color:#0f172a;font-weight:800;font-size:10px">' + N.titulo.toUpperCase() + '</span><br>' +
           'Podría tener ' + N.texto + ' ' + cuando(a.en_min) + '.<br>' +
@@ -92,20 +96,43 @@ window.MPAvisos = (function () {
     }
   }
 
-  async function ciclo() { if (activo) dibujar(await calcular()); }
+  async function ciclo() { if (!activo) return; const av = await calcular(); if (activo) dibujar(av); }
+
+  function guardado() { try { return localStorage.getItem(CLAVE) !== '0'; } catch (e) { return true; } }
+
+  function pintarBoton() {
+    if (!boton) return;
+    boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+    boton.title = (activo ? 'Ocultar' : 'Mostrar') + ' localidades que podría alcanzar la tormenta';
+    boton.style.cssText = 'width:30px;height:30px;padding:0;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;' +
+      'background:rgba(15,23,42,.6);border:1px solid ' + (activo ? 'rgba(250,204,21,.7)' : 'rgba(100,116,139,.4)') + ';color:' + (activo ? '#facc15' : '#94a3b8') + ';opacity:' + (activo ? 0.9 : 0.6);
+  }
 
   function iniciar(map, contLista) {
     mapa = map; lista = contLista;
-    if (!mapa.getPane('avisosPane')) { mapa.createPane('avisosPane'); mapa.getPane('avisosPane').style.zIndex = 640; }
+    if (!mapa.getPane('avisosPane')) { const p = mapa.createPane('avisosPane'); p.style.zIndex = 235; p.style.opacity = SUAVE; p.style.filter = 'blur(4px)'; }
     capa = L.layerGroup().addTo(mapa);
+    const Ctl = L.Control.extend({ options: { position: 'topright' }, onAdd: function () {
+      boton = L.DomUtil.create('button'); boton.type = 'button'; boton.id = 'btn-avisos-loc';
+      boton.setAttribute('aria-label', 'Localidades en el camino de la tormenta');
+      boton.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.500a2.500 2.500 0 0 1 0 5z"/></svg>';
+      boton.onclick = () => activar(!activo);
+      L.DomEvent.disableClickPropagation(boton);
+      pintarBoton();
+      return boton;
+    } });
+    new Ctl().addTo(mapa);
   }
 
   function activar(si) {
     activo = !!si;
+    try { localStorage.setItem(CLAVE, activo ? '1' : '0'); } catch (e) { }
+    pintarBoton();
+    const ch = document.getElementById('chk-avisos-loc'); if (ch) ch.checked = activo;
     if (timer) { clearInterval(timer); timer = null; }
     if (!activo) { if (capa) capa.clearLayers(); if (lista) lista.innerHTML = ''; return; }
     ciclo(); timer = setInterval(ciclo, CADA_MS);
   }
 
-  return { iniciar, activar, calcular, nivelCelda };
+  return { iniciar, activar, guardado, calcular, nivelCelda };
 })();
