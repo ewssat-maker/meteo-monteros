@@ -601,7 +601,8 @@
     <script src="radar_limpio.js?v=1"></script>
     <script src="radar_anim.js?v=19"></script>
     <script src="compartir_radar.js?v=5"></script>
-    <script src="goes_live.js?v=7" defer></script>
+    <script src="imagen_suave.js?v=1" defer></script>
+    <script src="goes_live.js?v=8" defer></script>
     <script src="sat_celdas.js?v=8" defer></script>
     <script>
         // ==========================================
@@ -1682,7 +1683,9 @@
                 if (!r.ok || !d.png) throw new Error(d.error || 'HTTP ' + r.status);
                 if (!Object.keys(SIN_RADAR).length) return;
                 if (!mapRadar.getPane('satLluviaPane')) { const p = mapRadar.createPane('satLluviaPane'); p.style.zIndex = 395; p.style.pointerEvents = 'none'; }
-                const nueva = L.imageOverlay(d.png, d.bounds, { pane: 'satLluviaPane', opacity: 0.85 }).addTo(mapRadar);
+                const esc = (d.leyenda_mm_h && d.colores) ? d.leyenda_mm_h.map((u, i) => [u, d.colores[i]]) : null;
+                const nueva = (L.imagenSuave ? L.imagenSuave(d.png, d.bounds, { pane: 'satLluviaPane', opacity: 0.85, escala: esc })
+                    : L.imageOverlay(d.png, d.bounds, { pane: 'satLluviaPane', opacity: 0.85 })).addTo(mapRadar);
                 if (SAT.capa) mapRadar.removeLayer(SAT.capa);
                 SAT.capa = nueva; SAT.t = Date.now(); SAT.info = d;
                 avisoExterno(true);

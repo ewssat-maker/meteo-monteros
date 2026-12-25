@@ -102,7 +102,9 @@
     }
     if (!S.capa) {
       if (!m.getPane("goesPane")) { m.createPane("goesPane").style.zIndex = 240; m.getPane("goesPane").style.pointerEvents = "none"; }
-      S.capa = L.imageOverlay(url, b, { pane: "goesPane", opacity: S.opac, interactive: false }).addTo(m);
+      // imagen_suave.js: cada fila en su latitud y, en el Vigía 360, bordes redondeados al acercar el zoom (misma intensidad)
+      S.capa = L.imagenSuave ? L.imagenSuave(url, b, { pane: "goesPane", opacity: S.opac, escala: S.banda === "radar" ? S.meta.leyenda : null }).addTo(m)
+        : L.imageOverlay(url, b, { pane: "goesPane", opacity: S.opac, interactive: false }).addTo(m);
     } else { S.capa.setBounds(L.latLngBounds(b)); S.capa.setUrl(url); }
     $("goes-sl").value = i; $("goes-hora").textContent = corrido >= 1 ? hora(c.epoch + corrido * 60) + "*" : hora(c.epoch);
     var min = Math.round((Date.now() / 1000 - c.epoch) / 60);
@@ -110,7 +112,7 @@
       corrido >= 1 ? "* Imagen de las " + hora(c.epoch) + " corrida " + Math.round(corrido) + " min según el movimiento de las tormentas (" +
         Math.round(Math.hypot(mv.este_kmh || 0, mv.norte_kmh || 0)) + " km/h)." : "");
   }
-  function precargar() { S.cuadros.forEach(function (c) { if (!S.cache[c.url]) { var im = new Image(); im.src = BACK + c.url; S.cache[c.url] = im; } }); }
+  function precargar() { S.cuadros.forEach(function (c) { if (!S.cache[c.url]) { S.cache[c.url] = 1; if (L.imagenSuave) L.imagenSuave.precargar(BACK + c.url); else new Image().src = BACK + c.url; } }); }
 
   async function cargar(banda, conservar) {
     try {

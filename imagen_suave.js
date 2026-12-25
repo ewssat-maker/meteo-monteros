@@ -1,0 +1,186 @@
+/* Imágenes del satélite sobre el mapa, en su lugar exacto y sin "cuadraditos" al acercar el zoom.
+ *
+ *   L.imagenSuave(url, limites, { pane, opacity, escala })     mismos métodos que L.imageOverlay: setUrl, setBounds, setOpacity
+ *
+ * 1) Lugar: las imágenes vienen con las filas equiespaciadas en LATITUD y el mapa es Mercator. Estirarlas entre dos esquinas
+ *    (L.imageOverlay) las corre hacia el sur: ~9 km en Tucumán con la caja del NOA y más de 100 km con la de toda la
+ *    Argentina. Acá cada fila se dibuja en su latitud.
+ * 2) Zoom (solo con `escala`, la leyenda [[valor, color], ...] del Vigía 360): se dibuja a la resolución de la pantalla.
+ *    Cada píxel original CONSERVA su clase de color (el valor suavizado no puede salir de su escalón; solo el borde exterior,
+ *    el eco más débil, se puede correr menos de un píxel) y entre píxeles el valor
+ *    nunca supera al de los vecinos: se redondean los bordes, la intensidad no baja ni sube.
+ */
+(function () {
+  'use strict';
+  if (typeof L === 'undefined') return;
+  var MARGEN = 0.15, MAX_PX = 2.2e6, PASADAS = 14, MAX_CAMPOS = 30;
+  var imagenes = {}, campos = {}, orden = [];
+
+  function pedir(url, cors) {
+    return new Promise(function (ok, mal) {
+      var im = new Image(); if (cors) im.crossOrigin = 'anonymous';
+      im.onload = function () { ok(im); }; im.onerror = mal; im.src = url;
+    });
+  }
+  /* Con CORS para poder leer los píxeles. Si el navegador tenía guardada una copia sin permiso, se pide otra. */
+  function traer(url) {
+    if (!imagenes[url]) {
+      imagenes[url] = pedir(url, true)
+        .catch(function () { return pedir(url + (url.indexOf('?') < 0 ? '?' : '&') + '_mpc=1', true); })
+        .catch(function () { return pedir(url, false); });
+      imagenes[url].catch(function () { delete imagenes[url]; });
+    }
+    return imagenes[url];
+  }
+
+  /* Colores → valores, solo en el recuadro con eco. */
+  function campoDe(im, escala) {
+    var w = im.naturalWidth, h = im.naturalHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+    var d = cx.getImageData(0, 0, w, h).data;
+    var pal = escala.map(function (p) { var c = parseInt(p[1].slice(1), 16); return [p[0], c >> 16, (c >> 8) & 255, c & 255]; });
+    var memo = {}, x, y, i, k, x0 = w, x1 = -1, y0 = h, y1 = -1, alfa = 0;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      k = d[(y * w + x) * 4 + 3];
+      if (k >= 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (k > alfa) alfa = k; }
+    }
+    if (x1 < 0) return { vacio: true };
+    x0 = Math.max(0, x0 - 3); y0 = Math.max(0, y0 - 3); x1 = Math.min(w - 1, x1 + 3); y1 = Math.min(h - 1, y1 + 3);
+    var W = x1 - x0 + 1, H = y1 - y0 + 1, n = W * H, cl = new Int8Array(n), piso = 99;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      i = ((y + y0) * w + x + x0) * 4;
+      if (d[i + 3] < 40) { cl[y * W + x] = -1; continue; }
+      k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+      if (memo[k] === undefined) {
+        var mejor = 0, md = 1e9;
+        for (var q = 0; q < pal.length; q++) { var e = Math.pow(d[i] - pal[q][1], 2) + Math.pow(d[i + 1] - pal[q][2], 2) + Math.pow(d[i + 2] - pal[q][3], 2); if (e < md) { md = e; mejor = q; } }
+        memo[k] = mejor;
+      }
+      cl[y * W + x] = memo[k]; if (memo[k] < piso) piso = memo[k];
+    }
+    // holgura solo en el borde exterior (eco más débil / sin eco), para que tampoco quede escalonado
+    var min = pal[piso][0], holg = piso + 1 < pal.length ? (pal[piso + 1][0] - min) * 0.4 : 0, lo = new Float32Array(n), hi = new Float32Array(n), v = new Float32Array(n), u = new Float32Array(n);
+    for (i = 0; i < n; i++) {
+      k = cl[i];
+      if (k < 0) { lo[i] = min - 12; hi[i] = min + holg; v[i] = min - 11; }
+      else { lo[i] = pal[k][0] + 0.02; hi[i] = (k + 1 < pal.length ? pal[k + 1][0] : pal[k][0] + 5) - 0.02; v[i] = (lo[i] + hi[i]) / 2; if (k === piso) lo[i] = min - holg; }
+    }
+    // promedio con los vecinos, sin salir nunca del escalón de cada píxel
+    for (var t = 0; t < PASADAS; t++) {
+      for (y = 0; y < H; y++) {
+        var a = (y ? y - 1 : 0) * W, b = y * W, c = (y < H - 1 ? y + 1 : y) * W;
+        for (x = 0; x < W; x++) {
+          var xa = x ? x - 1 : 0, xb = x < W - 1 ? x + 1 : x;
+          var m = (4 * v[b + x] + 2 * (v[a + x] + v[c + x] + v[b + xa] + v[b + xb]) + v[a + xa] + v[a + xb] + v[c + xa] + v[c + xb]) / 16;
+          i = b + x; u[i] = m < lo[i] ? lo[i] : m > hi[i] ? hi[i] : m;
+        }
+      }
+      var z = v; v = u; u = z;
+    }
+    return { v: v, W: W, H: H, x0: x0, y0: y0, w: w, h: h, min: min, pal: pal, alfa: alfa };
+  }
+  function campo(url, im, escala) {
+    if (campos[url]) return campos[url];
+    var c; try { c = campoDe(im, escala); } catch (e) { c = { ilegible: true }; }      // sin permiso de lectura: se dibuja la imagen común
+    campos[url] = c; orden.push(url); if (orden.length > MAX_CAMPOS) delete campos[orden.shift()];
+    return c;
+  }
+  function pesos(f) { var g = f * f, h = g * f; return [-0.5 * h + g - 0.5 * f, 1.5 * h - 2.5 * g + 1, -1.5 * h + 2 * g + 0.5 * f, 0.5 * h - 0.5 * g]; }
+
+  /* fx: columna de la imagen original para cada columna del canvas; fy: ídem filas */
+  function pintar(ctx, C, fx, fy) {
+    var A = fx.length, B = fy.length, im = ctx.createImageData(A, B), o = im.data, W = C.W, H = C.H, v = C.v, x, y;
+    var px = [], ix = new Int32Array(A);
+    for (x = 0; x < A; x++) { var s = fx[x] - C.x0; ix[x] = Math.floor(s); px.push(pesos(s - ix[x])); }
+    var P = C.pal, np = P.length;
+    for (y = 0; y < B; y++) {
+      var r = fy[y] - C.y0, j = Math.floor(r); if (j < 0 || j >= H - 1) continue;
+      var py = pesos(r - j), f0 = (j ? j - 1 : 0) * W, f1 = j * W, f2 = f1 + W, f3 = (j + 2 < H ? j + 2 : H - 1) * W;
+      for (x = 0; x < A; x++) {
+        var i = ix[x]; if (i < 0 || i >= W - 1) continue;
+        var a = v[f1 + i], b = v[f1 + i + 1], c = v[f2 + i], d = v[f2 + i + 1];
+        var mx = Math.max(a, b, c, d); if (mx < C.min) continue;
+        var mn = Math.min(a, b, c, d), q = px[x], l = i ? i - 1 : 0, g = i + 2 < W ? i + 2 : W - 1;
+        var z = py[0] * (q[0] * v[f0 + l] + q[1] * v[f0 + i] + q[2] * v[f0 + i + 1] + q[3] * v[f0 + g]) +
+                py[1] * (q[0] * v[f1 + l] + q[1] * a + q[2] * b + q[3] * v[f1 + g]) +
+                py[2] * (q[0] * v[f2 + l] + q[1] * c + q[2] * d + q[3] * v[f2 + g]) +
+                py[3] * (q[0] * v[f3 + l] + q[1] * v[f3 + i] + q[2] * v[f3 + i + 1] + q[3] * v[f3 + g]);
+        z = z < mn ? mn : z > mx ? mx : z;
+        if (z < C.min) continue;
+        var k = 0; while (k + 1 < np && z >= P[k + 1][0]) k++;
+        var e = (y * A + x) * 4; o[e] = P[k][1]; o[e + 1] = P[k][2]; o[e + 2] = P[k][3]; o[e + 3] = C.alfa;
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+  }
+
+  L.ImagenSuave = L.Layer.extend({
+    options: { opacity: 1, escala: null },
+    initialize: function (url, b, opc) { this._url = url; this._b = L.latLngBounds(b); L.setOptions(this, opc); },
+    onAdd: function () {
+      var c = this._cv = L.DomUtil.create('canvas', 'leaflet-zoom-animated mp-imagen-suave');
+      c.style.pointerEvents = 'none'; c.style.opacity = this.options.opacity; c.width = c.height = 0;
+      this.getPane().appendChild(c); this._cargar();
+    },
+    onRemove: function () { L.DomUtil.remove(this._cv); this._cv = this._area = null; this._pedido = null; },
+    getEvents: function () {
+      var e = { moveend: this._dibujar, resize: this._dibujar, viewreset: this._dibujar };
+      if (this._zoomAnimated) e.zoomanim = this._animar;
+      return e;
+    },
+    setUrl: function (u) { if (u !== this._url || !this._im) { this._url = u; if (this._cv) this._cargar(); } return this; },
+    // el cuadro nuevo se dibuja recién cuando llegó: imagen y límites cambian juntos
+    setBounds: function (b) { this._b = L.latLngBounds(b); if (this._cv && this._im && this._imUrl === this._url) this._pronto(); return this; },
+    setOpacity: function (o) { this.options.opacity = o; if (this._cv) this._cv.style.opacity = o; return this; },
+    getElement: function () { return this._cv; },
+    getBounds: function () { return this._b; },
+    _pronto: function () { var t = this; if (t._cola) return; t._cola = true; Promise.resolve().then(function () { t._cola = false; if (t._cv && t._imUrl === t._url) t._dibujar(); }); },
+    _cargar: function () {
+      var t = this, u = this._pedido = this._url;
+      traer(u).then(function (im) { if (t._cv && t._pedido === u) { t._im = im; t._imUrl = u; t._dibujar(); } })
+        .catch(function () { if (t._cv && t._pedido === u) t.fire('error'); });
+    },
+    _animar: function (e) {
+      if (!this._area) return;
+      var s = this._map.getZoomScale(e.zoom), p = this._map._latLngBoundsToNewLayerBounds(this._area, e.zoom, e.center).min;
+      L.DomUtil.setTransform(this._cv, p, s);
+    },
+    _dibujar: function () {
+      var m = this._map, im = this._im, cv = this._cv; if (!m || !im || !cv || (m._animatingZoom)) return;
+      var tam = m.getSize(), mar = tam.multiplyBy(MARGEN), o = m.containerPointToLayerPoint([0, 0]);
+      var nw = m.latLngToLayerPoint(this._b.getNorthWest()), se = m.latLngToLayerPoint(this._b.getSouthEast());
+      var p0 = L.point(Math.floor(Math.max(nw.x, o.x - mar.x)), Math.floor(Math.max(nw.y, o.y - mar.y)));
+      var p1 = L.point(Math.ceil(Math.min(se.x, o.x + tam.x + mar.x)), Math.ceil(Math.min(se.y, o.y + tam.y + mar.y)));
+      var w = p1.x - p0.x, h = p1.y - p0.y;
+      if (w <= 0 || h <= 0) { cv.width = cv.height = 0; this._area = null; return; }
+      var r = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_PX / (w * h)));
+      var A = Math.max(1, Math.round(w * r)), B = Math.max(1, Math.round(h * r)), x, y;
+      this._area = L.latLngBounds(m.layerPointToLatLng(p0), m.layerPointToLatLng(p1));
+      cv.width = A; cv.height = B; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      L.DomUtil.setTransform(cv, p0, 1);
+      var ctx = cv.getContext('2d'), iw = im.naturalWidth, ih = im.naturalHeight, N = this._b.getNorth(), S = this._b.getSouth();
+      // fila de la imagen (borde superior = 0) que corresponde a cada altura del canvas, según la latitud real
+      var fila = function (yc) { return (N - m.layerPointToLatLng([p0.x, p0.y + yc / B * h]).lat) / (N - S) * ih; };
+      var col = function (xc) { return (p0.x + xc / A * w - nw.x) / (se.x - nw.x) * iw; };
+      var C = this.options.escala && this.options.escala.length ? campo(this._imUrl, im, this.options.escala) : { ilegible: true };
+      if (C.vacio) return;
+      if (!C.ilegible) {
+        var fx = new Float64Array(A), fy = new Float64Array(B);
+        for (x = 0; x < A; x++) fx[x] = col(x + 0.5) - 0.5;
+        for (y = 0; y < B; y++) fy[y] = fila(y + 0.5) - 0.5;
+        pintar(ctx, C, fx, fy); return;
+      }
+      // imagen común: por franjas, cada una en su latitud
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      var c0 = Math.max(0, col(0)), c1 = Math.min(iw, col(A)), alto = Math.max(8, Math.round(B / 160));
+      var d0 = (c0 / iw * (se.x - nw.x) + nw.x - p0.x) / w * A, d1 = (c1 / iw * (se.x - nw.x) + nw.x - p0.x) / w * A;
+      for (y = 0; y < B; y += alto) {
+        var yb = Math.min(B, y + alto), s0 = Math.max(0, fila(y)), s1 = Math.min(ih, fila(yb));
+        if (s1 > s0) ctx.drawImage(im, c0, s0, c1 - c0, s1 - s0, d0, y, d1 - d0, yb - y);
+      }
+    }
+  });
+  L.imagenSuave = function (u, b, o) { return new L.ImagenSuave(u, b, o); };
+  L.imagenSuave.precargar = function (u) { traer(u).catch(function () { }); };
+  L.imagenSuave._campo = campo;                                 // para las pruebas
+})();
