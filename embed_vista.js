@@ -121,6 +121,7 @@
           o.anim = !!anim.flot;
           o.leyenda = !(document.getElementById('rad-leyenda') || { style: {} }).dataset.oculta;
           try { o.seguirRadar = localStorage.getItem('mp_seguir_radar') !== '0'; } catch (e) { o.seguirRadar = true; }
+          o.alertas = !!(window.MPAvisos && MPAvisos.activas());
           var cs = document.getElementById('chk-sat-celdas'); o.seguirSat = cs ? cs.checked : false;
         }
         return o;
@@ -132,6 +133,7 @@
       goesOp: function (v) { var e = document.getElementById('goes-op'); if (e) { e.value = v; e.dispatchEvent(new Event('input')); } },
       seguirRadar: function (on) { try { localStorage.setItem('mp_seguir_radar', on ? '1' : '0'); } catch (e) { } window.dispatchEvent(new CustomEvent('mp-seguir-radar', { detail: { on: on, desde: 'mapa' } })); },
       seguirSat: function (on) { window.dispatchEvent(new CustomEvent('mp-seguir-sat', { detail: { on: on } })); },
+      alertas: function (on) { if (window.MPAvisos) MPAvisos.activar(on, true); },
       leyenda: function (on) { var l = document.getElementById('rad-leyenda'); if (!l) return; if (on) { delete l.dataset.oculta; l.style.removeProperty('display'); } else { l.dataset.oculta = '1'; l.style.setProperty('display', 'none', 'important'); } },
       fondo: function (m) {
         if (vista === 'radar' && typeof cambiarModoMapaRadar === 'function') return cambiarModoMapaRadar(m);

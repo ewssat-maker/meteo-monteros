@@ -124,9 +124,10 @@ window.MPAvisos = (function () {
     new Ctl().addTo(mapa);
   }
 
-  function activar(si) {
+  // sinGuardar: lo usan los monitores de Nowcasting (cada uno recuerda lo suyo), para no cambiar la preferencia del módulo Radar
+  function activar(si, sinGuardar) {
     activo = !!si;
-    try { localStorage.setItem(CLAVE, activo ? '1' : '0'); } catch (e) { }
+    if (!sinGuardar) try { localStorage.setItem(CLAVE, activo ? '1' : '0'); } catch (e) { }
     pintarBoton();
     const ch = document.getElementById('chk-avisos-loc'); if (ch) ch.checked = activo;
     if (timer) { clearInterval(timer); timer = null; }
@@ -134,5 +135,5 @@ window.MPAvisos = (function () {
     ciclo(); timer = setInterval(ciclo, CADA_MS);
   }
 
-  return { iniciar, activar, guardado, calcular, nivelCelda };
+  return { iniciar, activar, activas: () => activo, guardado, calcular, nivelCelda };
 })();

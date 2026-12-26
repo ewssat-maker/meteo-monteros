@@ -172,6 +172,7 @@
         if (o.opacidad) a.opacidad(o.opacidad);
         if (o.seguirRadar != null) a.seguirRadar(o.seguirRadar);
         if (o.seguirSat != null) a.seguirSat(o.seguirSat);
+        if (o.alertas != null) a.alertas(o.alertas);
         if (o.leyenda === false) a.leyenda(false);
         if (o.goesOp) a.goesOp(o.goesOp);
         if (o.anim) a.animacion(true);
@@ -199,6 +200,7 @@
         h += '<h4>Animación y seguimiento</h4><div class="chips">' +
           '<button data-t="anim" class="' + (e.anim ? 'on' : '') + '">▶ Animar últimas 6</button>' +
           '<button data-t="segR" class="' + (e.seguirRadar ? 'on' : '') + '">Seguir celdas radar</button>' +
+          '<button data-t="alertas" class="' + (e.alertas ? 'on' : '') + '" title="Localidades que podría alcanzar la tormenta"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-1px;margin-right:3px"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.500a2.500 2.500 0 0 1 0 5z"/></svg>Alertas</button>' +
           '<button data-t="segS" class="' + (e.seguirSat ? 'on' : '') + '">Seguir celdas satélite</button>' +
           '<button data-t="ley" class="' + (e.leyenda ? 'on' : '') + '">Escala</button></div>';
         h += '<h4>Centrar en</h4><div class="chips">' + Object.keys(RAD).map(function (c) { return '<button data-centro="' + c + '">' + RAD[c] + '</button>'; }).join('') + '</div>';
@@ -230,6 +232,7 @@
       var on = !b.classList.contains('on'); b.classList.toggle('on', on);
       if (b.dataset.t === 'anim') { a.animacion(on); opc(m, 'anim', on); }
       if (b.dataset.t === 'segR') { a.seguirRadar(on); opc(m, 'seguirRadar', on); }
+      if (b.dataset.t === 'alertas') { a.alertas(on); opc(m, 'alertas', on); }
       if (b.dataset.t === 'segS') { a.seguirSat(on); opc(m, 'seguirSat', on); }
       if (b.dataset.t === 'ley') { a.leyenda(on); opc(m, 'leyenda', on); }
     }; });
