@@ -10,7 +10,7 @@
   var ORDEN_EST = { bordo: 0, rojo: 1, naranja: 2, amarillo: 3, verde: 4, sin_datos: 5 };
   // sensor SNIH del modelo -> estación del módulo Cauces (mismo sensor real)
   var REAL_A_CAUCE = { '10473': '33882', '10472': '32292', '10471': '32679', '10474': '10474' };
-  var RIOS = ['Lules', 'Los Sosa', 'Marapa', 'Chico', 'Gastona', 'Chirimayo', 'Seco'];
+  var RIOS = ['Lules', 'Los Sosa', 'Pueblo Viejo', 'Marapa', 'Chico', 'Gastona', 'Chirimayo', 'Seco'];
   var NIVEL = { embalse: 0, alta: 1, media: 2, desembocadura: 3, rp157: 4 };
   var datos = null, oficiales = {}, alias = {}, capa = null, ultima = 0;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -97,7 +97,7 @@
       var peor = ps.map(estadoDe).sort(function (a, b) { return ORDEN_EST[a] - ORDEN_EST[b]; })[0];
       html += '<div class="mt-2 first:mt-0"><p class="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5" style="color:' + (COLOR[peor] || '#94a3b8') + '">' +
         '<span class="w-2 h-2 rounded-full" style="background:' + (COLOR[peor] || '#64748b') + '"></span>Río ' + rio +
-        '<span class="text-[9px] font-bold text-slate-500 normal-case tracking-normal">· ' + (rio === 'Lules' ? 'quebrada y ciudad de Lules · sin calibración propia, umbrales llevados de ríos vecinos' : rio === 'Los Sosa' ? 'RP 307 km 19 · umbrales llevados de ríos vecinos · no incluye el agua que largue el dique La Angostura' : 'de la montaña a la RP 157') + '</span></p>' + ps.map(fila).join('') + '</div>';
+        '<span class="text-[9px] font-bold text-slate-500 normal-case tracking-normal">· ' + (rio === 'Lules' ? 'quebrada y ciudad de Lules · sin calibración propia, umbrales llevados de ríos vecinos' : rio === 'Los Sosa' ? 'RP 307 km 19 · umbrales llevados de ríos vecinos · no incluye el agua que largue el dique La Angostura' : rio === 'Pueblo Viejo' ? 'Monteros · umbrales llevados de ríos vecinos · no incluye el agua de lluvia que se junta en la ciudad' : 'de la montaña a la RP 157') + '</span></p>' + ps.map(fila).join('') + '</div>';
     });
     lista.innerHTML = html + '<p class="text-[9px] text-slate-500 mt-1">Modelo emitido ' + esc(hora(datos.emitido)) + ' · se actualiza cada hora.</p>';
   }
