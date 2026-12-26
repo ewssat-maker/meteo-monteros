@@ -1897,6 +1897,16 @@
             if (RA && RA.redibujar) RA.redibujar();
         }
         document.addEventListener('DOMContentLoaded', () => { const c = document.getElementById('chk-radar-limpio'); if (c) c.checked = !window.MPRadarLimpio || MPRadarLimpio.activo(); });
+        // La preferencia es una sola para todas las ventanas y monitores de este navegador: si se cambia en otra, acá se
+        // actualizan juntas la casilla y la imagen (antes quedaba tildada mientras se dibujaban imágenes sin filtrar).
+        function igualarRadarLimpio() {
+            const c = document.getElementById('chk-radar-limpio');
+            if (!c || !window.MPRadarLimpio || c.checked === MPRadarLimpio.activo()) return;
+            c.checked = MPRadarLimpio.activo();
+            cambiarRadarLimpio(c.checked);
+        }
+        window.addEventListener('storage', e => { if (e.key === 'mp_radar_limpio' || e.key === null) igualarRadarLimpio(); });
+        window.addEventListener('pageshow', igualarRadarLimpio);
 
         function cambiarOpacidadRadar(valor) {
             radarOpacidad = valor / 100;
