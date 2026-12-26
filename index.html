@@ -596,10 +596,10 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="marca_agua.js?v=1"></script>
-    <script src="embed_vista.js?v=7"></script>
+    <script src="embed_vista.js?v=8"></script>
     <script src="avisos_localidades.js?v=3"></script>
-    <script src="radar_limpio.js?v=1"></script>
-    <script src="radar_anim.js?v=19"></script>
+    <script src="radar_limpio.js?v=2"></script>
+    <script src="radar_anim.js?v=20"></script>
     <script src="compartir_radar.js?v=5"></script>
     <script src="imagen_suave.js?v=2" defer></script>
     <script src="goes_live.js?v=9" defer></script>
@@ -1507,6 +1507,8 @@
             const opc = { pane: 'radarPane', bounds: bounds, opacity: r.oculto ? 0 : radarOpacidad, minZoom: 4, maxNativeZoom: RADAR_MAX_NATIVE_ZOOM, maxZoom: 18 };
             const nueva = (radarLimpioActivo(campo)
                 ? L.tileLayer.limpia(url, opc, (z, x, y) => `${RADAR_PROXY}/tile/${reg.id}/${z}/${x}/${y}.png`)
+                : (window.MPRadarLimpio && MPRadarLimpio.conMascara(campo))
+                ? L.tileLayer.limpiaMascara(url, opc, (z, x, y) => `${RADAR_PROXY}/tile/${reg.id}/${z}/${x}/${y}.png`, MPRadarLimpio.mascara(code, reg.observation_time, RADAR_PROXY, RADAR_WEBMET))
                 : L.tileLayer(url, opc)).addTo(mapRadar);
             if (r.capa) mapRadar.removeLayer(r.capa);   // se saca la vieja recién con la nueva ya puesta
             r.capa = nueva;

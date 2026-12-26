@@ -109,6 +109,22 @@
     function radarOn(code) { try { return !!(RADARES[code] && RADARES[code].activo); } catch (e) { return false; } }
     function goesActual() { var b = document.querySelector('#goes-btns button[style*="#0ea5e9"]'); return b ? (b.getAttribute('data-b') || '') : ''; }
     function opGoes() { var e = document.getElementById('goes-op'); return e ? +e.value : 80; }
+    // Botón Alertas al lado de Rayos (abajo a la izquierda). El foquito del módulo Radar no se usa acá.
+    var btnAl = null;
+    function pintarAlertas() { if (btnAl) btnAl.classList.toggle('on', !!(window.MPAvisos && MPAvisos.activas())); }
+    if (vista === 'radar') esperar(function () { return window.MPAvisos && document.querySelector('#' + CAJA + ' .ry-btn'); }, 60000).then(function (ry) {
+      if (!ry) return;
+      ry = document.querySelector('#' + CAJA + ' .ry-btn');
+      var fila = document.createElement('div'); fila.style.cssText = 'display:flex;gap:6px';
+      ry.parentNode.insertBefore(fila, ry); fila.appendChild(ry);
+      btnAl = document.createElement('button'); btnAl.type = 'button'; btnAl.className = 'ry-btn'; btnAl.id = 'mon-alertas'; btnAl.textContent = '📍 Alertas';
+      btnAl.title = 'Localidades que podría alcanzar la tormenta en los próximos 60 min';
+      btnAl.onclick = function () {
+        var on = !MPAvisos.activas(); window.__mpMon.alertas(on);
+        try { parent.postMessage({ mpMon: 'opc', mon: q.get('mon'), k: 'alertas', v: on }, location.origin); } catch (e) { }
+      };
+      fila.appendChild(btnAl); pintarAlertas(); setInterval(pintarAlertas, 2000);
+    });
     window.__mpMon = {
       vista: vista,
       estado: function () {
@@ -121,6 +137,7 @@
           o.anim = !!anim.flot;
           o.leyenda = !(document.getElementById('rad-leyenda') || { style: {} }).dataset.oculta;
           try { o.seguirRadar = localStorage.getItem('mp_seguir_radar') !== '0'; } catch (e) { o.seguirRadar = true; }
+          o.limpio = !!(window.MPRadarLimpio && MPRadarLimpio.activo());
           o.alertas = !!(window.MPAvisos && MPAvisos.activas());
           var cs = document.getElementById('chk-sat-celdas'); o.seguirSat = cs ? cs.checked : false;
         }
@@ -133,7 +150,8 @@
       goesOp: function (v) { var e = document.getElementById('goes-op'); if (e) { e.value = v; e.dispatchEvent(new Event('input')); } },
       seguirRadar: function (on) { try { localStorage.setItem('mp_seguir_radar', on ? '1' : '0'); } catch (e) { } window.dispatchEvent(new CustomEvent('mp-seguir-radar', { detail: { on: on, desde: 'mapa' } })); },
       seguirSat: function (on) { window.dispatchEvent(new CustomEvent('mp-seguir-sat', { detail: { on: on } })); },
-      alertas: function (on) { if (window.MPAvisos) MPAvisos.activar(on, true); },
+      alertas: function (on) { if (window.MPAvisos) MPAvisos.activar(on, true); pintarAlertas(); },
+      limpio: function (on) { var c = document.getElementById('chk-radar-limpio'); if (c) c.checked = on; return cambiarRadarLimpio(on); },
       leyenda: function (on) { var l = document.getElementById('rad-leyenda'); if (!l) return; if (on) { delete l.dataset.oculta; l.style.removeProperty('display'); } else { l.dataset.oculta = '1'; l.style.setProperty('display', 'none', 'important'); } },
       fondo: function (m) {
         if (vista === 'radar' && typeof cambiarModoMapaRadar === 'function') return cambiarModoMapaRadar(m);

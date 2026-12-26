@@ -7,6 +7,8 @@
  * Los colores que quedan son los originales de WebMet.
  *
  *   L.tileLayer.limpia(url, opciones, urlRespaldo)   urlRespaldo(z, x, y): tesela por el servidor propio (con CORS)
+ *   L.tileLayer.limpiaMascara(url, opciones, urlRespaldo, mascara)   Doppler, RHOHV, ZDR y KDP en Nowcasting: queda solo lo
+ *       que está a ~6 km o menos de eco ya limpio de la Máx. columna del mismo radar y hora (MPRadarLimpio.mascara)
  *   MPRadarLimpio.activo()  /  MPRadarLimpio.activar(true|false)   (se recuerda en este navegador)
  */
 (function () {
@@ -65,9 +67,60 @@
     return borrados;
   }
 
+  /* Doppler, RHOHV, ZDR, KDP: esos colores no dicen cuánto eco hay, así que el ruido se decide con la Máx. columna (m: RGBA de
+     su tesela, se modifica). Margen de ~6 km porque los barridos no son simultáneos y la tormenta se mueve. */
+  function enmascarar(d, m, w, h, z) {
+    limpiar(m, w, h, z);
+    var r = Math.max(2, Math.min(48, Math.round(6 * Math.pow(2, z - 7)))), W = w + 1, S = new Uint32Array(W * (h + 1)), x, y, borrados = 0;
+    for (y = 0; y < h; y++) {
+      var fila = 0;
+      for (x = 0; x < w; x++) { if (m[(y * w + x) * 4 + 3] >= 40) fila++; S[(y + 1) * W + x + 1] = S[y * W + x + 1] + fila; }
+    }
+    for (y = 0; y < h; y++) {
+      var y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+      for (x = 0; x < w; x++) {
+        var i = (y * w + x) * 4 + 3;
+        if (!d[i] || x < r || y < r || x >= w - r || y >= h - r) continue;     // margen de 48 px que agrega quien llama
+        if (S[y1 * W + x + r + 1] - S[y0 * W + x + r + 1] - S[y1 * W + x - r] + S[y0 * W + x - r] === 0) { d[i] = 0; borrados++; }
+      }
+    }
+    return borrados;
+  }
+
+  /* Imagen de Máx. columna del mismo radar más cercana en hora (hasta 12 min). Promesa de {directa(z,x,y), propia(z,x,y)} o null. */
+  var historiales = {};
+  function mascara(code, hora, proxy, webmet) {
+    var c = historiales[code];
+    if (!c || Date.now() - c.t > 90000) {
+      c = historiales[code] = { t: Date.now(), p: fetch(proxy + '/' + code + '/historial?campo=COLMAX')
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (j) { return j.observaciones || []; }).catch(function () { delete historiales[code]; return []; }) };
+    }
+    return c.p.then(function (l) {
+      var t = new Date(hora).getTime(), mejor = null, dm = 12 * 60000;
+      l.forEach(function (o) { var d = Math.abs(new Date(o.observation_time).getTime() - t); if (d <= dm) { dm = d; mejor = o; } });
+      if (!mejor || !mejor.tile_url) return null;
+      var u = mejor.tile_url.indexOf('http') === 0 ? mejor.tile_url : webmet + mejor.tile_url;
+      return {
+        directa: function (z, x, y) { return u.replace('{z}', z).replace('{x}', x).replace('{y}', y); },
+        propia: function (z, x, y) { return proxy + '/tile/' + mejor.id + '/' + z + '/' + x + '/' + y + '.png'; }
+      };
+    });
+  }
+  function pedirImagen(urls) {                         // prueba las direcciones en orden; null si ninguna anda
+    return new Promise(function (ok) {
+      var i = 0, img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = function () { ok(img); };
+      img.onerror = function () { if (++i < urls.length) img.src = urls[i]; else ok(null); };
+      img.src = urls[0];
+    });
+  }
+
   var CLAVE = 'mp_radar_limpio';
   var API = {
-    limpiar: limpiar,
+    limpiar: limpiar, enmascarar: enmascarar, mascara: mascara,
+    // Los demás productos se limpian solo en los monitores de Nowcasting (el módulo Radar queda como estaba)
+    conMascara: function (campo) { return !!window.__mpEmbed && campo !== 'COLMAX' && campo !== 'DBZH' && API.activo(); },
     activo: function () { try { return localStorage.getItem(CLAVE) !== '0'; } catch (e) { return true; } },
     activar: function (si) { try { localStorage.setItem(CLAVE, si ? '1' : '0'); } catch (e) { } }
   };
@@ -105,5 +158,40 @@
       return cv;
     }
   });
+  L.TileLayer.LimpiaMascara = L.TileLayer.extend({
+    initialize: function (url, opciones, respaldo, masc) {
+      this._respaldo = respaldo; this._masc = masc;
+      L.TileLayer.prototype.initialize.call(this, url, opciones);
+    },
+    createTile: function (coords, done) {
+      var cv = document.createElement('canvas'), z = coords.z, x = coords.x, y = coords.y, n = 256;
+      cv.width = cv.height = n;
+      Promise.all([pedirImagen([this.getTileUrl(coords), this._respaldo(z, x, y)]), this._masc.then(function (m) {
+        // la tesela y sus 8 vecinas: el eco que está justo del otro lado del borde también cuenta
+        if (!m) return null;
+        var p = [];
+        for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) p.push(pedirImagen([m.directa(z, x + i, y + j), m.propia(z, x + i, y + j)]));
+        return Promise.all(p);
+      })]).then(function (r) {
+        var ctx = cv.getContext('2d');
+        if (r[0]) ctx.drawImage(r[0], 0, 0, n, n);
+        if (r[0] && r[1] && r[1][4]) {                 // sin la Máx. columna de este lugar no se borra nada
+          try {
+            var b = 48, L2 = n + 2 * b, g = document.createElement('canvas'); g.width = g.height = L2;
+            var gx = g.getContext('2d', { willReadFrequently: true });
+            r[1].forEach(function (im, k) { if (im) gx.drawImage(im, b + (k % 3 - 1) * n, b + (Math.floor(k / 3) - 1) * n, n, n); });
+            var m = gx.getImageData(0, 0, L2, L2);
+            gx.clearRect(0, 0, L2, L2); gx.drawImage(cv, b, b);
+            var d = gx.getImageData(0, 0, L2, L2);
+            enmascarar(d.data, m.data, L2, L2, z);
+            ctx.clearRect(0, 0, n, n); ctx.putImageData(d, -b, -b);
+          } catch (e) { }                              // sin permiso de lectura: queda sin limpiar
+        }
+        done(null, cv);
+      });
+      return cv;
+    }
+  });
+  L.tileLayer.limpiaMascara = function (url, opciones, respaldo, masc) { return new L.TileLayer.LimpiaMascara(url, opciones, respaldo, masc); };
   L.tileLayer.limpia = function (url, opciones, respaldo) { return new L.TileLayer.Limpia(url, opciones, respaldo); };
 })();

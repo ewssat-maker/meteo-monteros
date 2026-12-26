@@ -200,7 +200,9 @@
           bounds: L.latLngBounds([bb.min_lat, bb.min_lon], [bb.max_lat, bb.max_lon]) };
         const campo = h.campo || (cfg.campo && cfg.campo());
         const limpia = (campo === 'COLMAX' || campo === 'DBZH') && L.tileLayer.limpia && window.MPRadarLimpio && MPRadarLimpio.activo();
-        const capa = limpia ? L.tileLayer.limpia(absUrl(o.tile_url), opc, (z, x, y) => urlProxy(o.id, z, x, y)) : L.tileLayer(absUrl(o.tile_url), opc);
+        const capa = limpia ? L.tileLayer.limpia(absUrl(o.tile_url), opc, (z, x, y) => urlProxy(o.id, z, x, y))
+          : (window.MPRadarLimpio && MPRadarLimpio.conMascara && MPRadarLimpio.conMascara(campo)) ? L.tileLayer.limpiaMascara(absUrl(o.tile_url), opc, (z, x, y) => urlProxy(o.id, z, x, y), MPRadarLimpio.mascara(code, o.observation_time, cfg.backend, cfg.webmet))
+          : L.tileLayer(absUrl(o.tile_url), opc);
         // si WebMet ya no entrega una imagen vieja, se pide a través del servidor propio
         capa.on('tileerror', e => {
           if (e.tile && !e.tile.dataset.fb) { e.tile.dataset.fb = '1'; e.tile.src = urlProxy(o.id, e.coords.z, e.coords.x, e.coords.y); }

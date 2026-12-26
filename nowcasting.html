@@ -179,6 +179,11 @@
       } catch (e) { }
     }, 500);
   }
+  window.addEventListener('message', function (ev) {      // botón Alertas del propio mapa
+    var d = ev.data; if (ev.origin !== location.origin || !d || d.mpMon !== 'opc' || d.k !== 'alertas') return;
+    var m = document.querySelector('.mon[data-i="' + (+d.mon) + '"]'); if (!m) return;
+    opc(m, 'alertas', !!d.v); if (m.querySelector('.menu').classList.contains('on')) pintarMenu(m);
+  });
   function opc(m, k, v) { var i = m.dataset.i; OPC[i] = OPC[i] || {}; OPC[i][k] = v; guardar(); }
 
   function alternarMenu(m) {
@@ -193,6 +198,8 @@
     var chips = function (attr, lista, act) { return '<div class="chips">' + lista.map(function (x) { return '<button data-' + attr + '="' + x[0] + '" class="' + (x[0] === act ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>'; };
     var h = '<h4>Vista</h4><select data-k="vista">' + opciones(m.dataset.v) + '</select>';
     if (e && e.vista === 'radar') {
+      h += '<h4>En el mapa</h4><div class="chips"><button data-t="alertas" class="' + (e.alertas ? 'on' : '') + '" title="Localidades que podría alcanzar la tormenta en los próximos 60 min">📍 Alertas</button>' +
+        (v.id.indexOf('s-') !== 0 ? '<button data-t="limpio" class="' + (e.limpio ? 'on' : '') + '" title="Borra los ecos falsos. Vale para todos los monitores y para el módulo Radar">Limpiar ruido</button>' : '') + '</div>';
       if (e.radares && v.id.indexOf('s-') !== 0) {
         h += '<h4>Producto del radar</h4>' + chips('campo', Object.keys(CAMPOS_TXT).map(function (k) { return [k, CAMPOS_TXT[k]]; }), e.campo);
         h += '<h4>Radares encendidos</h4><div class="chips">' + Object.keys(RAD).map(function (c) { return '<button data-radar="' + c + '" class="' + (e.radares[c] ? 'on' : '') + '">' + RAD[c] + '</button>'; }).join('') + '</div>';
@@ -200,7 +207,6 @@
         h += '<h4>Animación y seguimiento</h4><div class="chips">' +
           '<button data-t="anim" class="' + (e.anim ? 'on' : '') + '">▶ Animar últimas 6</button>' +
           '<button data-t="segR" class="' + (e.seguirRadar ? 'on' : '') + '">Seguir celdas radar</button>' +
-          '<button data-t="alertas" class="' + (e.alertas ? 'on' : '') + '" title="Localidades que podría alcanzar la tormenta"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-1px;margin-right:3px"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.500a2.500 2.500 0 0 1 0 5z"/></svg>Alertas</button>' +
           '<button data-t="segS" class="' + (e.seguirSat ? 'on' : '') + '">Seguir celdas satélite</button>' +
           '<button data-t="ley" class="' + (e.leyenda ? 'on' : '') + '">Escala</button></div>';
         h += '<h4>Centrar en</h4><div class="chips">' + Object.keys(RAD).map(function (c) { return '<button data-centro="' + c + '">' + RAD[c] + '</button>'; }).join('') + '</div>';
@@ -233,6 +239,7 @@
       if (b.dataset.t === 'anim') { a.animacion(on); opc(m, 'anim', on); }
       if (b.dataset.t === 'segR') { a.seguirRadar(on); opc(m, 'seguirRadar', on); }
       if (b.dataset.t === 'alertas') { a.alertas(on); opc(m, 'alertas', on); }
+      if (b.dataset.t === 'limpio') a.limpio(on);      // preferencia común a todas las ventanas
       if (b.dataset.t === 'segS') { a.seguirSat(on); opc(m, 'seguirSat', on); }
       if (b.dataset.t === 'ley') { a.leyenda(on); opc(m, 'leyenda', on); }
     }; });
