@@ -225,6 +225,8 @@
         const dif = Math.round((Date.now() - new Date(ult.observation_time)) / 60000);
         ui.hora.textContent = hora(ult.observation_time);
         ui.estado.textContent = E.back === 0 ? `Última imagen · hace ${dif} min` : `Imagen ${hay.length ? E.hist[hay[0]].obs.length - E.back : ''} de ${E.hist[hay[0]].obs.length} · hace ${dif} min`;
+        const comb = refs.find(o => o.corto_hora);      // imagen combinada: la zona que tapan los cerros es de un barrido anterior
+        if (comb) ui.estado.textContent += ` · Las Lajitas, oeste y Salta capital: ${hora(comb.corto_hora)}`;
       }
     }
 

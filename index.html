@@ -599,7 +599,7 @@
     <script src="embed_vista.js?v=8"></script>
     <script src="avisos_localidades.js?v=3"></script>
     <script src="radar_limpio.js?v=2"></script>
-    <script src="radar_anim.js?v=20"></script>
+    <script src="radar_anim.js?v=21"></script>
     <script src="compartir_radar.js?v=5"></script>
     <script src="imagen_suave.js?v=2" defer></script>
     <script src="goes_live.js?v=9" defer></script>
@@ -1497,7 +1497,9 @@
             }
 
             const obs = describirObservacion(reg.observation_time);
-            estadoRadar(code, obs.texto, obs.nivel);
+            // Las Lajitas combinada: el oeste (Salta capital, Valle de Lerma, Jujuy) sale de un barrido anterior; se muestra su hora
+            const oeste = reg.corto_hora ? ` · oeste y Salta capital: ${describirObservacion(reg.corto_hora).texto.split(' (')[0]}` : '';
+            estadoRadar(code, obs.texto + oeste, obs.nivel);
             if (r.registro && r.registro.id === reg.id) return;   // misma imagen, nada que cambiar
 
             const bb = reg.bbox;
