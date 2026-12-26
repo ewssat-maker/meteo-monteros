@@ -1,0 +1,92 @@
+/* Tiempo Real · Red de Estaciones Meteorológicas Automáticas del INTA Salta-Jujuy.
+   Fuente: INTA – EEA Salta (https://intasalta.github.io/emas/). Los datos los carga la función "inta" de Neon y el
+   servidor los entrega en /api/lluvia/inta (solo las estaciones activadas). Se muestra sola en el mapa, como DRH,
+   con la misma regla de zoom que el resto de las redes. */
+(function () {
+  'use strict';
+  var BACK = (window.METRIC_BACKEND || 'https://metricmoisture-backend.onrender.com');
+  var REFRESCO_MS = 5 * 60 * 1000, COLOR = '#84cc16';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var capa = null, timer = null, estaciones = [], items = [];
+
+  function mapa() { return (typeof mapTelemetria !== 'undefined') ? mapTelemetria : null; }
+
+  function leyenda() {
+    var caja = $('tel-leyenda'); if (!caja || caja.querySelector('.mp-inta')) return;
+    var d = document.createElement('div'); d.className = 'flex items-center gap-1.5 mp-inta';
+    d.innerHTML = '<span class="w-2.5 h-2.5 rounded-full border border-white" style="background:' + COLOR + '"></span><span class="text-[9px] text-slate-300 font-bold">INTA Salta-Jujuy</span>';
+    caja.appendChild(d);
+  }
+
+  function edadTxt(m) { return m < 60 ? 'hace ' + m + ' min' : (m < 2880 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + ' días'); }
+  function etiqueta(e) {
+    var atras = e.estado !== 'enlinea';
+    var t = e.temp != null ? '<b style="color:#fca5a5">' + Math.round(e.temp) + '°</b>' : '<span style="color:#64748b">--</span>';
+    var ll = '<span style="color:' + ((e.lluvia_dia || 0) > 0 ? '#22d3ee' : '#64748b') + ';margin-left:6px">' + (e.lluvia_dia != null ? Number(e.lluvia_dia).toFixed(1) + ' mm' : '-- mm') + '</span>';
+    return '<div style="position:absolute;left:0;top:0;width:max-content;transform:translate(-50%,calc(-100% - 12px));white-space:nowrap;font:600 11px ui-monospace,SFMono-Regular,monospace;' +
+      (atras ? 'opacity:.75;' : '') + 'background:rgba(7,12,22,.9);border:1px ' + (atras ? 'dashed #f59e0b' : 'solid #1e3350') + ';border-radius:8px;padding:3px 7px;color:#e2e8f0;box-shadow:0 4px 14px rgba(0,0,0,.4);line-height:1.25">' +
+      '<div style="font:700 9px Inter,system-ui,sans-serif;color:#94a3b8;letter-spacing:.03em;max-width:120px;overflow:hidden;text-overflow:ellipsis">' + esc(e.nombre) + '</div>' + t + ll + '</div>';
+  }
+  function detalle(e) {
+    var h = e.hora ? new Date(e.hora).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'sin hora';
+    return '<b>' + esc(e.nombre) + '</b> <span style="color:#84cc16">(INTA)</span><br>' +
+      'Temperatura: ' + (e.temp != null ? Number(e.temp).toFixed(1) + ' °C' : '--') + ' · Humedad: ' + (e.hum != null ? Math.round(e.hum) + ' %' : '--') + '<br>' +
+      'Lluvia del día: ' + (e.lluvia_dia != null ? Number(e.lluvia_dia).toFixed(1) + ' mm' : '--') +
+      (e.viento_kmh != null ? '<br>Viento: ' + Math.round(e.viento_kmh) + ' km/h' + (e.direccion ? ' ' + esc(e.direccion) : '') + (e.rafaga_kmh != null ? ' · ráfaga ' + Math.round(e.rafaga_kmh) : '') : '') + '<br>' +
+      '<span style="color:#94a3b8">' + h + (e.estado === 'enlinea' ? '' : ' · <span style="color:#fbbf24">dato atrasado' + (e.edad_min != null ? ' (' + edadTxt(e.edad_min) + ')' : '') + '</span>') + '</span><br>' +
+      '<span style="color:#64748b;font-size:10px">Fuente: INTA – EEA Salta</span>';
+  }
+
+  function dibujar() {
+    var m = mapa(); if (!m) return;
+    if (!m.getPane('intaPane')) m.createPane('intaPane').style.zIndex = 644;
+    if (capa) capa.clearLayers(); else capa = L.layerGroup().addTo(m);
+    items = estaciones.filter(function (e) { return e.lat != null && e.lon != null && e.estado !== 'fuera'; }).map(function (e) {
+      return { e: e,
+        punto: L.circleMarker([e.lat, e.lon], { pane: 'intaPane', radius: 6, color: '#ffffff', weight: 2, fillColor: COLOR, fillOpacity: 1 })
+          .bindTooltip(detalle(e), { direction: 'top', offset: [0, -8] }),
+        etq: L.marker([e.lat, e.lon], { pane: 'intaPane', interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: etiqueta(e), iconSize: [0, 0] }) }) };
+    });
+    if (window.MP_tel && window.MP_tel.ordenar) window.MP_tel.ordenar(); else acomodar([], 74);
+  }
+  function mostrar(it, ver) { [it.punto, it.etq].forEach(function (l) { if (ver) { if (!capa.hasLayer(l)) capa.addLayer(l); } else if (capa.hasLayer(l)) capa.removeLayer(l); }); }
+  function acomodar(puestos, sep) {
+    var m = mapa(); if (!m || !capa) return;
+    var b = m.getBounds().pad(0.1), usados = (puestos || []).slice();
+    items.forEach(function (it) {
+      var ll = it.punto.getLatLng(), pt = m.latLngToContainerPoint(ll);
+      var ver = it.e.estado === 'enlinea' && b.contains(ll) && usados.every(function (q) { return Math.abs(q.x - pt.x) > sep * 1.25 || Math.abs(q.y - pt.y) > sep * 0.55; });
+      if (ver) usados.push(pt);
+      mostrar(it, ver);
+    });
+  }
+
+  // El mapa de Tiempo Real ordena las redes extra con dos ganchos globales que ya usa DRH: se encadenan, no se pisan.
+  var prevExtra = window.__mpTelExtra, prevItems = window.__mpTelExtraItems;
+  window.__mpTelExtra = function (puestos, sep) { if (prevExtra) try { prevExtra(puestos, sep); } catch (e) { } if (capa) acomodar(puestos, sep || 74); };
+  window.__mpTelExtraItems = function () {
+    var a = null; if (prevItems) try { a = prevItems(); } catch (e) { }
+    if (!capa) return a;
+    var mios = items.map(function (it) { return { ll: it.punto.getLatLng(), lluvia: it.e.lluvia_dia, apta: it.e.estado === 'enlinea', mostrar: function (ver) { mostrar(it, ver); } }; });
+    return (a || []).concat(mios);
+  };
+
+  async function cargar() {
+    var r = await fetch(BACK + '/api/lluvia/inta', { cache: 'no-store' });
+    if (!r.ok) return false;
+    var j = await r.json();
+    estaciones = j.estaciones || [];
+    if (!estaciones.length) return true;              // red todavía sin estaciones activadas: no se dibuja nada
+    leyenda(); dibujar();
+    return true;
+  }
+  async function encender() {
+    try { await cargar(); } catch (e) { setTimeout(encender, 30000); return; }
+    clearInterval(timer);
+    timer = setInterval(function () { cargar().catch(function () { }); }, REFRESCO_MS);
+  }
+  function iniciar() { setTimeout(encender, 2000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+  window.MP_inta = { recargar: cargar };
+})();
