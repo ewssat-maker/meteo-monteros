@@ -10,7 +10,7 @@
   var ORDEN_EST = { bordo: 0, rojo: 1, naranja: 2, amarillo: 3, verde: 4, sin_datos: 5 };
   // sensor SNIH del modelo -> estación del módulo Cauces (mismo sensor real)
   var REAL_A_CAUCE = { '10473': '33882', '10472': '32292', '10471': '32679', '10474': '10474' };
-  var RIOS = ['Marapa', 'Chico', 'Gastona', 'Chirimayo', 'Seco'];
+  var RIOS = ['Lules', 'Marapa', 'Chico', 'Gastona', 'Chirimayo', 'Seco'];
   var NIVEL = { embalse: 0, alta: 1, media: 2, desembocadura: 3, rp157: 4 };
   var datos = null, oficiales = {}, alias = {}, capa = null, ultima = 0;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -60,7 +60,9 @@
     } else {
       valor = (p.q_ahora_m3s != null ? p.q_ahora_m3s : '—') + ' m³/s';
       detalle = 'máx. 48 h ' + p.q_max48_m3s + ' m³/s' + (p.estado !== 'normal' && p.hora_max ? ' · ' + hora(p.hora_max) : '');
-      if (p.lluvia_24h_mm != null) detalle += ' · lluvia 24 h ' + p.lluvia_24h_mm + ' / +48 h ' + p.lluvia_48h_pron_mm + ' mm';
+      if (p.lluvia_24h_mm != null) detalle += ' · lluvia 24 h ' + p.lluvia_24h_mm + (p.lluvia_48h_pron_mm != null ? ' / +48 h ' + p.lluvia_48h_pron_mm : '') + ' mm';
+      if (p.q_ahora_rango_m3s) detalle = 'ahora entre ' + p.q_ahora_rango_m3s[0] + ' y ' + p.q_ahora_rango_m3s[1] + ' m³/s · máximo entre ' + p.q_max48_rango_m3s[0] + ' y ' + p.q_max48_rango_m3s[1] + ' · ' + detalle;
+      if (p.desborde_informado) resp = '<p class="text-[10px] mt-1 font-bold" style="color:' + COLOR.naranja + '">Desborde informado (' + esc(hora(p.desborde_informado)) + '): manda el reporte, no el modelo.</p>';
     }
     return '<div class="flex items-start gap-2 py-1.5 border-b border-slate-700/60 last:border-0">' +
       '<span class="w-2.5 h-2.5 mt-1 shrink-0 ' + (real ? 'rounded-sm' : 'rounded-full') + '" style="background:' + (real ? col : 'transparent') + ';border:2px ' + (real ? 'solid' : 'dashed') + ' ' + col + '"></span>' +
@@ -93,7 +95,7 @@
       var peor = ps.map(estadoDe).sort(function (a, b) { return ORDEN_EST[a] - ORDEN_EST[b]; })[0];
       html += '<div class="mt-2 first:mt-0"><p class="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5" style="color:' + (COLOR[peor] || '#94a3b8') + '">' +
         '<span class="w-2 h-2 rounded-full" style="background:' + (COLOR[peor] || '#64748b') + '"></span>Río ' + rio +
-        '<span class="text-[9px] font-bold text-slate-500 normal-case tracking-normal">· de la montaña a la RP 157</span></p>' + ps.map(fila).join('') + '</div>';
+        '<span class="text-[9px] font-bold text-slate-500 normal-case tracking-normal">· ' + (rio === 'Lules' ? 'quebrada y ciudad de Lules · sin calibración propia, umbrales llevados de ríos vecinos' : 'de la montaña a la RP 157') + '</span></p>' + ps.map(fila).join('') + '</div>';
     });
     lista.innerHTML = html + '<p class="text-[9px] text-slate-500 mt-1">Modelo emitido ' + esc(hora(datos.emitido)) + ' · se actualiza cada hora.</p>';
   }
@@ -118,9 +120,10 @@
       var col = COLOR[estadoDe(p)] || COLOR.sin_datos;
       L.circleMarker([p.lat, p.lon], { pane: 'simPane', radius: 7, color: col, weight: 3, dashArray: '3,2', fillColor: '#05080f', fillOpacity: 0.85 })
         .bindPopup('<b>' + esc(p.nombre) + '</b><br><span style="color:#0891b2;font-weight:700">SENSOR SIMULADO</span> · ' + (NOMBRE[estadoDe(p)] || '') +
-          '<br>Caudal estimado: <b>' + p.q_ahora_m3s + ' m³/s</b><br>Máximo próximas 48 h: ' + p.q_max48_m3s + ' m³/s (' + esc(hora(p.hora_max)) + ')' +
+          (p.desborde_informado ? '<br><b style="color:#ea580c">Desborde informado: ' + esc(hora(p.desborde_informado)) + '</b>' : '') +
+          '<br>Caudal estimado: <b>' + p.q_ahora_m3s + ' m³/s</b>' + (p.q_ahora_rango_m3s ? ' (entre ' + p.q_ahora_rango_m3s[0] + ' y ' + p.q_ahora_rango_m3s[1] + ')' : '') + '<br>Máximo próximas 48 h: ' + p.q_max48_m3s + ' m³/s (' + esc(hora(p.hora_max)) + ')' +
           (p.umbrales ? '<br>Umbrales: vigilancia ' + p.umbrales.vigilancia_m3s + ' · alerta ' + p.umbrales.alerta_m3s + ' m³/s' : '') +
-          (p.lluvia_24h_mm != null ? '<br>Lluvia en su cuenca: 24 h ' + p.lluvia_24h_mm + ' mm · próximas 48 h ' + p.lluvia_48h_pron_mm + ' mm' : '') +
+          (p.lluvia_24h_mm != null ? '<br>Lluvia en su cuenca: 24 h ' + p.lluvia_24h_mm + ' mm' + (p.lluvia_48h_pron_mm != null ? ' · próximas 48 h ' + p.lluvia_48h_pron_mm + ' mm' : '') : '') +
           '<br><span style="color:#64748b;font-size:10px">Estimación del modelo hidrológico, no medición.</span>')
         .addTo(capa);
     });
