@@ -16,7 +16,7 @@
   // ---------- ríos: trazado real de OpenStreetMap (Overpass) alrededor de cada estación, del color de su estado ----------
   // Trazados reales de los ríos (OpenStreetMap), 6 km alrededor de cada estación, precalculados en cauces_rios.json
   var rios = {}, riosCapa = null;
-  fetch('cauces_rios.json?v=1').then(function (r) { return r.json(); }).then(function (j) { rios = j || {}; dibujarRios(); }).catch(function () { });
+  fetch('cauces_rios.json?v=1').then(function (r) { return r.json(); }).then(function (j) { rios = j || {}; if (!rios['10471']) rios['10471'] = rios['32679']; dibujarRios(); }).catch(function () { });
   function dibujarRios() {
     if (typeof mapCauces === 'undefined' || !mapCauces || typeof caucesMarkers === 'undefined') return;
     if (riosCapa) riosCapa.clearLayers(); else riosCapa = L.layerGroup().addTo(mapCauces);
