@@ -47,7 +47,7 @@
       var d = datos[o.p.id], ll = (d && d.lluvia) || 0;
       var nivel = o.p.id === sel ? 0 : !tieneDatos(o.p.id) ? 3 : 2;
       return { tel: o, nivel: nivel, lluvia: ll, i: o.i };
-    }).concat(extra.map(function (x, k) { return { drh: x, nivel: x.apta ? 2 : 9, lluvia: x.lluvia || 0, i: 1000 + k }; }));
+    }).concat(extra.map(function (x, k) { return { drh: x, nivel: !x.apta ? 9 : x.elegida ? 0 : 2, lluvia: x.lluvia || 0, i: 1000 + k }; }));
     cola.sort(function (a, c) { return a.nivel - c.nivel || (a.nivel === 2 ? c.lluvia - a.lluvia : 0) || a.i - c.i; });
     cola.forEach(function (q) {
       if (q.drh) {
