@@ -108,6 +108,7 @@
     var r = await fetch(BACK + p, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined, cache: 'no-store' });
     var j = await r.json().catch(function () { return {}; });
     if (r.status === 401) { ls.del('metric_token'); ingreso('Tu sesión venció. Ingresá de nuevo.'); throw new Error('sesión'); }
+    if (j.error === 'INFORMES_NO_HABILITADOS' || j.error === 'MODULO_NO_HABILITADO') throw new Error('Tu cuenta no tiene habilitados los informes técnicos. Pedile el acceso al administrador.');
     if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
     return j;
   }
@@ -154,13 +155,13 @@
       var s = $('sitio').value;
       var j = await api('/api/informes' + (s ? '?sitio=' + encodeURIComponent(s) : ''));
       E.lista = j.informes; E.admin = j.admin;
-      if ($('sitio').options.length <= 1) $('sitio').innerHTML = '<option value="">Todos los informes</option><option value="PROV-TUC">Provincia de Tucumán</option><option value="PROV-SAL">Provincia de Salta</option>' + j.sitios.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nombre) + '</option>'; }).join('');
+      if ($('sitio').options.length <= 1) $('sitio').innerHTML = '<option value="">Todos los informes</option>' + (j.provincias || [{ id: 'PROV-TUC', nombre: 'Provincia de Tucumán' }, { id: 'PROV-SAL', nombre: 'Provincia de Salta' }]).map(function (x) { return '<option value="' + x.id + '">' + esc(x.nombre) + '</option>'; }).join('') + j.sitios.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nombre) + '</option>'; }).join('');
       $('admin').style.display = j.admin ? 'block' : 'none';
       $('ronda').textContent = 'Se emiten todos los días a las 0' + j.hora_emision + ':00 h.' + (j.ultima_ronda ? ' Última ronda: ' + new Date(j.ultima_ronda.t).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) + ' · ' + j.ultima_ronda.nota : '');
       $('items').innerHTML = E.lista.length ? E.lista.map(function (x) {
         return '<button class="it' + (E.sel === x.codigo ? ' sel' : '') + '" data-c="' + x.codigo + '"><b>' + (x.tipo === 'meteorologico' ? '🗺 Informe meteorológico · ' : '') + esc(x.sitio_nombre) + '</b>' + new Date(x.emitido).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) +
           ' · ' + (x.firmado_en ? '<span class="ok">✔ firmado</span>' : '<span class="pend">sin firma</span>') + '<br><small>' + x.codigo + '</small>' + (x.email ? '<br><small>' + esc(x.email) + '</small>' : '') + '</button>';
-      }).join('') : '<div style="color:var(--sub);font-size:12.5px">Todavía no hay informes. El informe meteorológico provincial (Tucumán y Salta) se emite todos los días a las 6:00.</div>';
+      }).join('') : '<div style="color:var(--sub);font-size:12.5px">Todavía no hay informes para mostrar. Los informes provinciales se emiten todos los días a las 6:00.</div>';
       [].forEach.call($('items').querySelectorAll('.it'), function (b) { b.onclick = function () { abrir(b.dataset.c); }; });
       var q = new URLSearchParams(location.search).get('codigo');
       if (!E.sel && (q || E.lista[0])) abrir(q || E.lista[0].codigo);
