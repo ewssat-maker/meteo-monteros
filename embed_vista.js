@@ -107,8 +107,8 @@
     document.head.appendChild(st);
     var anim = { flot: null, origen: null };
     function radarOn(code) { try { return !!(RADARES[code] && RADARES[code].activo); } catch (e) { return false; } }
-    function goesActual() { var b = document.querySelector('#goes-btns button[style*="#0ea5e9"]'); return b ? (b.getAttribute('data-b') || '') : ''; }
-    function opGoes() { var e = document.getElementById('goes-op'); return e ? +e.value : 80; }
+    function goesActual() { return (window.MP_GOES && MP_GOES.activas()[0]) || ''; }
+    function opGoes() { return window.MP_GOES ? MP_GOES.opacidad() : 80; }
     // Botón Alertas al lado de Rayos (abajo a la izquierda). El foquito del módulo Radar no se usa acá.
     var btnAl = null;
     function pintarAlertas() { if (btnAl) btnAl.classList.toggle('on', !!(window.MPAvisos && MPAvisos.activas())); }
@@ -146,8 +146,8 @@
       campo: function (v) { var s = document.getElementById('sel-campo'); if (s) s.value = v; return cambiarCampoRadar(v); },
       opacidad: function (v) { cambiarOpacidadRadar(v); },
       radar: async function (code, on) { var ck = document.getElementById('chk-' + code); if (ck) ck.checked = on; await toggleRadar(code, on, true); },
-      goes: function (b) { var e = document.querySelector('#goes-btns button[data-b="' + (b || '') + '"]'); if (e) e.click(); },
-      goesOp: function (v) { var e = document.getElementById('goes-op'); if (e) { e.value = v; e.dispatchEvent(new Event('input')); } },
+      goes: function (b) { if (window.MP_GOES) MP_GOES.solo(b || ''); },
+      goesOp: function (v) { if (window.MP_GOES) MP_GOES.opacidad(+v); },
       seguirRadar: function (on) { try { localStorage.setItem('mp_seguir_radar', on ? '1' : '0'); } catch (e) { } window.dispatchEvent(new CustomEvent('mp-seguir-radar', { detail: { on: on, desde: 'mapa' } })); },
       seguirSat: function (on) { window.dispatchEvent(new CustomEvent('mp-seguir-sat', { detail: { on: on } })); },
       alertas: function (on) { if (window.MPAvisos) MPAvisos.activar(on, true); pintarAlertas(); },

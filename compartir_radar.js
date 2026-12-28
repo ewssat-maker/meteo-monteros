@@ -182,8 +182,8 @@
       L.push('Rayos GOES-19 GLM' + (d ? ' · ' + (d.total_15 || 0) + ' en 15 min, ' + (d.total_60 || 0) + ' en 1 h' : ''));
     }
     if (visible('goesPane')) {
-      var b = document.querySelector('#goes-btns button[style*="#0ea5e9"]');
-      L.push('Satélite GOES-19' + (b ? ' · ' + b.textContent.trim() : ''));
+      var g = window.MP_GOES ? MP_GOES.nombres() : [];
+      L.push('Satélite GOES-19' + (g.length ? ' · ' + g.join(' + ') : ''));
     }
     if (visible('lluviaPane')) L.push('Lluvia acumulada por radar');
     if (visible('satLluviaPane')) L.push('Lluvia estimada por satélite (zona sin radar)');

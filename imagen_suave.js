@@ -88,12 +88,18 @@
   }
   function pesos(f) { var g = f * f, h = g * f; return [-0.5 * h + g - 0.5 * f, 1.5 * h - 2.5 * g + 1, -1.5 * h + 2 * g + 0.5 * f, 0.5 * h - 0.5 * g]; }
 
+  /* A cuántos píxeles (hasta w) está el borde con un escalón más bajo; 0 si está más lejos */
+  function distBorde(cl, A, B, x, y, c, w) {
+    var q = y * A + x;
+    for (var h = 1; h <= w; h++) if ((x >= h && cl[q - h] < c) || (x + h < A && cl[q + h] < c) || (y >= h && cl[q - h * A] < c) || (y + h < B && cl[q + h * A] < c)) return h;
+    return 0;
+  }
   /* fx: columna de la imagen original para cada columna del canvas; fy: ídem filas */
-  function pintar(ctx, C, fx, fy, P, min) {
+  function pintar(ctx, C, fx, fy, P, min, linea) {
     var A = fx.length, B = fy.length, im = ctx.createImageData(A, B), o = im.data, W = C.W, H = C.H, v = C.v, x, y;
     var px = [], ix = new Int32Array(A);
     for (x = 0; x < A; x++) { var s = fx[x] - C.x0; ix[x] = Math.floor(s); px.push(pesos(s - ix[x])); }
-    var np = P.length;
+    var np = P.length, cl = linea ? new Uint8Array(A * B) : null;
     for (y = 0; y < B; y++) {
       var r = fy[y] - C.y0, j = Math.floor(r); if (j < 0 || j >= H - 1) continue;
       var py = pesos(r - j), f0 = (j ? j - 1 : 0) * W, f1 = j * W, f2 = f1 + W, f3 = (j + 2 < H ? j + 2 : H - 1) * W;
@@ -109,8 +115,16 @@
         z = z < mn ? mn : z > mx ? mx : z;
         if (z < min) continue;
         var k = 0; while (k + 1 < np && z >= P[k + 1][0]) k++;
+        if (cl) { cl[y * A + x] = k + 1; continue; }
         var e = (y * A + x) * 4; o[e] = P[k][1]; o[e + 1] = P[k][2]; o[e + 2] = P[k][3]; o[e + 3] = C.alfa;
       }
+    }
+    // `lineas`: solo el borde de cada escalón (del color del escalón, con un filo oscuro para que se lea sobre cualquier fondo)
+    if (cl) for (y = 0; y < B; y++) for (x = 0; x < A; x++) {
+      var q0 = y * A + x, c0 = cl[q0]; if (!c0) continue;
+      var d0 = distBorde(cl, A, B, x, y, c0, linea + Math.max(1, linea >> 1)), e0 = q0 * 4; if (!d0) continue;
+      if (d0 <= linea) { o[e0] = P[c0 - 1][1]; o[e0 + 1] = P[c0 - 1][2]; o[e0 + 2] = P[c0 - 1][3]; o[e0 + 3] = 255; }
+      else { o[e0] = 2; o[e0 + 1] = 6; o[e0 + 2] = 23; o[e0 + 3] = 200; }
     }
     ctx.putImageData(im, 0, 0);
   }
@@ -133,6 +147,7 @@
     // el cuadro nuevo se dibuja recién cuando llegó: imagen y límites cambian juntos
     setBounds: function (b) { this._b = L.latLngBounds(b); if (this._cv && this._im && this._imUrl === this._url) this._pronto(); return this; },
     setOpacity: function (o) { this.options.opacity = o; if (this._cv) this._cv.style.opacity = o; return this; },
+    setLineas: function (si) { if (!!si !== !!this.options.lineas) { this.options.lineas = !!si; if (this._cv && this._im) this._dibujar(); } return this; },
     setRecorte: function (z) { var a = JSON.stringify(z || null); if (a !== JSON.stringify(this.options.recorte || null)) { this.options.recorte = z; if (this._cv && this._im) this._dibujar(); } return this; },
     getElement: function () { return this._cv; },
     getBounds: function () { return this._b; },
@@ -186,7 +201,7 @@
         for (x = 0; x < A; x++) fx[x] = col(x + 0.5) - 0.5;
         for (y = 0; y < B; y++) fy[y] = fila(y + 0.5) - 0.5;
         var t = this.options.pinta;
-        if (t) pintar(ctx, C, fx, fy, t.map(function (q) { var c = parseInt(q[1].slice(1), 16); return [q[0], c >> 16, (c >> 8) & 255, c & 255]; }), t[0][0]);
+        if (t) pintar(ctx, C, fx, fy, t.map(function (q) { var c = parseInt(q[1].slice(1), 16); return [q[0], c >> 16, (c >> 8) & 255, c & 255]; }), t[0][0], this.options.lineas ? Math.max(2, Math.round(2.2 * A / w)) : 0);
         else pintar(ctx, C, fx, fy, C.pal, C.min);
         return;
       }
