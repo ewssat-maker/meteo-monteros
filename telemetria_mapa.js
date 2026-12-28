@@ -85,7 +85,12 @@
     var c = $('tel-live'), t = $('tel-live-txt'); if (!c || !t) return;
     var ids = lista().map(function (it) { return partes(it.val).id; });
     var con = ids.filter(function (id) { return datos[id] && datos[id].max != null; });
-    if (!ids.length) { c.className = 'rad-chip rad-chip-off'; t.textContent = 'Sin estaciones'; return; }
+    if (!ids.length) {                          // Jujuy: solo estaciones del INTA
+      var j = window.MP_inta && window.MP_inta.resumen ? window.MP_inta.resumen(ultimaProv) : null;
+      c.className = 'rad-chip ' + (j && j.enlinea ? 'rad-chip-ok' : 'rad-chip-off');
+      t.textContent = j && j.total ? 'AHORA · ' + (j.max != null ? 'más alta ' + Math.round(j.max) + '° · ' : '') + 'lluvia máx ' + j.lluvia.toFixed(1) + ' mm · ' + j.enlinea + '/' + j.total + ' estaciones' : 'Sin estaciones';
+      return;
+    }
     if (!con.length) { c.className = 'rad-chip rad-chip-off'; t.textContent = 'Buscando datos del día…'; return; }
     var mx = con.reduce(function (a, id) { return datos[id].max > datos[a].max ? id : a; }, con[0]);
     var ll = con.reduce(function (s, id) { return Math.max(s, datos[id].lluvia || 0); }, 0);

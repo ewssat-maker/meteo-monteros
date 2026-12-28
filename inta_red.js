@@ -115,6 +115,23 @@
     return (a || []).concat(mios);
   };
 
+  // ---------- provincia sin otras redes (Jujuy): al elegirla se encuadran sus estaciones y se selecciona la primera al día ----------
+  var pendiente = null, NOMPROV = { jujuy: 'Jujuy' };
+  function deProvincia(p) { return NOMPROV[p] ? estaciones.filter(function (e) { return e.provincia === NOMPROV[p] && e.lat != null && e.lon != null; }) : []; }
+  function encuadrar(p) {
+    var l = deProvincia(p), m = mapa(); if (!l.length || !m) return false;
+    try { m.fitBounds(L.latLngBounds(l.map(function (e) { return [e.lat, e.lon]; })), { padding: [45, 45], maxZoom: 9 }); } catch (e) { }
+    var uno = l.filter(function (e) { return e.estado === 'enlinea'; })[0] || l[0];
+    if (typeof window.seleccionarEstacion === 'function') { window.seleccionarEstacion(valDe(uno), null, true); resaltar(); }
+    return true;
+  }
+  var provOrig = window.cambiarProvincia;
+  if (typeof provOrig === 'function') window.cambiarProvincia = function (p) {
+    var r = provOrig.apply(this, arguments);
+    pendiente = NOMPROV[p] && !encuadrar(p) ? p : null;      // si la red todavía no llegó, se encuadra apenas cargue
+    return r;
+  };
+
   async function cargar() {
     var r = await fetch(BACK + '/api/lluvia/inta', { cache: 'no-store' });
     if (!r.ok) return false;
@@ -122,6 +139,7 @@
     estaciones = j.estaciones || []; cargadoEn = Date.now();
     if (!estaciones.length) return true;              // red todavía sin estaciones activadas: no se dibuja nada
     leyenda(); dibujar();
+    if (pendiente && encuadrar(pendiente)) pendiente = null;
     return true;
   }
   async function encender() {
@@ -131,5 +149,12 @@
   }
   function iniciar() { setTimeout(encender, 2000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-  window.MP_inta = { recargar: cargar };
+  window.MP_inta = {
+    recargar: cargar,
+    elegirId: function (id) { var e = buscar(id); if (e) elegir(e); return !!e; },
+    resumen: function (p) {
+      var l = deProvincia(p), v = l.filter(function (e) { return e.estado === 'enlinea'; }), t = v.filter(function (e) { return e.temp != null; }).map(function (e) { return +e.temp; });
+      return { total: l.length, enlinea: v.length, max: t.length ? Math.max.apply(null, t) : null, lluvia: v.reduce(function (s, e) { return Math.max(s, +e.lluvia_dia || 0); }, 0) };
+    }
+  };
 })();

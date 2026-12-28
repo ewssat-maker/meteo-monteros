@@ -1,10 +1,10 @@
 /* Tiempo Real · Ranking: tres pestañas (lluvia acumulada, temperatura máxima y temperatura mínima) en las últimas
-   3, 6, 12 y 24 h, las 20 estaciones de la provincia elegida (Tucumán, Salta o Catamarca). Archivo independiente. */
+   3, 6, 12 y 24 h, las 20 estaciones de la provincia elegida (Tucumán, Salta, Catamarca o Jujuy). Archivo independiente. */
 (function () {
   'use strict';
   var BACK = (window.METRIC_BACKEND || 'https://metricmoisture-backend.onrender.com');
   var REFRESCO_MS = 2 * 60 * 1000;      // el servidor arma el listado con lo último guardado de cada red
-  var NOMBRE = { tucuman: 'Tucumán', salta: 'Salta', catamarca: 'Catamarca' };
+  var NOMBRE = { tucuman: 'Tucumán', salta: 'Salta', catamarca: 'Catamarca', jujuy: 'Jujuy' };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var prov = 'tucuman', horas = '24', modo = 'lluvia', datos = null, timer = null, pidiendo = 0;
@@ -145,6 +145,7 @@
       if (d < dmin) { dmin = d; mejor = it; }
     });
     if (typeof mapTelemetria !== 'undefined') mapTelemetria.setView([e.lat, e.lon], Math.max(mapTelemetria.getZoom(), 10));
+    if (e.fuente === 'INTA' && window.MP_inta && window.MP_inta.elegirId(e.id)) return;
     if (mejor && typeof seleccionarEstacion === 'function') seleccionarEstacion(mejor.val, mejor.marker, false);
   }
 

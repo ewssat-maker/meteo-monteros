@@ -2,7 +2,7 @@
    Abre la vista pedida a pantalla completa (solo el mapa), sin menú, sin carteles de alerta y sin sonido.
    Parámetros:
      vista=radar      radar=RMA11|RMA20|RMA15 (o "no")   campo=COLMAX|DBZH|ZDR|KDP|VRAD|RHOHV   goes=ir|vis|va|tope|radar
-     vista=telemetria prov=tucuman|salta|catamarca
+     vista=telemetria prov=tucuman|salta|catamarca|jujuy
      vista=cauces     prov=tucuman|salta
    Sin ?embed=1 este archivo no hace nada. */
 (function () {

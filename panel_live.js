@@ -9,8 +9,8 @@
   var REDES = [["WU", "Estándar (WU)", "#3b82f6"], ["SNIH", "Oficial (SNIH)", "#f59e0b"], ["EEAOC", "Agromet (EEAOC)", "#a855f7"]];
   try { var g = JSON.parse(localStorage.getItem("mp_redes") || "null"); if (g) REDES.forEach(function (r) { if (g[r[0]] === false) S.redes[r[0]] = false; }); } catch (e) {}
 
-  var NOMPROV = { tucuman: "Tucumán", salta: "Salta", catamarca: "Catamarca" };
-  function provDe(p) { p = String(p || "").toLowerCase(); return p.indexOf("catamarca") > -1 ? "catamarca" : (p.indexOf("salta") > -1 ? "salta" : "tucuman"); }
+  var NOMPROV = { tucuman: "Tucumán", salta: "Salta", catamarca: "Catamarca", jujuy: "Jujuy" };
+  function provDe(p) { p = String(p || "").toLowerCase(); return p.indexOf("jujuy") > -1 ? "jujuy" : p.indexOf("catamarca") > -1 ? "catamarca" : (p.indexOf("salta") > -1 ? "salta" : "tucuman"); }
   function provActiva() { var o = ["salta", "catamarca"]; for (var i = 0; i < o.length; i++) { var b = document.getElementById("tab-" + o[i]); if (b && b.className.indexOf("bg-emerald-500") > -1) return o[i]; } return "tucuman"; }
 
   function $(id) { return document.getElementById(id); }

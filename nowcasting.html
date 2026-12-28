@@ -93,7 +93,7 @@
   [['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor de agua'], ['tope', 'Tope nuboso'], ['radar', 'Vigía 360']].forEach(function (b) {
     V.push({ g: 'Satélite GOES-19', id: 's-' + b[0], t: 'Satélite · ' + b[1], url: 'index.html?embed=1&vista=radar&radar=no&goes=' + b[0] });
   });
-  [['tucuman', 'Tucumán'], ['salta', 'Salta'], ['catamarca', 'Catamarca']].forEach(function (p) {
+  [['tucuman', 'Tucumán'], ['salta', 'Salta'], ['catamarca', 'Catamarca'], ['jujuy', 'Jujuy']].forEach(function (p) {
     V.push({ g: 'Estaciones en tiempo real', id: 't-' + p[0], t: 'Estaciones · ' + p[1], url: 'index.html?embed=1&vista=telemetria&prov=' + p[0] });
   });
   [['tucuman', 'Tucumán'], ['salta', 'Salta']].forEach(function (p) {

@@ -116,7 +116,7 @@
   }
 
   L.ImagenSuave = L.Layer.extend({
-    options: { opacity: 1, escala: null },
+    options: { opacity: 1, escala: null, recorte: null },      // recorte: [{lat, lon, km}] -> se ve solo dentro de esos círculos; con quitar:true, se borra adentro
     initialize: function (url, b, opc) { this._url = url; this._b = L.latLngBounds(b); L.setOptions(this, opc); },
     onAdd: function () {
       var c = this._cv = L.DomUtil.create('canvas', 'leaflet-zoom-animated mp-imagen-suave');
@@ -133,6 +133,7 @@
     // el cuadro nuevo se dibuja recién cuando llegó: imagen y límites cambian juntos
     setBounds: function (b) { this._b = L.latLngBounds(b); if (this._cv && this._im && this._imUrl === this._url) this._pronto(); return this; },
     setOpacity: function (o) { this.options.opacity = o; if (this._cv) this._cv.style.opacity = o; return this; },
+    setRecorte: function (z) { var a = JSON.stringify(z || null); if (a !== JSON.stringify(this.options.recorte || null)) { this.options.recorte = z; if (this._cv && this._im) this._dibujar(); } return this; },
     getElement: function () { return this._cv; },
     getBounds: function () { return this._b; },
     _pronto: function () { var t = this; if (t._cola) return; t._cola = true; Promise.resolve().then(function () { t._cola = false; if (t._cv && t._imUrl === t._url) t._dibujar(); }); },
@@ -147,6 +148,21 @@
       L.DomUtil.setTransform(this._cv, p, s);
     },
     _dibujar: function () {
+      var z = this.options.recorte, m = this._map, cv = this._cv;
+      this._pintarTodo();
+      if (!z || !m || !cv || !this._area || !cv.width || m._animatingZoom) return;
+      var c = cv.getContext('2d'), p0 = m.latLngToLayerPoint(this._area.getNorthWest()), p1 = m.latLngToLayerPoint(this._area.getSouthEast());
+      var kx = cv.width / (p1.x - p0.x), ky = cv.height / (p1.y - p0.y);
+      c.save();
+      var circ = function (q) {
+        var o = m.latLngToLayerPoint([q.lat, q.lon]), n = m.latLngToLayerPoint([q.lat + q.km / 111.2, q.lon]), R = Math.abs(o.y - n.y);
+        var x = (o.x - p0.x) * kx, y = (o.y - p0.y) * ky; c.moveTo(x + R * kx, y); c.ellipse(x, y, R * kx, R * ky, 0, 0, Math.PI * 2);
+      };
+      c.globalCompositeOperation = 'destination-in'; c.beginPath(); z.filter(function (q) { return !q.quitar; }).forEach(circ); c.fill();
+      c.globalCompositeOperation = 'destination-out'; c.beginPath(); z.filter(function (q) { return q.quitar; }).forEach(circ); c.fill();      // donde hay un radar real, manda el radar
+      c.restore();
+    },
+    _pintarTodo: function () {
       var m = this._map, im = this._im, cv = this._cv; if (!m || !im || !cv || (m._animatingZoom)) return;
       var tam = m.getSize(), mar = tam.multiplyBy(MARGEN), o = m.containerPointToLayerPoint([0, 0]);
       var nw = m.latLngToLayerPoint(this._b.getNorthWest()), se = m.latLngToLayerPoint(this._b.getSouthEast());

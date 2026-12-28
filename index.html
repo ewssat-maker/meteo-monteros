@@ -281,6 +281,7 @@
                     <option value="tucuman" selected>Tucumán</option>
                     <option value="salta">Salta</option>
                     <option value="catamarca">Catamarca</option>
+                    <option value="jujuy">Jujuy</option>
                 </select>
                 <p class="text-[10px] leading-snug text-slate-400 mt-1.5">En el mapa: máxima / mínima y lluvia acumulada desde las 00 h. Acercá el mapa para ver más estaciones.</p>
             </div>
@@ -447,7 +448,7 @@
             </div>
             
             <div class="glass-panel p-3 rounded-2xl mb-3 flex flex-col gap-2 shrink-0 border-l-4 border-l-sky-500">
-                <div id="rad-aviso-externo" class="hidden" role="status" style="padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55);color:#fde68a;font-size:11px;line-height:1.45"></div>
+                <div id="rad-aviso-externo" class="hidden" role="status"></div>
                 <!-- Radares: lista desplegable (mismos ids que antes: chk-RMAxx y rad-estado-RMAxx) -->
                 <details id="rad-lista" class="group rounded-lg border border-sky-500/30 bg-slate-900/70">
                     <summary class="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer list-none select-none text-xs text-slate-200">
@@ -490,7 +491,10 @@
                             var t = document.getElementById('rad-resumen'); if (!t) return;
                             t.textContent = !on.length ? 'Ninguno activo' : (on.length === 1 ? N[on[0]] : on.length + ' activos: ' + on.map(function (c) { return N[c]; }).join(', '));
                         }
-                        Object.keys(N).forEach(function (c) { var e = document.getElementById('chk-' + c); if (e) e.addEventListener('change', resumen); });
+                        Object.keys(N).forEach(function (c) { var e = document.getElementById('chk-' + c); if (e) e.addEventListener('change', function () {
+                            resumen();
+                            if (e.checked) { var d = document.getElementById('rad-lista'); if (d) d.open = false; }      // al elegir un radar la lista se cierra sola
+                        }); });
                         resumen();
                     })();
                 </script>
@@ -602,7 +606,7 @@
     <script src="radar_limpio.js?v=2"></script>
     <script src="radar_anim.js?v=21"></script>
     <script src="compartir_radar.js?v=5"></script>
-    <script src="imagen_suave.js?v=2" defer></script>
+    <script src="imagen_suave.js?v=3" defer></script>
     <script src="goes_live.js?v=10" defer></script>
     <script src="sat_celdas.js?v=8" defer></script>
     <script>
@@ -677,7 +681,8 @@
                 { val: "IELROD3|-27.91|-65.88|El Bolsón|WU", txt: "El Bolsón" },
                 { val: "IAMBATOD3|-28.17|-65.89|Bella Vista (El Rodeo)|WU", txt: "Bella Vista (El Rodeo)" },
                 { val: "ISANFE161|-28.45|-65.77|San José (Catamarca)|WU", txt: "San José (Catamarca)" }
-            ]
+            ],
+            jujuy: []      // sus estaciones son las del INTA: las dibuja y selecciona inta_red.js
         };
 
         // ==========================================
@@ -920,8 +925,10 @@
                 if (!chip || !txt) return;
                 const act = Object.keys(NOM).filter(c => { const e = document.getElementById('chk-' + c); return e && e.checked; });
                 if (!act.length) { chip.className = 'rad-chip rad-chip-off'; txt.textContent = 'Sin radar activo'; return; }
-                const partes = act.map(c => NOM[c] + ' ' + ((document.getElementById('rad-estado-' + c) || {}).textContent || '').trim());
-                const atraso = act.some(c => /atras|sin |error|fuera|inactiv/i.test(((document.getElementById('rad-estado-' + c) || {}).textContent || '')));
+                const RESP = { r1: 'Respaldo N.º 1', r2: 'Respaldo N.º 2', busca: 'buscando respaldo…', sin: 'sin imagen nueva' };
+                const resp = c => { try { return RESP[estadoDeRadar(c)] || ''; } catch (e) { return ''; } };
+                const partes = act.map(c => NOM[c] + ' ' + (resp(c) || ((document.getElementById('rad-estado-' + c) || {}).textContent || '').trim()));
+                const atraso = act.some(c => resp(c) || /atras|sin |error|fuera|inactiv/i.test(((document.getElementById('rad-estado-' + c) || {}).textContent || '')));
                 chip.className = 'rad-chip ' + (atraso ? 'rad-chip-atraso' : 'rad-chip-ok');
                 txt.textContent = (atraso ? '' : 'EN VIVO · ') + partes.join(' · ');
             }
@@ -947,6 +954,11 @@
             
             let bounds = L.latLngBounds();
 
+            if (!estacionesData[prov].length) {                   // provincia sin estaciones WU/SNIH (Jujuy)
+                estacionActualVal = null;
+                try { mapTelemetria.setView([-23.3, -65.2], 8); } catch (e) {}
+                return;
+            }
             estacionesData[prov].forEach((est, index) => {
                 const data = est.val.split('|');
                 const lat = parseFloat(data[1]);
@@ -1564,10 +1576,9 @@
             if (RA) RA.setOpacidad();
         }
 
-        // ---- Un radar fuera de servicio mientras los demás funcionan (p. ej. RMA11 inactivo en WebMet) ----
-        // 1) su imagen vieja se oculta (no se muestra lluvia "congelada" como si fuera actual);
-        // 2) se encienden solos los radares vecinos que cubren parte de su zona (mosaico);
-        // 3) su área queda rayada en gris con la leyenda "sin cobertura de radar" y se avisa arriba del mapa.
+        // ---- Radar fuera de servicio: cada radar se cubre SOLO, sin depender de los otros ----
+        // Respaldo N.º 1: imagen del mismo radar desde el SINARAME. Respaldo N.º 2: lluvia estimada por satélite (GOES-19),
+        // recortada al alcance de ese radar. No se encienden radares vecinos.
         const RADAR_NOMBRE = { RMA11: 'Termas de Río Hondo', RMA20: 'Las Lajitas', RMA15: 'Patquía' };
         const RADAR_SITIO = { RMA11: { lat: -27.48, lon: -64.91, km: 236 }, RMA20: { lat: -24.73, lon: -64.25, km: 236 }, RMA15: { lat: -30.05, lon: -66.88, km: 236 } };          // respaldo si nunca llegó una imagen
         const SIN_RADAR = {};                                                           // code -> {circulo, desde}
@@ -1684,7 +1695,11 @@
         const reemplazado = c => !!(REEMP[c] && REEMP[c].capa && REEMP[c].info);
 
         // Estimación satelital dentro de la zona sin radar (GOES-19 infrarrojo + rayos, calibrada con pluviómetros)
-        const SAT = { capa: null, pidiendo: false, t: 0, info: null };
+        const SAT = { capa: null, pidiendo: false, t: 0, info: null, tFallo: 0 };
+        // Solo el alcance de los radares elegidos que están caídos; donde llega otro radar encendido con imagen, manda ese radar
+        const zonasSat = () => Object.keys(SIN_RADAR).map(radarSitio).filter(Boolean).concat(
+            Object.keys(RADARES).filter(c => RADARES[c].activo && !SIN_RADAR[c] && (reemplazado(c) || (RADARES[c].registro && !radarCaido(c))))
+                .map(c => Object.assign({ quitar: true }, radarSitio(c))));
         // Con el Vigía 360 o la lluvia elegidos a mano, la capa automática se esconde para no taparlos
         const opacSatLluvia = () => ['radar', 'lluvia'].includes(window.MP_GOES_BANDA) ? 0 : 0.85;
         window.addEventListener('mp-goes', ev => { window.MP_GOES_BANDA = ev.detail && ev.detail.banda; if (SAT.capa) SAT.capa.setOpacity(opacSatLluvia()); });
@@ -1700,11 +1715,11 @@
         async function capaSatelital() {
             const caidos = Object.keys(SIN_RADAR);
             if (!caidos.length || !mapRadar) { if (SAT.capa) { try { mapRadar.removeLayer(SAT.capa); } catch (e) { } SAT.capa = null; SAT.info = null; } return; }
-            if (SAT.pidiendo || (SAT.capa && Date.now() - SAT.t < 5 * 60000)) return;
+            if (SAT.capa && SAT.capa.setRecorte) SAT.capa.setRecorte(zonasSat());
+            if (SAT.pidiendo || (SAT.capa && Date.now() - SAT.t < 5 * 60000) || Date.now() - SAT.tFallo < 60000) return;
             SAT.pidiendo = true;
             try {
-                // Todo el NOA (caja completa del servidor): sin recortar por la zona caída ni excluir los radares que funcionan,
-                // así la estimación sigue hacia Salta y Jujuy aunque Las Lajitas (RMA20) esté activo.
+                // La imagen es de todo el NOA, pero se dibuja solo dentro del alcance de cada radar caído
                 let d = await lluviaVigia();                      // primero la del Vigía 360 (acierta cerca del doble); si no hay cuadro reciente, la anterior
                 if (!d) {
                     const r = await fetch('https://metricmoisture-backend.onrender.com/api/satlluvia');
@@ -1714,21 +1729,21 @@
                 if (!Object.keys(SIN_RADAR).length) return;
                 if (!mapRadar.getPane('satLluviaPane')) { const p = mapRadar.createPane('satLluviaPane'); p.style.zIndex = 395; p.style.pointerEvents = 'none'; }
                 const esc = d.vigia ? d.escala : (d.leyenda_mm_h && d.colores) ? d.leyenda_mm_h.map((u, i) => [u, d.colores[i]]) : null;
-                const nueva = (L.imagenSuave ? L.imagenSuave(d.png, d.bounds, { pane: 'satLluviaPane', opacity: opacSatLluvia(), escala: esc, pinta: d.vigia ? L.imagenSuave.lluvia.pinta : null })
+                const nueva = (L.imagenSuave ? L.imagenSuave(d.png, d.bounds, { pane: 'satLluviaPane', opacity: opacSatLluvia(), escala: esc, recorte: zonasSat(), pinta: d.vigia ? L.imagenSuave.lluvia.pinta : null })
                     : L.imageOverlay(d.png, d.bounds, { pane: 'satLluviaPane', opacity: opacSatLluvia() })).addTo(mapRadar);
                 if (SAT.capa) mapRadar.removeLayer(SAT.capa);
-                SAT.capa = nueva; SAT.t = Date.now(); SAT.info = d;
+                SAT.capa = nueva; SAT.t = Date.now(); SAT.info = d; SAT.tFallo = 0;
                 avisoExterno(true);
-            } catch (e) { console.warn('Estimación satelital:', e.message); }
+            } catch (e) { console.warn('Estimación satelital:', e.message); SAT.tFallo = Date.now(); avisoExterno(true); }
             finally { SAT.pidiendo = false; }
         }
         function textoSatelital() {
             const d = SAT.info; if (!d) return '';
             const h = new Date(d.hora).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
-            if (d.vigia) return ` En todo el NOA se muestra la LLUVIA ESTIMADA por satélite (Vigía 360, GOES-19; imagen de las ${h}): ` +
+            if (d.vigia) return `Lluvia ESTIMADA por satélite (Vigía 360, GOES-19; imagen de las ${h}): ` +
                 `orientativa, menos precisa que un radar. Celeste débil, azul 2 mm/h, verde 5, amarillo 10, naranja 20 o más.`;
             const cal = d.calibracion && d.calibracion.n >= 5 ? `, calibrada con ${d.calibracion.n} pluviómetros` : ', todavía sin calibrar con pluviómetros';
-            return ` En todo el NOA se muestra una ESTIMACIÓN SATELITAL de lluvia (GOES-19 infrarrojo + rayos${cal}; imagen de las ${h}): ` +
+            return `ESTIMACIÓN SATELITAL de lluvia (GOES-19 infrarrojo + rayos${cal}; imagen de las ${h}): ` +
                 `orientativa, menos precisa que un radar — celeste débil, azul 2 mm/h, verde 5, amarillo 10, naranja 20, rojo 35+.`;
         }
 
@@ -1737,125 +1752,74 @@
             try { mapRadar.removeLayer(x.circulo); } catch (e) { }
             delete SIN_RADAR[code];
             ocultarSimple(code, false);      // (ya no está en SIN_RADAR: se puede volver a mostrar)
-            // se apagan los vecinos que se encendieron solos (si nadie más los necesita)
-            if (!Object.keys(SIN_RADAR).length) Object.keys(RADARES).forEach(c => {
-                if (RADARES[c].auto) { RADARES[c].auto = false; const k = document.getElementById('chk-' + c); if (k) k.checked = false; toggleRadar(c, false); }
-            });
         }
-        function encenderVecinos(code) {
-            const s = radarSitio(code); if (!s) return [];
-            const usados = [];
-            Object.keys(RADARES).forEach(c => {
-                if (c === code || radarCaido(c)) return;
-                const o = radarSitio(c) || (RADARES[c].registro ? radarSitio(c) : null);
-                const lejos = o ? distKm(s, o) > s.km + o.km : false;                    // no se toca la zona: no sirve de respaldo
-                if (lejos) return;
-                usados.push(c);
-                if (!RADARES[c].activo) {
-                    RADARES[c].auto = true;
-                    const k = document.getElementById('chk-' + c); if (k) k.checked = true;
-                    toggleRadar(c, true);
-                }
-            });
-            return usados;
+        // Estado del radar, corto: "Radar operativo", "Respaldo N.º 1" o "Respaldo N.º 2". El detalle queda al tocar o pasar el mouse.
+        const AVISO_COLOR = { op: ['#22c55e', '#bbf7d0'], r1: ['#38bdf8', '#bae6fd'], r2: ['#f59e0b', '#fde68a'], busca: ['#94a3b8', '#e2e8f0'], sin: ['#ef4444', '#fecaca'] };
+        function pastillaRadar(el, tipo, texto, detalle) {
+            const [c, t] = AVISO_COLOR[tipo], b = document.createElement('span'), d = document.createElement('span'), x = document.createElement('span');
+            b.style.cssText = `display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:rgba(15,23,42,.72);border:1px solid ${c}73;color:${t};font:700 11px/1.35 Inter,system-ui,sans-serif;` + (detalle ? 'cursor:help' : '');
+            d.style.cssText = `width:7px;height:7px;border-radius:50%;background:${c};box-shadow:0 0 6px ${c};flex:none`;
+            x.textContent = texto; b.append(d, x); b.dataset.estado = tipo;
+            if (detalle) { b.title = detalle; b.onclick = () => { const a = x.textContent === texto; x.textContent = a ? detalle : texto; b.style.borderRadius = a ? '10px' : '999px'; }; }
+            el.appendChild(b);
         }
-
-        // Aviso cuando WebMet (fuente externa) no entrega imágenes nuevas: se sigue mostrando la última recibida.
-        // Aviso compacto (pastilla chica): el detalle largo queda al pasar el mouse o tocar.
-        const AVISO_CSS = 'padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55);color:#fde68a;font-size:11px;line-height:1.45';
-        const AVISO_CORTO_CSS = 'display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(15,23,42,.72);' +
-            'border:1px solid rgba(245,158,11,.45);color:#fde68a;font:600 10px/1.3 Inter,system-ui,sans-serif;letter-spacing:.01em;backdrop-filter:blur(6px);cursor:help';
-        function avisoCorto(el, texto, detalle) {
-            el.style.cssText = AVISO_CORTO_CSS;
-            el.innerHTML = '<span style="width:6px;height:6px;border-radius:50%;background:#f59e0b;box-shadow:0 0 6px #f59e0b;flex:none"></span><span></span>';
-            const t = el.lastChild; t.textContent = texto;
-            el.title = detalle || '';
-            let abierto = false;                               // en el celular no hay "mouse encima": un toque muestra/oculta el detalle
-            el.onclick = () => { if (!detalle) return; abierto = !abierto; t.textContent = abierto ? detalle : texto;
-                el.style.borderRadius = abierto ? '10px' : '999px'; };
-            el.classList.remove('hidden');
+        // op: llega por WebMet · r1: SINARAME · r2: satélite · busca: consultando el respaldo 1 · sin: no hay ningún respaldo · carga
+        function estadoDeRadar(c) {
+            if (!radarCaido(c)) return RADARES[c].registro ? 'op' : 'carga';
+            if (reemplazado(c)) return 'r1';
+            if (!(REEMP[c] && REEMP[c].sinImagen)) return 'busca';
+            return SAT.capa && SAT.info ? 'r2' : (SAT.tFallo ? 'sin' : 'busca');
         }
+        let avisoFirma = '';
         function avisoExterno(desdeRespaldo) {
             const el = document.getElementById('rad-aviso-externo');
             if (!el) return;
-            el.style.cssText = AVISO_CSS; el.title = ''; el.onclick = null;
-            const act = Object.keys(RADARES).filter(c => RADARES[c].activo);
-            const edad = c => { const g = RADARES[c].registro; return g ? (Date.now() - new Date(g.observation_time).getTime()) / 60000 : null; };
-            const caido = act.length > 0 && act.every(c => RADARES[c].fallo || (edad(c) !== null && edad(c) > RADAR_CAIDA_MIN));
-            // Caída parcial: algún radar activo no responde y otro sí -> mosaico con los vecinos y zona rayada
-            const caidos = act.filter(radarCaido);
+            const act = Object.keys(RADARES).filter(c => RADARES[c].activo), caidos = act.filter(radarCaido);
             Object.keys(SIN_RADAR).forEach(c => { if (!RADARES[c].activo || !radarCaido(c)) quitarSinRadar(c); });
-            if (!Object.keys(SIN_RADAR).length && SAT.capa) capaSatelital();
             Object.keys(REEMP).forEach(c => { if (!RADARES[c].activo || !radarCaido(c)) quitarReemplazo(c); });
-            caidos.forEach(c => pedirReemplazo(c));
-            // 1) Si el visor del SINARAME tiene la imagen del mismo radar, se usa esa (sin zona gris ni satélite)
-            const conReemplazo = caidos.filter(reemplazado);
-            conReemplazo.forEach(c => { ocultarSimple(c, true); if (SIN_RADAR[c]) { try { mapRadar.removeLayer(SIN_RADAR[c].circulo); } catch (e) { } delete SIN_RADAR[c]; ocultarSimple(c, true); } });
-            const sinReemplazo = caidos.filter(c => !reemplazado(c));
-            // Orden de respaldo: 1º SINARAME, 2º GOES-19. Mientras no se sepa si el SINARAME tiene la imagen, no se muestra el satélite.
-            const esperando = sinReemplazo.filter(c => !(REEMP[c] && REEMP[c].sinImagen));
-            if (esperando.length) {
-                avisoCorto(el, 'Radares atrasados · buscando respaldo…',
-                    esperando.map(c => `${c} ${RADAR_NOMBRE[c] || ''}`).join(' y ') + ' no llega por WebMet. ' +
-                    'Buscando la imagen del mismo radar en el visor del SINARAME (1er respaldo). Si no está, se usa la estimación satelital GOES-19 (2do respaldo).');
-                desactivarRespaldoSMN();
-                return;
+            caidos.forEach(c => { pedirReemplazo(c); ocultarSimple(c, true); });      // la imagen vieja no se muestra como si fuera actual
+            caidos.forEach(c => {
+                if (reemplazado(c)) { if (SIN_RADAR[c]) { delete SIN_RADAR[c]; } }
+                else if (REEMP[c] && REEMP[c].sinImagen) marcarSinRadar(c);           // sin respaldo 1: su zona pasa al satélite
+            });
+            capaSatelital();
+            if (caidos.some(reemplazado)) cargarCuadrosSinarame();
+
+            const est = {}; act.forEach(c => { est[c] = estadoDeRadar(c); });
+            const ver = act.filter(c => est[c] !== 'carga');
+            // Última instancia: ningún respaldo respondió en ninguno de los radares elegidos -> imagen oficial del SMN
+            const nada = act.length > 0 && act.every(c => est[c] === 'sin');
+            if (nada) { if (!desdeRespaldo) activarRespaldoSMN(act); } else desactivarRespaldoSMN();
+
+            const hh = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' });
+            const textos = ver.map(c => {
+                const nom = RADAR_NOMBRE[c] || c, g = RADARES[c].registro, i = REEMP[c] && REEMP[c].info;
+                const ult = g ? ` Última imagen de WebMet: ${hh(g.observation_time)}.` : '';
+                const e = est[c];
+                const [t, d] = e === 'op' ? ['Radar operativo', '']
+                    : e === 'r1' ? [`Respaldo N.º 1 · ${hh(i.hora)}`, `${nom}: imagen del mismo radar desde el visor oficial del SINARAME, de las ${hh(i.hora)}. Llega con 20 a 30 min de demora.${ult}`]
+                    : e === 'r2' ? [`Respaldo N.º 2 · ${hh(SAT.info.hora)}`, `${nom}: ${textoSatelital().trim()}${ult}`]
+                    : e === 'busca' ? ['Buscando respaldo…', '']
+                    : nada && RESPALDO.activo && RESPALDO.meta ? [`Imagen del SMN · ${hh(RESPALDO.meta.hora_epoch * 1000)}`, `${nom}: imagen oficial del SMN, ya procesada.${ult}`]
+                    : ['Sin imagen nueva', `${nom}: no responde ninguna fuente.${ult}`];
+                return { e, d, t: act.length > 1 ? `${nom}: ${t}` : t };
+            });
+            const hayAnim = ver.some(c => est[c] === 'r1');
+            const firma = JSON.stringify([textos, hayAnim]);
+            el.classList.toggle('hidden', !textos.length);
+            if (firma === avisoFirma) return;                    // sin cambios: no se cierra el detalle ni se corta la animación
+            avisoFirma = firma;
+            el.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center'; if (!textos.length) el.style.display = '';
+            el.textContent = '';
+            textos.forEach(x => pastillaRadar(el, x.e, x.t, x.d));
+            if (hayAnim) {
+                const b = document.createElement('button');
+                b.id = 'anim-sin-btn'; b.type = 'button'; b.textContent = ANIM_SIN.timer ? '⏸ Pausar' : '▶ Animar últimas 6';
+                b.style.cssText = 'padding:4px 10px;border-radius:999px;border:1px solid rgba(56,189,248,.45);background:rgba(56,189,248,.14);color:#bae6fd;font-weight:700;font-size:11px;cursor:pointer';
+                b.onclick = () => animarSinarame(b);
+                const h = document.createElement('span'); h.id = 'anim-sin-hora'; h.style.cssText = 'font:600 11px monospace;color:#e2e8f0';
+                el.append(b, h);
             }
-            if (conReemplazo.length && !sinReemplazo.length) {
-                const hh = iso => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
-                if (!ANIM_SIN.timer) el.textContent = '⚠ ' + conReemplazo.map(c => `${c} ${RADAR_NOMBRE[c] || ''}`).join(' y ') + ' no llega por WebMet. Se muestra la imagen del mismo radar ' +
-                    'desde el visor oficial del SINARAME (Subsecretaría de Recursos Hídricos): ' +
-                    conReemplazo.map(c => `imagen de las ${hh(REEMP[c].info.hora)} (hace ${REEMP[c].info.edad_min} min)`).join(', ') +
-                    '. Tiene unos 20-30 min de demora y usa la escala de colores del SINARAME. Vuelve a la normal sola cuando WebMet responda. ';
-                if (!ANIM_SIN.timer) {
-                    const b = document.createElement('button');
-                    b.id = 'anim-sin-btn'; b.type = 'button'; b.textContent = '▶ Animar últimas 6';
-                    b.style.cssText = 'margin-top:6px;padding:4px 10px;border-radius:8px;border:1px solid rgba(253,230,138,.6);background:rgba(245,158,11,.25);color:#fde68a;font-weight:700;font-size:11px;cursor:pointer';
-                    b.onclick = () => animarSinarame(b);
-                    const h = document.createElement('span'); h.id = 'anim-sin-hora'; h.style.cssText = 'margin-left:8px;font-family:monospace';
-                    el.appendChild(document.createElement('br')); el.appendChild(b); el.appendChild(h);
-                }
-                cargarCuadrosSinarame();
-                el.classList.remove('hidden');
-                desactivarRespaldoSMN();
-                if (!Object.keys(SIN_RADAR).length && SAT.capa) capaSatelital();
-                if (Object.keys(RADARES).some(c => RADARES[c].auto)) Object.keys(RADARES).forEach(c => {
-                    if (RADARES[c].auto) { RADARES[c].auto = false; const k = document.getElementById('chk-' + c); if (k) k.checked = false; toggleRadar(c, false); }
-                });
-                return;
-            }
-            if (caidos.length && (!caido || Object.keys(RADARES).some(c => !RADARES[c].activo && !RADARES[c].fallo))) {
-                const vecinos = new Set();
-                sinReemplazo.forEach(c => { marcarSinRadar(c); encenderVecinos(c).forEach(v => vecinos.add(v)); });
-                if (vecinos.size) {
-                    const hh = d => d ? d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : '';
-                    const txt = caidos.map(c => `${c} ${RADAR_NOMBRE[c] || ''}` + (SIN_RADAR[c] && SIN_RADAR[c].desde ? ` (sin imágenes desde las ${hh(SIN_RADAR[c].desde)})` : '')).join(' y ');
-                    avisoCorto(el, SAT.info ? 'Radares atrasados · usando el 2º respaldo (satélite GOES-19)' : 'Radares atrasados · usando radares vecinos',
-                        `Radar ${txt} fuera de servicio en la red nacional (WebMet/SMN): no depende de MetricPoint. ` +
-                        `Para cubrir la zona se muestran ${[...vecinos].map(v => `${v} ${RADAR_NOMBRE[v] || ''}`).join(' y ')}. ` +
-                        `El área gris queda sin cobertura de radar.` + (SAT.info ? textoSatelital() : ' Consultá las estaciones.') + ` Vuelve a la normalidad sola.`);
-                    desactivarRespaldoSMN();
-                    capaSatelital();
-                    return;
-                }
-            }
-            if (!caido) { el.classList.add('hidden'); el.textContent = ''; desactivarRespaldoSMN(); return; }
-            const regs = act.map(c => RADARES[c].registro).filter(Boolean);
-            let ult = '';
-            if (regs.length) {
-                const t = new Date(Math.max(...regs.map(g => new Date(g.observation_time).getTime())));
-                const min = Math.round((Date.now() - t.getTime()) / 60000);
-                const dur = min >= 120 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
-                ult = ` Última imagen recibida: ${t.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })} (hace ${dur}).`;
-            }
-            if (RESPALDO.activo && RESPALDO.meta) {
-                const h = new Date(RESPALDO.meta.hora_epoch * 1000).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
-                el.textContent = '⚠ WebMet no está respondiendo (problema externo). Mientras tanto se muestra la imagen oficial del SMN (reflectividad máxima de columna), actualizada ' + (RESPALDO.meta.hora_aprox ? 'aprox. ' : '') + 'a las ' + h + '. Es una imagen ya procesada: menos detalle que la de siempre. Se vuelve a la normal sola cuando WebMet responda.';
-            } else {
-                el.textContent = '⚠ Radar no disponible por problemas externos: el servicio de WebMet no está entregando imágenes nuevas. Se muestra la última imagen recibida.' + ult + ' Se actualiza solo cuando el servicio vuelva.';
-            }
-            el.classList.remove('hidden');
-            if (!desdeRespaldo) activarRespaldoSMN(act);
         }
 
         async function cargarRadar(code) {
@@ -1878,7 +1842,6 @@
 
         async function toggleRadar(code, activo, manual) {
             const r = RADARES[code];
-            if (manual) r.auto = false;
             r.activo = activo;
             if (!activo && SIN_RADAR[code]) { try { mapRadar.removeLayer(SIN_RADAR[code].circulo); } catch (e) { } delete SIN_RADAR[code]; }
             if (!activo && typeof REEMP !== 'undefined' && REEMP[code]) quitarReemplazo(code);
@@ -1889,12 +1852,15 @@
                 estadoRadar(code, 'Inactivo');
                 avisoExterno();
                 if (RA) RA.sincronizar();
-                if (r.centrar && !r.auto) { try { mapRadar.setView(RADAR_VISTA_INICIAL.centro, RADAR_VISTA_INICIAL.zoom); } catch (e) {} }
+                if (r.centrar) { try { mapRadar.setView(RADAR_VISTA_INICIAL.centro, RADAR_VISTA_INICIAL.zoom); } catch (e) {} }
                 return;
             }
             estadoRadar(code, 'Cargando…');
             await cargarRadar(code);
-            if (r.centrar && !r.auto && r.activo && r.bounds) { try { mapRadar.fitBounds(r.bounds, { padding: [10, 10] }); } catch (e) {} }
+            if (r.centrar && r.activo) { try {
+                const s = radarSitio(code);                     // caído y sin imagen: se centra igual en su zona
+                mapRadar.fitBounds(r.bounds || L.latLng(s.lat, s.lon).toBounds(s.km * 2000), { padding: [10, 10] });
+            } catch (e) {} }
         }
 
         // Limpieza de ruido del radar (radar_limpio.js): solo en los campos de reflectividad
@@ -2334,12 +2300,12 @@
     <script src="snih_live.js?v=5"></script>
     <script src="cauces_estado.js?v=5"></script>
     <script src="cauces_simulados.js?v=7"></script>
-    <script src="telemetria_mapa.js?v=9"></script>
+    <script src="telemetria_mapa.js?v=10"></script>
     <script src="drh_red.js?v=21"></script>
-    <script src="inta_red.js?v=2"></script>
+    <script src="inta_red.js?v=3"></script>
     <script src="rayos_live.js?v=4"></script>
-    <script src="ranking_lluvia.js?v=5"></script>
-    <script src="panel_live.js?v=5" defer></script>
+    <script src="ranking_lluvia.js?v=6"></script>
+    <script src="panel_live.js?v=6" defer></script>
     <script src="panel_menu.js?v=21"></script>
     <script src="riego_live.js?v=3" defer></script>
     <script src="pronostico_live.js?v=2" defer></script>
