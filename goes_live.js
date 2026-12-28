@@ -7,7 +7,7 @@
   var BANDAS = { ir: "Infrarrojo", vis: "Visible", va: "Vapor de agua", tope: "Tope nuboso", radar: "Vigía 360", lluvia: "Lluvia mm/h" };
   var DESC = {
     ir: "Temperatura del tope de las nubes: cuanto más frío (blanco, rojo, violeta), más alto el tope. Sirve de día y de noche.",
-    vis: "Imagen como la vería el ojo desde el espacio. Solo hay de día; el brillo muestra el espesor de las nubes.",
+    vis: "Imagen como la vería el ojo desde el espacio. Solo hay de día; el brillo muestra el espesor de las nubes. Imagen propia a partir del GOES-19: 1 km en todo el país y 500 m en el NOA.",
     va: "Humedad en la media y alta troposfera (6,2 µm): zonas claras = aire húmedo o nubes altas; zonas oscuras = aire seco.",
     radar: "Imagen tipo radar (dBZ, misma escala que el radar) calculada con el GOES-19 para el NOA y entrenada contra los radares de Las Lajitas y Termas: tope de las nubes, vapor de agua, rayos GLM y corrección de paralaje; además se bajan los ecos donde las estaciones no midieron lluvia en los últimos 30 min. Orientativa: el satélite ve el tope, no la lluvia; útil cuando el radar no está.",
     lluvia: "Lluvia estimada en mm por hora a partir del Vigía 360 (GOES-19, cada 10 min), calibrada con los pluviómetros de la tormenta del 24 al 25 de diciembre. Sirve aunque se caigan los radares y las estaciones. Orientativa: los picos muy fuertes salen por debajo de lo real y puede marcar lluvia donde solo hay nube alta.",
@@ -53,7 +53,38 @@
   }
 
   function detener() { S.play = false; if (S.timer) { clearInterval(S.timer); S.timer = null; } var p = $("goes-play"); if (p) p.textContent = "▶"; }
-  function quitarCapa() { var m = mapa(); if (S.capa && m) { try { m.removeLayer(S.capa); } catch (e) {} } S.capa = null; }
+  function quitarCapa() { var m = mapa(); [S.capa, S.capaNoa].forEach(function (c) { if (c && m) { try { m.removeLayer(c); } catch (e) {} } }); S.capa = S.capaNoa = null; }
+
+  /* Visible nítido propio: país a 1 km (vishd) y, encima, el NOA a 500 m (visnoa) del mismo barrido. La opacidad va en el
+     panel del mapa y no en cada capa, para que el NOA no se vea más fuerte que el resto. Si no hay cuadros, sigue el visible común. */
+  function base() { return S.hd && !S.sinCdn ? (window.MP_API_CDN || BACK) : BACK; }
+  function opacidad() {
+    var m = mapa(), pn = m && m.getPane("goesPane");
+    if (pn) pn.style.opacity = S.hd ? S.opac : "";
+    if (S.capa) S.capa.setOpacity(S.hd ? 1 : S.opac);
+  }
+  function conRespaldo(capa) {                    // si Cloudflare no entrega la imagen, se pide al servidor
+    capa.on("error", function () { var u = capa._url || "", c = window.MP_API_CDN; if (c && u.indexOf(c) === 0) { S.sinCdn = true; capa.setUrl(BACK + u.slice(c.length)); } });
+    return capa;
+  }
+  function detalleNoa(m, c) {
+    var n = S.hd && S.hd[c.epoch];
+    if (!n) { if (S.capaNoa) { m.removeLayer(S.capaNoa); S.capaNoa = null; } return; }
+    if (S.capaNoa) { S.capaNoa.setBounds(L.latLngBounds(n.bounds)); S.capaNoa.setUrl(base() + n.url); return; }
+    S.capaNoa = conRespaldo(L.imagenSuave(base() + n.url, n.bounds, { pane: "goesPane", opacity: 1 })).addTo(m);
+  }
+  async function listaVisible() {                 // {cuadros, meta} del nítido, o null si no está al día
+    if (!L.imagenSuave) return null;
+    try {
+      var q = await Promise.all(["vishd", "visnoa", "vis"].map(function (b) { return fetch(BACK + "/api/goes/" + b + "/lista").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }); }));
+      var hd = q[0].cuadros || [], comun = q[2].cuadros || [];
+      if (!hd.length || !(q[0].meta || {}).bounds) return comun.length ? { j: q[2], noa: null } : null;
+      if (comun.length && comun[comun.length - 1].epoch - hd[hd.length - 1].epoch > 1800) return { j: q[2], noa: null };
+      var noa = {}; (q[1].cuadros || []).forEach(function (c) { if (c.bounds) noa[c.epoch] = c; });
+      var chico = Math.min(screen.width, screen.height) < 700;
+      return { j: { cuadros: hd.slice(chico ? -6 : -12), meta: q[0].meta }, noa: noa };      // cada cuadro pesa ~2 MB
+    } catch (e) { return null; }
+  }
   function mensaje(t) { var e = $("goes-msg"); if (e) e.textContent = t || ""; }
 
   function leyenda() {
@@ -103,7 +134,7 @@
 
   function mostrar(i) {
     var m = mapa(), c = S.cuadros[i]; if (!m || !c) return;
-    S.i = i; var url = BACK + c.url, b = c.bounds || S.meta.bounds;      // cada cuadro con sus propios límites
+    S.i = i; var url = base() + c.url, b = c.bounds || S.meta.bounds;      // cada cuadro con sus propios límites
     // radar satelital: el último cuadro se corre según el movimiento medido de las tormentas hasta la hora actual
     // (la imagen llega con ~15 min de demora). Probado: a +20 min el acierto en ≥40 dBZ pasa de 0,58 a 0,63.
     var corrido = 0, mv = S.meta && S.meta.mov, chk = $("goes-ahora");
@@ -115,21 +146,28 @@
     if (!S.capa) {
       if (!m.getPane("goesPane")) { m.createPane("goesPane").style.zIndex = 240; m.getPane("goesPane").style.pointerEvents = "none"; }
       // imagen_suave.js: cada fila en su latitud y, en el Vigía 360, bordes redondeados al acercar el zoom (misma intensidad)
-      S.capa = L.imagenSuave ? L.imagenSuave(url, b, { pane: "goesPane", opacity: S.opac, escala: deVigia() ? S.meta.leyenda : null, pinta: S.banda === "lluvia" ? L.imagenSuave.lluvia.pinta : null }).addTo(m)
+      S.capa = L.imagenSuave ? L.imagenSuave(url, b, { pane: "goesPane", opacity: S.hd ? 1 : S.opac, escala: deVigia() ? S.meta.leyenda : null, pinta: S.banda === "lluvia" ? L.imagenSuave.lluvia.pinta : null }).addTo(m)
         : L.imageOverlay(url, b, { pane: "goesPane", opacity: S.opac, interactive: false }).addTo(m);
+      if (S.hd) conRespaldo(S.capa);
     } else { S.capa.setBounds(L.latLngBounds(b)); S.capa.setUrl(url); }
+    detalleNoa(m, c); opacidad();
     $("goes-sl").value = i; $("goes-hora").textContent = corrido >= 1 ? hora(c.epoch + corrido * 60) + "*" : hora(c.epoch);
     var min = Math.round((Date.now() / 1000 - c.epoch) / 60);
     mensaje(i === S.cuadros.length - 1 && min > 45 ? "El último cuadro tiene " + min + " min de antigüedad." :
       corrido >= 1 ? "* Imagen de las " + hora(c.epoch) + " corrida " + Math.round(corrido) + " min según el movimiento de las tormentas (" +
         Math.round(Math.hypot(mv.este_kmh || 0, mv.norte_kmh || 0)) + " km/h)." : "");
   }
-  function precargar() { S.cuadros.forEach(function (c) { if (!S.cache[c.url]) { S.cache[c.url] = 1; if (L.imagenSuave) L.imagenSuave.precargar(BACK + c.url); else new Image().src = BACK + c.url; } }); }
+  function precargar(todo) {
+    if (S.hd && !todo) return;                     // el nítido se baja completo recién al animar
+    S.cuadros.concat(S.hd ? S.cuadros.map(function (c) { return S.hd[c.epoch]; }).filter(Boolean) : []).forEach(function (c) { if (!S.cache[c.url]) { S.cache[c.url] = 1; if (L.imagenSuave) L.imagenSuave.precargar(base() + c.url); else new Image().src = BACK + c.url; } }); }
 
   async function cargar(banda, conservar) {
     try {
-      var r = await fetch(BACK + "/api/goes/" + (banda === "lluvia" ? "radar" : banda) + "/lista"); var j = await r.json();
+      var j, v = banda === "vis" ? await listaVisible() : null;
+      if (v) j = v.j; else { var r = await fetch(BACK + "/api/goes/" + (banda === "lluvia" ? "radar" : banda) + "/lista"); j = await r.json(); }
       if (S.banda !== banda) return;
+      var hd = (v && v.noa) || null; if (!!hd !== !!S.hd) quitarCapa();
+      S.hd = hd;
       S.cuadros = j.cuadros || []; S.meta = j.meta || {};
       if (!S.cuadros.length || !S.meta.bounds) {
         quitarCapa(); $("goes-ctl").style.display = "none";
@@ -148,12 +186,12 @@
   }
   function elegir(b) {
     detener(); if (S.refresco) { clearInterval(S.refresco); S.refresco = null; }
-    S.banda = b; botones(); quitarCapa(); mensaje(""); $("goes-ctl").style.display = "none"; escalaMapa();
+    S.banda = b; botones(); quitarCapa(); S.hd = null; opacidad(); mensaje(""); $("goes-ctl").style.display = "none"; escalaMapa();
     try { window.MP_GOES_BANDA = b; window.dispatchEvent(new CustomEvent("mp-goes", { detail: { banda: b } })); } catch (e) {}
     $("goes-desc").textContent = b ? DESC[b] : "Imagen del satélite debajo del radar. Elegí una banda.";
     if (!b) return;
     mensaje("Cargando…"); cargar(b, false);
-    S.refresco = setInterval(function () { if (S.banda && !S.play) cargar(S.banda, false); }, 5 * 60000);
+    S.refresco = setInterval(function () { if (S.banda && !S.play) cargar(S.banda, false); }, 60000);          // cada minuto: el cuadro nuevo aparece apenas llega
   }
 
   function iniciar() {
@@ -164,11 +202,11 @@
     botones(); $("goes-desc").textContent = "Imagen del satélite debajo del radar. Elegí una banda.";
     $("goes-sl").oninput = function () { detener(); mostrar(+this.value); };
     $("goes-ahora").onchange = function () { mostrar(S.i); };
-    $("goes-op").oninput = function () { S.opac = this.value / 100; if (S.capa) S.capa.setOpacity(S.opac); };
+    $("goes-op").oninput = function () { S.opac = this.value / 100; opacidad(); };
     $("goes-play").onclick = function () {
       if (S.play) { detener(); return; }
       if (S.cuadros.length < 2) return;
-      S.play = true; this.textContent = "❚❚";
+      S.play = true; this.textContent = "❚❚"; precargar(true);
       S.timer = setInterval(function () { var n = S.i + 1; if (n >= S.cuadros.length) n = 0; mostrar(n); }, 500);
     };
     return true;
