@@ -287,6 +287,7 @@
             <div id="status-box" class="text-xs text-center text-emerald-300 bg-emerald-950/80 border border-emerald-500/30 py-2 px-3 rounded-xl shadow-lg backdrop-blur-md">
                 <i class="fa-solid fa-hand-pointer animate-bounce mr-1"></i> Selecciona un punto en el mapa
             </div>
+            <div id="nota-coord" style="display:none;font-size:9px;line-height:1;text-align:right;color:#94a3b8;opacity:.5;margin-top:4px;padding-right:4px">coordenadas corregidas</div>
 
             <div id="panel-datos" class="scroll-mt-40 glass-panel p-5 rounded-3xl relative overflow-hidden flex items-center justify-between border-l-4 border-l-sky-400">
                 <div>
@@ -639,7 +640,7 @@
                 { val: "IANTIL2|-25.71|-64.39|Antillas|WU", txt: "Antillas" },
                 { val: "ICERRI11|-25.11|-65.42|Calvimonte|WU", txt: "Calvimonte" },
                 { val: "ISALTA51|-24.80|-65.47|La Cienaga|WU", txt: "La Cienaga" },
-                { val: "ISALTA48|-24.78|-65.46|Divino Niño (capital)|WU", txt: "Divino Niño (Capital)" },
+                { val: "ISALTA48|-25.9251|-65.9635|Animaná|WU", txt: "Animaná" },
                 { val: "ISALTA30|-24.78|-65.42|Central Norte|WU", txt: "Central Norte" },
                 { val: "ISALTA31|-24.73|-65.42|Barrio El Parque|WU", txt: "Barrio El Parque" },
                 { val: "ISALTA14|-24.735|-65.396|San José (UCASAL)|WU", txt: "San José (UCASAL Matteo)" },
@@ -999,8 +1000,15 @@
             cargarDatosActuales(data[0], data[4] || 'WU', data[3]);
         }
 
+        const COORD_CORREGIDAS = new Set(['ISALTA48']);   // Animaná: en WU figura en Salta capital
+        // Nota discreta bajo el estado; panel_live.js también la llama para las demás fuentes, así se oculta al cambiar de estación
+        function marcarCoordCorregida(id) {
+            const n = document.getElementById('nota-coord');
+            if (n) n.style.display = COORD_CORREGIDAS.has(String(id).toUpperCase()) ? 'block' : 'none';
+        }
         async function cargarDatosActuales(stationId, fuente, nombreEstacion) {
             const statusBox = document.getElementById('status-box');
+            marcarCoordCorregida(stationId);
             statusBox.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-1"></i> Sincronizando...';
             try {
                 if (fuente === 'SNIH') {
@@ -2331,7 +2339,7 @@
     <script src="inta_red.js?v=2"></script>
     <script src="rayos_live.js?v=4"></script>
     <script src="ranking_lluvia.js?v=5"></script>
-    <script src="panel_live.js?v=4" defer></script>
+    <script src="panel_live.js?v=5" defer></script>
     <script src="panel_menu.js?v=21"></script>
     <script src="riego_live.js?v=3" defer></script>
     <script src="pronostico_live.js?v=2" defer></script>

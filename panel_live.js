@@ -198,7 +198,7 @@
 
   var camb = window.cambiarProvincia, carg = window.cargarDatosActuales;
   if (typeof camb === "function") window.cambiarProvincia = function (p) { S.prov = provDe(p); S.est = null; S.serie = null; pintarGrafico(); cargarExt(); var r = camb.apply(this, arguments); aplicarRedes(); setTimeout(aplicarRedes, 800); setTimeout(aplicarRedes, 2500); return r; };
-  if (typeof carg === "function") window.cargarDatosActuales = function (id, fuente, nombre) { try { cargarSerie(String(id), nombre || String(id)); } catch (e) {} return carg.apply(this, arguments); };
+  if (typeof carg === "function") window.cargarDatosActuales = function (id, fuente, nombre) { try { marcarCoordCorregida(id); } catch (e) {} try { cargarSerie(String(id), nombre || String(id)); } catch (e) {} return carg.apply(this, arguments); };
 
   var n = 0, iv = setInterval(function () { n++; if (montar() || n > 40) clearInterval(iv); }, 500);
   setInterval(function () { if ($("mpResumen")) cargarExt(); }, 5 * 60 * 1000);
