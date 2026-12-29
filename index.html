@@ -574,7 +574,7 @@
                 </div>
             </div>
             <p class="text-[9px] leading-snug text-slate-500 mt-3 px-1">
-                Fuentes: Radar NOA, estimación propia con el satélite GOES-19 (NOAA); radares del SINARAME (SMN y Subsecretaría de Recursos Hídricos), en parte vía MapaSMN (versión experimental).<br>
+                Fuentes: Radar NOA, estimación propia con el satélite GOES-19 (NOAA); radares del SINARAME (SMN y Subsecretaría de Recursos Hídricos), desde el visor oficial de Recursos Hídricos.<br>
                 Información orientativa: requiere interpretación técnica.
             </p>
         </div>
@@ -945,10 +945,10 @@
                 if (!chip || !txt) return;
                 const act = Object.keys(NOM).filter(c => { const e = document.getElementById('chk-' + c); return e && e.checked; });
                 if (!act.length || VIGIA.encendido()) { const v = VIGIA.texto(); chip.className = 'rad-chip ' + (v ? (VIGIA.sano() || VIGIA.cargando() ? 'rad-chip-ok' : 'rad-chip-atraso') : 'rad-chip-off'); txt.textContent = v || 'Sin radar activo'; return; }
-                const RESP = { r1: 'Respaldo N.º 1', r2: 'Respaldo N.º 2', busca: 'buscando respaldo…', sin: 'sin imagen nueva' };
+                const RESP = { r1: 'SINARAME', r2: 'estimación por satélite', busca: 'buscando imagen…', sin: 'sin imagen nueva' };
                 const resp = c => { try { return RESP[estadoDeRadar(c)] || ''; } catch (e) { return ''; } };
                 const partes = act.map(c => NOM[c] + ' ' + (resp(c) || ((document.getElementById('rad-estado-' + c) || {}).textContent || '').trim()));
-                const atraso = act.some(c => resp(c) || /atras|sin |error|fuera|inactiv/i.test(((document.getElementById('rad-estado-' + c) || {}).textContent || '')));
+                const atraso = act.some(c => resp(c) ? resp(c) !== RESP.r1 : /atras|sin |error|fuera|inactiv/i.test(((document.getElementById('rad-estado-' + c) || {}).textContent || '')));
                 chip.className = 'rad-chip ' + (atraso ? 'rad-chip-atraso' : 'rad-chip-ok');
                 txt.textContent = (atraso ? '' : 'EN VIVO · ') + partes.join(' · ');
             }
@@ -1441,8 +1441,8 @@
         const RADAR_PROXY = 'https://metricmoisture-backend.onrender.com/api/radar';
         const RADAR_SMN = 'https://metricmoisture-backend.onrender.com/api/radar_smn';   // respaldo: imagen oficial del SMN cuando WebMet no responde
         const RADAR_REFRESCO_MS = 60 * 1000;       // cada 1 min se busca una imagen nueva (antes 5 min: la animación quedaba muy atrás de WebMet)
-        // Mezcla temporal: la imagen de MapaSMN (Neon) manda durante 15 min desde que LLEGA; después entra el respaldo (SINARAME)
-        // hasta que llegue otra. Nunca se muestra una con más de 40 min desde la hora del radar.
+        // Fuente principal: SINARAME (visor oficial). MapaSMN se sacó el 29/12/2026: repetía en bucle imágenes sin tormentas.
+        // Si en Neon hubiera una imagen propia reciente, manda 15 min desde que LLEGA. Nunca se muestra una con más de 40 min desde la hora del radar.
         const RADAR_CAIDA_MIN = 15, RADAR_OBS_MAX_MIN = 40;
         const edadMin = iso => (Date.now() - new Date(iso).getTime()) / 60000;
         function radarVencido(reg) {
@@ -1817,7 +1817,7 @@
             Object.keys(REEMP).forEach(c => { if (extra || !RADARES[c].activo || !radarCaido(c)) quitarReemplazo(c); });
             caidos.forEach(c => { pedirReemplazo(c); ocultarSimple(c, true); });      // la imagen vieja no se muestra como si fuera actual
             caidos.forEach(c => {
-                if (reemplazado(c)) { if (SIN_RADAR[c]) { delete SIN_RADAR[c]; } }
+                if (reemplazado(c)) { const o = describirObservacion(REEMP[c].info.hora); estadoRadar(c, o.texto, o.nivel); if (SIN_RADAR[c]) { delete SIN_RADAR[c]; } }
                 else if (REEMP[c] && REEMP[c].sinImagen) marcarSinRadar(c);           // sin respaldo 1: su zona pasa al satélite
             });
             capaSatelital();
@@ -1834,10 +1834,10 @@
                 const nom = RADAR_NOMBRE[c] || c, g = RADARES[c].registro, i = REEMP[c] && REEMP[c].info;
                 const ult = g ? ` Última imagen recibida: ${hh(g.observation_time)}.` : '';
                 const e = est[c];
-                const [t, d] = e === 'op' ? [`Radar · ${hh(g.observation_time)}`, `${nom}: imagen de las ${hh(g.observation_time)}, vía MapaSMN (versión experimental del SMN).`]
-                    : e === 'r1' ? [`Respaldo N.º 1 · ${hh(i.hora)}`, `${nom}: imagen del radar desde el visor oficial del SINARAME (solo reflectividad), de las ${hh(i.hora)}. Llega con 20 a 30 min de demora.${ult}`]
-                    : e === 'r2' ? [`Respaldo N.º 2 · ${hh(SAT.info.hora)}`, `${nom}: ${textoSatelital().trim()}${ult}`]
-                    : e === 'busca' ? ['Buscando respaldo…', '']
+                const [t, d] = e === 'op' ? [`Radar · ${hh(g.observation_time)}`, `${nom}: imagen de las ${hh(g.observation_time)}.`]
+                    : e === 'r1' ? [`Radar SINARAME · ${hh(i.hora)}`, `${nom}: imagen del radar desde el visor oficial del SINARAME (solo reflectividad), de las ${hh(i.hora)}. Llega con 15 a 30 min de demora.`]
+                    : e === 'r2' ? [`Estimación por satélite · ${hh(SAT.info.hora)}`, `${nom}: ${textoSatelital().trim()}${ult}`]
+                    : e === 'busca' ? ['Buscando imagen…', '']
                     : nada && RESPALDO.activo && RESPALDO.meta ? [`Imagen del SMN · ${hh(RESPALDO.meta.hora_epoch * 1000)}`, `${nom}: imagen oficial del SMN, ya procesada.${ult}`]
                     : extra ? ['Sin imagen de este producto', `${nom}: ${CAMPOS_RADAR[RADAR_CAMPO].leyenda} no está disponible ahora.${ult}`]
                     : ['Sin imagen nueva', `${nom}: no responde ninguna fuente.${ult}`];
@@ -1848,7 +1848,7 @@
                 textos.splice(0, textos.length, { e: 'op', t: 'Respaldo: radares en vivo', d: 'El Radar NOA está atrasado: se muestran las imágenes de los radares de Termas, Las Lajitas y Patquía.' });
             else if (VIGIA.encendido() && ver.length > 1 && ver.some(c => est[c] === 'r1')) {
                 const h = Math.max(...ver.filter(c => est[c] === 'r1').map(c => +new Date(REEMP[c].info.hora)));
-                textos.splice(0, textos.length, { e: 'r1', t: `Respaldo SINARAME · ${hh(h)}`, d: textos.map(x => x.d || x.t).join(' ') });
+                textos.splice(0, textos.length, { e: 'r1', t: `Radares SINARAME · ${hh(h)}`, d: textos.map(x => x.d || x.t).join(' ') });
             }
             const hayAnim = ver.some(c => est[c] === 'r1');
             const firma = JSON.stringify([textos, hayAnim]);
