@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script src="api_cdn.js?v=1"></script>
+<script src="api_cdn.js?v=2"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Radar 3D · MetricPoint</title>
@@ -446,7 +446,7 @@ async function pedirUltimo(code, campo) {
   const qs = `radar_code=${code}&product_key=${campo}&vol_nr=01&vol_nr=02&strategy=0315`;
   const ms = d => d ? new Date(d.observation_time).getTime() : 0;
   // Las dos fuentes a la vez y se usa la imagen más nueva: la consulta directa (con filtro de estrategia/volumen) se pierde barridos.
-  const pDirecto = esDbz(campo) ? fetch(`${RADAR_WEBMET}/api/v1/cogs/latest?${qs}`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(() => null) : Promise.resolve(null);
+  const pDirecto = esDbz(campo) && !window.MP_WEBMET_PAUSADO ? fetch(`${RADAR_WEBMET}/api/v1/cogs/latest?${qs}`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(() => null) : Promise.resolve(null);
   const pProxy = fetch(`${RADAR_PROXY}/${code}/latest?campo=${campo}`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(() => null);
   const [directo, prox] = await Promise.all([pDirecto, pProxy]);
   const reg = ms(prox) > ms(directo) ? prox : directo;
@@ -459,7 +459,7 @@ async function cargarTeselasRadar(reg, rg, trabajo) {
   const cnv = document.createElement('canvas'); cnv.width = rg.W; cnv.height = rg.H;
   const ctx = cnv.getContext('2d');
   const bb = reg.bbox, z = rg.z;
-  const tpl = reg.tile_url.startsWith('http') ? reg.tile_url : RADAR_WEBMET + reg.tile_url;
+  const tpl = window.MP_WEBMET_PAUSADO ? `${RADAR_PROXY}/tile/${reg.id}/{z}/{x}/{y}.png` : reg.tile_url.startsWith('http') ? reg.tile_url : RADAR_WEBMET + reg.tile_url;
   const tareas = [];
   for (let j = 0; j < rg.ny; j++) for (let i = 0; i < rg.nx; i++) {
     const x = rg.tx0 + i, y = rg.ty0 + j;

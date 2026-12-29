@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script src="api_cdn.js?v=1"></script>
+<script src="api_cdn.js?v=2"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nowcasting · MetricPoint</title>
@@ -84,13 +84,10 @@
   var V = [];
   var RAD = { RMA11: 'Termas', RMA20: 'Las Lajitas', RMA15: 'Patquía' };
   var CAMPOS = { COLMAX: 'Máx. columna', DBZH: 'Z 0,5°', ZDR: 'ZDR', KDP: 'KDP', VRAD: 'Velocidad radial', RHOHV: 'RHOHV' };
-  Object.keys(RAD).forEach(function (r) {
-    Object.keys(CAMPOS).forEach(function (c) {
-      V.push({ g: 'Radar ' + RAD[r], id: 'r-' + r + '-' + c, t: RAD[r] + ' · ' + CAMPOS[c], url: 'index.html?embed=1&vista=radar&radar=' + r + '&campo=' + c });
-    });
-    V.push({ g: 'Radar ' + RAD[r], id: 'r-' + r + '-COLMAX-ir', t: RAD[r] + ' · Máx. columna + infrarrojo', url: 'index.html?embed=1&vista=radar&radar=' + r + '&campo=COLMAX&goes=ir' });
-  });
-  [['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor de agua'], ['tope', 'Tope nuboso'], ['radar', 'Vigía 360']].forEach(function (b) {
+  // Radar NOA: un solo radar para toda la región, con el SINARAME como respaldo (reemplaza a Termas, Las Lajitas y Patquía por separado)
+  V.push({ g: 'Radar NOA', id: 'r-NOA', t: 'Radar NOA', url: 'index.html?embed=1&vista=radar&radar=NOA' });
+  V.push({ g: 'Radar NOA', id: 'r-NOA-ir', t: 'Radar NOA + infrarrojo', url: 'index.html?embed=1&vista=radar&radar=NOA&goes=ir' });
+  [['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor de agua'], ['tope', 'Tope nuboso']].forEach(function (b) {
     V.push({ g: 'Satélite GOES-19', id: 's-' + b[0], t: 'Satélite · ' + b[1], url: 'index.html?embed=1&vista=radar&radar=no&goes=' + b[0] });
   });
   [['tucuman', 'Tucumán'], ['salta', 'Salta'], ['catamarca', 'Catamarca'], ['jujuy', 'Jujuy']].forEach(function (p) {
@@ -103,7 +100,8 @@
     V.push({ g: 'Radar 3D', id: '3d-' + r, t: '3D · ' + RAD[r], url: 'radar3d.html?radar=' + r });
   });
   var POR_ID = {}; V.forEach(function (v) { POR_ID[v.id] = v; });
-  var DEFECTO = ['r-RMA11-COLMAX', 'r-RMA11-VRAD', 's-ir', 't-tucuman'];
+  var DEFECTO = ['r-NOA', 's-ir', 't-tucuman', 'c-tucuman'];
+  function idActual(id) { return /^r-RMA/.test(id || '') ? (/-ir$/.test(id) ? 'r-NOA-ir' : 'r-NOA') : id === 's-radar' ? 'r-NOA' : id; }      // monitores guardados con los nombres viejos
 
   function opciones(sel) {
     var html = '', grupo = null;
@@ -122,6 +120,7 @@
     var guard = []; try { guard = JSON.parse(ls.get('mp_nowcasting') || '[]'); } catch (e) { }
     var g = $('grilla'); g.innerHTML = '';
     for (var i = 0; i < 4; i++) {
+      if (idActual(guard[i]) !== guard[i]) { guard[i] = idActual(guard[i]); delete OPC[i]; }
       var id = POR_ID[guard[i]] ? guard[i] : DEFECTO[i];
       var m = document.createElement('div');
       m.className = 'mon'; m.dataset.i = i; m.dataset.v = id;
@@ -199,20 +198,16 @@
     var h = '<h4>Vista</h4><select data-k="vista">' + opciones(m.dataset.v) + '</select>';
     if (e && e.vista === 'radar') {
       h += '<h4>En el mapa</h4><div class="chips"><button data-t="alertas" class="' + (e.alertas ? 'on' : '') + '" title="Localidades que podría alcanzar la tormenta en los próximos 60 min">📍 Alertas</button>' +
-        (v.id.indexOf('s-') !== 0 ? '<button data-t="limpio" class="' + (e.limpio ? 'on' : '') + '" title="Borra los ecos falsos. Vale para todos los monitores y para el módulo Radar">Limpiar ruido</button>' : '') + '</div>';
+        (false ? '<button data-t="limpio" class="' + (e.limpio ? 'on' : '') + '" title="Borra los ecos falsos. Vale para todos los monitores y para el módulo Radar">Limpiar ruido</button>' : '') + '</div>';
       if (e.radares && v.id.indexOf('s-') !== 0) {
-        h += '<h4>Producto del radar</h4>' + chips('campo', Object.keys(CAMPOS_TXT).map(function (k) { return [k, CAMPOS_TXT[k]]; }), e.campo);
-        h += '<h4>Radares encendidos</h4><div class="chips">' + Object.keys(RAD).map(function (c) { return '<button data-radar="' + c + '" class="' + (e.radares[c] ? 'on' : '') + '">' + RAD[c] + '</button>'; }).join('') + '</div>';
-        h += '<div class="fila">Opacidad<input type="range" min="20" max="100" data-k="op" value="' + e.opacidad + '"><span class="val">' + e.opacidad + '%</span></div>';
-        h += '<h4>Animación y seguimiento</h4><div class="chips">' +
-          '<button data-t="anim" class="' + (e.anim ? 'on' : '') + '">▶ Animar últimas 6</button>' +
+        h += '<h4>Seguimiento</h4><div class="chips">' +
           '<button data-t="segR" class="' + (e.seguirRadar ? 'on' : '') + '">Seguir celdas radar</button>' +
           '<button data-t="segS" class="' + (e.seguirSat ? 'on' : '') + '">Seguir celdas satélite</button>' +
           '<button data-t="ley" class="' + (e.leyenda ? 'on' : '') + '">Escala</button></div>';
         h += '<h4>Centrar en</h4><div class="chips">' + Object.keys(RAD).map(function (c) { return '<button data-centro="' + c + '">' + RAD[c] + '</button>'; }).join('') + '</div>';
       }
-      h += '<h4>Satélite GOES-19 superpuesto</h4>' + chips('goes', [['', 'Apagado'], ['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor'], ['tope', 'Tope'], ['radar', 'Vigía 360']], e.goes);
-      if (e.goes) h += '<div class="fila">Opacidad satélite<input type="range" min="20" max="100" data-k="gop" value="' + e.goesOp + '"><span class="val">' + e.goesOp + '%</span></div>';
+      h += '<h4>Satélite GOES-19 superpuesto</h4>' + chips('goes', [['', 'Apagado'], ['ir', 'Infrarrojo'], ['vis', 'Visible'], ['va', 'Vapor'], ['tope', 'Tope']], e.goes);
+      if (e.goes || v.id.indexOf('r-') === 0) h += '<div class="fila">Opacidad<input type="range" min="20" max="100" data-k="gop" value="' + e.goesOp + '"><span class="val">' + e.goesOp + '%</span></div>';
     }
     if (e) h += '<h4>Fondo</h4>' + chips('fondo', [['oscuro', 'Oscuro'], ['calles', 'Calles'], ['satelite', 'Satélite']], e.fondo);
     h += '<div class="fila" style="margin-top:10px"><span>Zoom</span><div class="chips"><button data-z="1">＋</button><button data-z="-1">－</button></div></div>';

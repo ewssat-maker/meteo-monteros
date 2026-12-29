@@ -4,6 +4,18 @@
  * se repite solo contra el servidor original: nunca queda peor que sin escudo. Vacío = apagado.
  * Se carga antes que cualquier otro script de la página.
  */
+/* Consultas a WebMet en pausa (28/12/2026, pedido del administrador): WebMet ahora exige iniciar sesión y rechaza los pedidos
+ * automáticos, así que ninguna página le pide nada. Para reactivarlas cuando el observatorio lo autorice: false. */
+window.MP_WEBMET_PAUSADO = true;
+(function () {
+  if (!window.fetch) return;
+  var original = window.fetch.bind(window);
+  window.fetch = function (entrada, opciones) {
+    var url = typeof entrada === 'string' ? entrada : (entrada && (entrada.url || entrada.href)) || '';
+    if (window.MP_WEBMET_PAUSADO && url.indexOf('https://webmet.ohmc.ar/') === 0) return Promise.reject(new Error('consultas a WebMet en pausa'));
+    return original(entrada, opciones);
+  };
+})();
 (function () {
   'use strict';
   var CDN = 'https://metricpoint-api.clivanta.workers.dev';   // Worker de Cloudflare (cloudflare/worker_api.js del backend)

@@ -205,7 +205,7 @@
       try { var h2c = await cargarH2C(); leyCv = await h2c(leyenda, { backgroundColor: '#0b1220', scale: esc_, logging: false }); } catch (e) { }
     }
     var leyH = leyCv ? leyCv.height / esc_ : 0;
-    var fuenteTxt = 'Fuentes: SMN/SINARAME (WebMet-OHMC, visor SSRH), NOAA GOES-19. Orientativo, no reemplaza avisos oficiales.';
+    var fuenteTxt = 'Fuentes: Radar NOA, estimación propia con NOAA GOES-19; SINARAME (visor SSRH). Orientativo, no reemplaza avisos oficiales.';
     var medir = document.createElement('canvas').getContext('2d'); medir.font = '500 10px Inter,system-ui,sans-serif';
     var renglones = [], act = '';
     fuenteTxt.split(' ').forEach(function (p) { var t = act ? act + ' ' + p : p; if (medir.measureText(t).width > W - 2 * pad && act) { renglones.push(act); act = p; } else act = t; });

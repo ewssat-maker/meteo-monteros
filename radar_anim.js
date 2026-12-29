@@ -38,7 +38,7 @@
     const r = grados * Math.PI / 180;
     return [p[0] + km * Math.cos(r) / 111.32, p[1] + km * Math.sin(r) / (111.32 * Math.cos(p[0] * Math.PI / 180))];
   }
-  const NOMBRES = { RMA11: 'Termas de Río Hondo', RMA20: 'Las Lajitas', RMA15: 'Patquía', SATR: 'Radar satelital' };
+  const NOMBRES = { RMA11: 'Termas de Río Hondo', RMA20: 'Las Lajitas', RMA15: 'Patquía', SATR: 'Radar NOA' };
   const nom = code => NOMBRES[String(code).toUpperCase()] || code;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -82,7 +82,7 @@
     const activos = () => (cfg.activos() || []).filter(c => E.hist[c] && E.hist[c].obs.length);
     const obsActual = code => { const o = E.hist[code] && E.hist[code].obs; return o && o.length ? o[Math.max(0, o.length - 1 - E.back)] : null; };
     const maxBack = () => Math.max(0, ...activos().map(c => E.hist[c].obs.length - 1));
-    const absUrl = u => (u.startsWith('http') ? u : cfg.webmet + u);
+    const absUrl = (u, id) => (window.MP_WEBMET_PAUSADO && id ? `${cfg.backend}/tile/${id}/{z}/{x}/{y}.png` : u.startsWith('http') ? u : cfg.webmet + u);
     const urlProxy = (id, z, x, y) => `${cfg.backend}/tile/${id}/${z}/${x}/${y}.png`;
 
     async function json(url) {
@@ -128,7 +128,7 @@
       const W = nx * 256, H = ny * 256, dbz = new Float32Array(W * H).fill(NaN);
       const cv = document.createElement('canvas'); cv.width = cv.height = 256;
       const ctx = cv.getContext('2d', { willReadFrequently: true });
-      const plantilla = absUrl(o.tile_url);
+      const plantilla = absUrl(o.tile_url, o.id);
       const pedidos = [];
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++)
         pedidos.push(cargarImg(plantilla.replace('{z}', SEG_Z).replace('{x}', x0 + i).replace('{y}', y0 + j)).then(im => [i, j, im]));
@@ -200,9 +200,9 @@
           bounds: L.latLngBounds([bb.min_lat, bb.min_lon], [bb.max_lat, bb.max_lon]) };
         const campo = h.campo || (cfg.campo && cfg.campo());
         const limpia = (campo === 'COLMAX' || campo === 'DBZH') && L.tileLayer.limpia && window.MPRadarLimpio && MPRadarLimpio.activo();
-        const capa = limpia ? L.tileLayer.limpia(absUrl(o.tile_url), opc, (z, x, y) => urlProxy(o.id, z, x, y))
-          : (window.MPRadarLimpio && MPRadarLimpio.conMascara && MPRadarLimpio.conMascara(campo)) ? L.tileLayer.limpiaMascara(absUrl(o.tile_url), opc, (z, x, y) => urlProxy(o.id, z, x, y), MPRadarLimpio.mascara(code, o.observation_time, cfg.backend, cfg.webmet))
-          : L.tileLayer(absUrl(o.tile_url), opc);
+        const capa = limpia ? L.tileLayer.limpia(absUrl(o.tile_url, o.id), opc, (z, x, y) => urlProxy(o.id, z, x, y))
+          : (window.MPRadarLimpio && MPRadarLimpio.conMascara && MPRadarLimpio.conMascara(campo)) ? L.tileLayer.limpiaMascara(absUrl(o.tile_url, o.id), opc, (z, x, y) => urlProxy(o.id, z, x, y), MPRadarLimpio.mascara(code, o.observation_time, cfg.backend, cfg.webmet))
+          : L.tileLayer(absUrl(o.tile_url, o.id), opc);
         // si WebMet ya no entrega una imagen vieja, se pide a través del servidor propio
         capa.on('tileerror', e => {
           if (e.tile && !e.tile.dataset.fb) { e.tile.dataset.fb = '1'; e.tile.src = urlProxy(o.id, e.coords.z, e.coords.x, e.coords.y); }
@@ -467,7 +467,8 @@
       if (!E.playing) { E.back = Math.min(E.back, n); }
       ui.slider.value = n - E.back;
       const h0 = activos()[0];
-      if (!h0) ui.estado.textContent = lista.length ? 'Cargando imágenes…' : 'Encendé un radar para ver la animación.';
+      ui.slider.parentNode.style.display = ui.estado.style.display = lista.length ? '' : 'none';   // sin radares sueltos no hay nada que animar acá
+      if (!h0) ui.estado.textContent = lista.length ? 'Cargando imágenes…' : 'La animación del Radar NOA está abajo, en Satélite GOES-19.';
       else if (n < 1) ui.estado.textContent = 'El servidor recién empieza a guardar imágenes: la animación estará lista en unos minutos.';
       else if (E.hist[h0].obs.length < 6) ui.estado.textContent = `Hay ${E.hist[h0].obs.length} de 6 imágenes guardadas (se suma una apenas WebMet la publica).`;
       mostrar();

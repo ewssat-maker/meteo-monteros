@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script src="api_cdn.js?v=1"></script>
+<script src="api_cdn.js?v=2"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>MetricPoint - live</title>
@@ -439,7 +439,7 @@
                 </button>
                 <div class="rad-titulo hidden sm:flex flex-col leading-tight ml-1">
                     <span>RADAR · NOA</span>
-                    <small>SMN / SINARAME · vía WebMet (OHMC)</small>
+                    <small>Estimación GOES-19 · respaldo SINARAME</small>
                 </div>
                 <span class="flex-1"></span>
                 <span id="rad-live" class="rad-chip rad-chip-off" role="status"><span class="rad-dot"></span><span id="rad-live-txt">Sin radar activo</span></span>
@@ -460,6 +460,16 @@
                         <i class="fa-solid fa-chevron-down text-sky-400 text-[10px] transition-transform group-open:rotate-180"></i>
                     </summary>
                     <div class="px-3 pb-2 pt-2 flex flex-col gap-2 border-t border-slate-700/50">
+                        <!-- Radar NOA = Vigía 360 (se enciende solo al abrir el módulo), con los radares del SINARAME como respaldo -->
+                        <div class="flex justify-between items-center">
+                            <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer" title="Estimación propia con el satélite GOES-19 para todo el NOA. Si se atrasa, entran los radares del SINARAME.">
+                                <input type="checkbox" id="chk-vigia" onchange="VIGIA.manual(this.checked)" class="accent-sky-500 w-4 h-4">
+                                <span class="font-bold">Radar NOA</span>
+                            </label>
+                            <span id="vigia-estado" class="text-[9px] font-mono text-slate-400">Inactivo</span>
+                        </div>
+                        <!-- Radares del SINARAME: no se eligen; los enciende solo el respaldo del Radar NOA -->
+                        <div class="hidden" aria-hidden="true">
                         <div class="flex justify-between items-center">
                             <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
                                 <input type="checkbox" id="chk-RMA11" onchange="toggleRadar('RMA11', this.checked, true)" class="accent-sky-500 w-4 h-4">
@@ -481,6 +491,7 @@
                             </label>
                             <span id="rad-estado-RMA15" class="text-[9px] font-mono text-slate-400">Inactivo</span>
                         </div>
+                        </div>
                     </div>
                 </details>
                 <script>
@@ -489,17 +500,21 @@
                         function resumen() {
                             var on = Object.keys(N).filter(function (c) { var e = document.getElementById('chk-' + c); return e && e.checked; });
                             var t = document.getElementById('rad-resumen'); if (!t) return;
+                            var v = document.getElementById('chk-vigia');
+                            t.textContent = v && v.checked ? 'Radar NOA' : 'Apagado'; return;
                             t.textContent = !on.length ? 'Ninguno activo' : (on.length === 1 ? N[on[0]] : on.length + ' activos: ' + on.map(function (c) { return N[c]; }).join(', '));
                         }
                         Object.keys(N).forEach(function (c) { var e = document.getElementById('chk-' + c); if (e) e.addEventListener('change', function () {
                             resumen();
                             if (e.checked) { var d = document.getElementById('rad-lista'); if (d) d.open = false; }      // al elegir un radar la lista se cierra sola
                         }); });
+                        window.radResumen = resumen;
                         resumen();
                     })();
                 </script>
                 <!-- Orden: radares · vista del radar · animación · satélite GOES-19 (lo inserta goes_live.js después de la animación) · advertencias · celdas por satélite -->
-                <div class="mt-1">
+                <!-- Vistas de cada radar (ZDR, KDP, Doppler…): solo existían en WebMet; ocultas mientras esté en pausa -->
+                <div class="mt-1 hidden">
                     <label for="sel-campo" class="text-[10px] text-slate-400 uppercase tracking-wider block mb-1.5">Vista del radar</label>
                     <select id="sel-campo" onchange="cambiarCampoRadar(this.value)" class="w-full bg-slate-900 text-slate-100 text-xs rounded-lg border border-sky-500/40 px-3 py-2 focus:outline-none focus:border-sky-400">
                         <option value="COLMAX" selected>Máx. columna</option>
@@ -511,17 +526,17 @@
                     </select>
                     <p id="radar-campo-desc" class="text-[10px] leading-snug text-slate-400 mt-1.5"></p>
                 </div>
-                <div class="mt-1 flex items-center gap-3">
+                <div class="mt-1 hidden items-center gap-3">
                     <i class="fa-solid fa-droplet-slash text-sky-500/50 text-[10px]"></i>
                     <input type="range" min="20" max="100" value="70" oninput="cambiarOpacidadRadar(this.value)" class="flex-1 accent-sky-500 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer">
                     <i class="fa-solid fa-droplet text-sky-500 text-[10px]"></i>
                 </div>
-                <label class="mt-1 flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none" title="Borra los ecos sueltos (ruido, insectos, falsos ecos) que no forman nubes. Solo en Máx. columna y Z 0,5°.">
+                <label class="mt-1 hidden items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none" title="Borra los ecos sueltos (ruido, insectos, falsos ecos) que no forman nubes. Solo en Máx. columna y Z 0,5°.">
                     <input id="chk-radar-limpio" type="checkbox" class="accent-sky-500" onchange="cambiarRadarLimpio(this.checked)">
                     Limpiar ruido (ecos sueltos)
                 </label>
                 <div class="mt-1 border-t border-slate-700/50 pt-2">
-                    <span class="text-[10px] text-slate-400 uppercase tracking-wider block mb-1"><i class="fa-solid fa-film mr-1"></i> Animación · últimas 6 imágenes</span>
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider block mb-1"><i class="fa-solid fa-film mr-1"></i> Seguimiento de tormentas</span>
                     <div id="radar-anim"></div>
                 </div>
                 <label class="mt-1 flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none" title="Pinta suave, en amarillo, naranja o rojo, la zona de las localidades a las que podría llegar una tormenta en los próximos 60 min, según su intensidad (umbrales de la OMM). Orientativo.">
@@ -551,7 +566,7 @@
                 <div id="rad-leyenda" class="hidden px-3 py-2.5">
                     <div class="flex items-baseline justify-between mb-1.5">
                         <span id="rad-leyenda-titulo" class="text-[10px] font-black tracking-widest text-sky-400 uppercase">Reflectividad · dBZ</span>
-                        <span class="text-[9px] text-slate-500">escala WebMet</span>
+                        <span class="text-[9px] text-slate-500">reflectividad</span>
                     </div>
                     <p id="rad-leyenda-nota" class="hidden text-[10px] leading-snug text-slate-300"></p>
                     <div id="rad-leyenda-barra" class="h-3 rounded-sm border border-slate-600"></div>
@@ -559,7 +574,7 @@
                 </div>
             </div>
             <p class="text-[9px] leading-snug text-slate-500 mt-3 px-1">
-                Fuente: SMN / SINARAME, vía WebMet (OHMC Córdoba).<br>
+                Fuentes: Radar NOA, estimación propia con el satélite GOES-19 (NOAA); radares del SINARAME (Subsecretaría de Recursos Hídricos).<br>
                 Información orientativa: requiere interpretación técnica.
             </p>
         </div>
@@ -606,13 +621,13 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="marca_agua.js?v=1"></script>
-    <script src="embed_vista.js?v=9"></script>
+    <script src="embed_vista.js?v=10"></script>
     <script src="avisos_localidades.js?v=3"></script>
-    <script src="radar_limpio.js?v=2"></script>
-    <script src="radar_anim.js?v=21"></script>
-    <script src="compartir_radar.js?v=6"></script>
+    <script src="radar_limpio.js?v=3"></script>
+    <script src="radar_anim.js?v=22"></script>
+    <script src="compartir_radar.js?v=7"></script>
     <script src="imagen_suave.js?v=4" defer></script>
-    <script src="goes_live.js?v=11" defer></script>
+    <script src="goes_live.js?v=12" defer></script>
     <script src="sat_celdas.js?v=8" defer></script>
     <script>
         // ==========================================
@@ -929,7 +944,7 @@
                 const chip = document.getElementById('rad-live'), txt = document.getElementById('rad-live-txt');
                 if (!chip || !txt) return;
                 const act = Object.keys(NOM).filter(c => { const e = document.getElementById('chk-' + c); return e && e.checked; });
-                if (!act.length) { chip.className = 'rad-chip rad-chip-off'; txt.textContent = 'Sin radar activo'; return; }
+                if (!act.length || VIGIA.encendido()) { const v = VIGIA.texto(); chip.className = 'rad-chip ' + (v ? (VIGIA.sano() || VIGIA.cargando() ? 'rad-chip-ok' : 'rad-chip-atraso') : 'rad-chip-off'); txt.textContent = v || 'Sin radar activo'; return; }
                 const RESP = { r1: 'Respaldo N.º 1', r2: 'Respaldo N.º 2', busca: 'buscando respaldo…', sin: 'sin imagen nueva' };
                 const resp = c => { try { return RESP[estadoDeRadar(c)] || ''; } catch (e) { return ''; } };
                 const partes = act.map(c => NOM[c] + ' ' + (resp(c) || ((document.getElementById('rad-estado-' + c) || {}).textContent || '').trim()));
@@ -1401,7 +1416,7 @@
                         try { mapCauces.fitBounds(bounds, {padding: [20, 20], maxZoom: caucesMarkers.length === 1 ? 10 : 8}); } catch(e){}
                     }
                 }
-                if(idVista === 'vista-radar' && mapRadar) { mapRadar.invalidateSize(); iniciarAvisosLocalidad(); refrescarRadares(); }
+                if(idVista === 'vista-radar' && mapRadar) { mapRadar.invalidateSize(); iniciarAvisosLocalidad(); VIGIA.abrir(); refrescarRadares(); }
             }, 300);
         }
 
@@ -1434,7 +1449,7 @@
         // Campos "abiertos" de WebMet medidos en dBZ.
         const CAMPOS_RADAR = {
             COLMAX: {
-                leyenda: 'Máx. de columna · dBZ',
+                leyenda: 'SINARAME · dBZ',
                 descripcion: 'Reflectividad máxima de toda la columna de aire (COLMAX).'
             },
             DBZH: {
@@ -1485,7 +1500,7 @@
             const ms = d => d ? new Date(d.observation_time).getTime() : 0;
             // Se pregunta a las dos fuentes a la vez y se usa la imagen MÁS NUEVA. La consulta directa filtra por estrategia y volumen y se
             // pierde la mitad de los barridos; el servidor propio prueba variantes más abiertas (y llega hasta 8 min antes).
-            const pDirecto = soloProxy ? Promise.resolve(null) : fetch(`${RADAR_WEBMET}/api/v1/cogs/latest?${qs}`)
+            const pDirecto = soloProxy || window.MP_WEBMET_PAUSADO ? Promise.resolve(null) : fetch(`${RADAR_WEBMET}/api/v1/cogs/latest?${qs}`)
                 .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
                 .catch(e => { console.warn(`Radar ${code}: consulta directa falló (${e.message}).`); return null; });
             const pProxy = fetch(`${RADAR_PROXY}/${code}/latest?campo=${campo}`)
@@ -1530,9 +1545,16 @@
             estadoRadar(code, obs.texto + oeste, obs.nivel);
             if (r.registro && r.registro.id === reg.id) return;   // misma imagen, nada que cambiar
 
+            // Imagen vencida: no se dibuja ni se bajan sus teselas; avisoExterno() pasa al respaldo del SINARAME
+            if (Date.now() - new Date(reg.observation_time).getTime() > RADAR_CAIDA_MIN * 60000) {
+                if (r.capa) { mapRadar.removeLayer(r.capa); r.capa = null; }
+                r.registro = reg;
+                return;
+            }
             const bb = reg.bbox;
             const bounds = L.latLngBounds([bb.min_lat, bb.min_lon], [bb.max_lat, bb.max_lon]);
-            const url = reg.tile_url.startsWith('http') ? reg.tile_url : RADAR_WEBMET + reg.tile_url;
+            const url = window.MP_WEBMET_PAUSADO ? `${RADAR_PROXY}/tile/${reg.id}/{z}/{x}/{y}.png`
+                : reg.tile_url.startsWith('http') ? reg.tile_url : RADAR_WEBMET + reg.tile_url;
 
             const opc = { pane: 'radarPane', bounds: bounds, opacity: r.oculto ? 0 : radarOpacidad, minZoom: 4, maxNativeZoom: RADAR_MAX_NATIVE_ZOOM, maxZoom: 18 };
             const nueva = (radarLimpioActivo(campo)
@@ -1745,7 +1767,7 @@
         function textoSatelital() {
             const d = SAT.info; if (!d) return '';
             const h = new Date(d.hora).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
-            if (d.vigia) return `Lluvia ESTIMADA por satélite (Vigía 360, GOES-19; imagen de las ${h}): ` +
+            if (d.vigia) return `Lluvia ESTIMADA por satélite (Radar NOA, GOES-19; imagen de las ${h}): ` +
                 `orientativa, menos precisa que un radar. Celeste débil, azul 2 mm/h, verde 5, amarillo 10, naranja 20 o más.`;
             const cal = d.calibracion && d.calibracion.n >= 5 ? `, calibrada con ${d.calibracion.n} pluviómetros` : ', todavía sin calibrar con pluviómetros';
             return `ESTIMACIÓN SATELITAL de lluvia (GOES-19 infrarrojo + rayos${cal}; imagen de las ${h}): ` +
@@ -1802,13 +1824,18 @@
                 const ult = g ? ` Última imagen de WebMet: ${hh(g.observation_time)}.` : '';
                 const e = est[c];
                 const [t, d] = e === 'op' ? ['Radar operativo', '']
-                    : e === 'r1' ? [`Respaldo N.º 1 · ${hh(i.hora)}`, `${nom}: imagen del mismo radar desde el visor oficial del SINARAME, de las ${hh(i.hora)}. Llega con 20 a 30 min de demora.${ult}`]
+                    : e === 'r1' ? [`Respaldo N.º 1 · ${hh(i.hora)}`, `${nom}: imagen del radar desde el visor oficial del SINARAME (solo reflectividad), de las ${hh(i.hora)}. Llega con 20 a 30 min de demora.${ult}`]
                     : e === 'r2' ? [`Respaldo N.º 2 · ${hh(SAT.info.hora)}`, `${nom}: ${textoSatelital().trim()}${ult}`]
                     : e === 'busca' ? ['Buscando respaldo…', '']
                     : nada && RESPALDO.activo && RESPALDO.meta ? [`Imagen del SMN · ${hh(RESPALDO.meta.hora_epoch * 1000)}`, `${nom}: imagen oficial del SMN, ya procesada.${ult}`]
                     : ['Sin imagen nueva', `${nom}: no responde ninguna fuente.${ult}`];
                 return { e, d, t: act.length > 1 ? `${nom}: ${t}` : t };
             });
+            // Respaldo del Radar NOA: un solo cartel para toda la región (el detalle por radar queda al tocarlo)
+            if (VIGIA.encendido() && ver.length > 1 && ver.some(c => est[c] === 'r1')) {
+                const h = Math.max(...ver.filter(c => est[c] === 'r1').map(c => +new Date(REEMP[c].info.hora)));
+                textos.splice(0, textos.length, { e: 'r1', t: `Respaldo SINARAME · ${hh(h)}`, d: textos.map(x => x.d || x.t).join(' ') });
+            }
             const hayAnim = ver.some(c => est[c] === 'r1');
             const firma = JSON.stringify([textos, hayAnim]);
             el.classList.toggle('hidden', !textos.length);
@@ -1826,6 +1853,51 @@
                 el.append(b, h);
             }
         }
+
+        // ---- Orden de productos: 1º Vigía 360 · 2º radares del SINARAME ----
+        // Al abrir el módulo se enciende solo el Vigía 360 (Salta, Jujuy y Tucumán). Si su último cuadro pasa los 40 min o no se
+        // puede cargar, entran solos Termas, Las Lajitas y Patquía con la imagen del SINARAME, y se retiran cuando el Vigía vuelve.
+        // Los radares que el usuario encendió a mano no se tocan.
+        const VIGIA = (() => {
+            const MAX_MIN = 40, RESPALDO_DE = ['RMA11', 'RMA20', 'RMA15'];
+            const $ = id => document.getElementById(id), M = () => window.MP_GOES;
+            let abierto = false, t0 = 0, puestos = [], apagado = false;
+            const respaldo = () => puestos.some(c => reemplazado(c));
+            const encendido = () => !!(M() && M().activas().includes('radar'));
+            const hora = () => (M() && M().lista() ? M().ultimo('radar') : null);
+            const sano = () => { const h = hora(); return !!h && Date.now() - h <= MAX_MIN * 60000; };
+            const cargando = () => encendido() && !hora() && Date.now() - t0 < 20000;
+            const hh = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' });
+            const texto = () => !encendido() ? '' : cargando() ? 'Radar NOA · cargando…' : respaldo() ? 'Radar NOA · respaldo SINARAME' : hora() ? `Radar NOA · ${hh(hora())}${sano() ? '' : ' (atrasado)'}` : 'Radar NOA · sin imagen';
+            function marcar(code, si) { const c = $('chk-' + code); if (c) c.checked = si; toggleRadar(code, si, false); }
+            function revisar() {
+                const on = encendido(), ck = $('chk-vigia'), e = $('vigia-estado');
+                if (ck) ck.checked = on;
+                if (e) {
+                    e.textContent = !on ? 'Inactivo' : cargando() ? 'Cargando…' : hora() ? `${hh(hora())} (hace ${Math.round((Date.now() - hora()) / 60000)} min)` : 'Sin imagen';
+                    e.className = 'text-[9px] font-mono ' + (on && !cargando() && !sano() ? 'text-amber-400' : 'text-slate-400');
+                }
+                if (abierto) {
+                    puestos = puestos.filter(c => RADARES[c].activo);                             // si el usuario lo apagó, ya no es automático
+                    if (on && !cargando() && !sano()) {
+                        if (!apagado) { apagado = true; RESPALDO_DE.filter(c => !RADARES[c].activo).forEach(c => { puestos.push(c); marcar(c, true); }); }
+                    } else if (!cargando()) { apagado = false; puestos.splice(0).forEach(c => marcar(c, false)); }
+                }
+                if (M() && M().lista()) M().ocultar('radar', respaldo() && !sano());
+                if (window.radResumen) radResumen();
+            }
+            function abrir(monitor) {
+                if (abierto || (window.__mpEmbed && !monitor)) return;
+                if (!M() || !M().lista()) { setTimeout(() => abrir(monitor), 400); return; }                     // goes_live.js se carga después
+                abierto = true; t0 = Date.now(); iniciarAnimacion();
+                if (!M().activas().length) M().prender('radar', true);
+                revisar();
+            }
+            function manual(si) { t0 = Date.now(); if (M()) M().prender('radar', si); revisar(); }
+            window.addEventListener('mp-goes', () => setTimeout(revisar, 0));
+            setInterval(revisar, 5000);
+            return { abrir, manual, sano, cargando, texto, encendido };
+        })();
 
         async function cargarRadar(code) {
             iniciarAnimacion();
@@ -1857,12 +1929,12 @@
                 estadoRadar(code, 'Inactivo');
                 avisoExterno();
                 if (RA) RA.sincronizar();
-                if (r.centrar) { try { mapRadar.setView(RADAR_VISTA_INICIAL.centro, RADAR_VISTA_INICIAL.zoom); } catch (e) {} }
+                if (r.centrar && manual !== false) { try { mapRadar.setView(RADAR_VISTA_INICIAL.centro, RADAR_VISTA_INICIAL.zoom); } catch (e) {} }
                 return;
             }
             estadoRadar(code, 'Cargando…');
             await cargarRadar(code);
-            if (r.centrar && r.activo) { try {
+            if (r.centrar && r.activo && manual !== false) { try {
                 const s = radarSitio(code);                     // caído y sin imagen: se centra igual en su zona
                 mapRadar.fitBounds(r.bounds || L.latLng(s.lat, s.lon).toBounds(s.km * 2000), { padding: [10, 10] });
             } catch (e) {} }

@@ -100,7 +100,7 @@
       var t = new Date(hora).getTime(), mejor = null, dm = 12 * 60000;
       l.forEach(function (o) { var d = Math.abs(new Date(o.observation_time).getTime() - t); if (d <= dm) { dm = d; mejor = o; } });
       if (!mejor || !mejor.tile_url) return null;
-      var u = mejor.tile_url.indexOf('http') === 0 ? mejor.tile_url : webmet + mejor.tile_url;
+      var u = window.MP_WEBMET_PAUSADO ? proxy + '/tile/' + mejor.id + '/{z}/{x}/{y}.png' : mejor.tile_url.indexOf('http') === 0 ? mejor.tile_url : webmet + mejor.tile_url;
       return {
         directa: function (z, x, y) { return u.replace('{z}', z).replace('{x}', x).replace('{y}', y); },
         propia: function (z, x, y) { return proxy + '/tile/' + mejor.id + '/' + z + '/' + x + '/' + y + '.png'; }
