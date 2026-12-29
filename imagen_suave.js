@@ -35,7 +35,7 @@
   }
 
   /* Colores → valores, solo en el recuadro con eco. */
-  function campoDe(im, escala) {
+  function campoDe(im, escala, pasadas) {
     var w = im.naturalWidth, h = im.naturalHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     var cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
     var d = cx.getImageData(0, 0, w, h).data;
@@ -67,7 +67,7 @@
       else { lo[i] = pal[k][0] + 0.02; hi[i] = (k + 1 < pal.length ? pal[k + 1][0] : pal[k][0] + 5) - 0.02; v[i] = (lo[i] + hi[i]) / 2; if (k === piso) lo[i] = min - holg; }
     }
     // promedio con los vecinos, sin salir nunca del escalón de cada píxel
-    for (var t = 0; t < PASADAS; t++) {
+    for (var t = 0; t < pasadas; t++) {
       for (y = 0; y < H; y++) {
         var a = (y ? y - 1 : 0) * W, b = y * W, c = (y < H - 1 ? y + 1 : y) * W;
         for (x = 0; x < W; x++) {
@@ -80,9 +80,11 @@
     }
     return { v: v, W: W, H: H, x0: x0, y0: y0, w: w, h: h, min: min, pal: pal, alfa: alfa };
   }
-  function campo(url, im, escala) {
+  function campo(url0, im, escala, pasadas) {
+    if (pasadas == null) pasadas = PASADAS;
+    var url = url0 + '#' + pasadas;
     if (campos[url]) return campos[url];
-    var c; try { c = campoDe(im, escala); } catch (e) { c = { ilegible: true }; }      // sin permiso de lectura: se dibuja la imagen común
+    var c; try { c = campoDe(im, escala, pasadas); } catch (e) { c = { ilegible: true }; }      // sin permiso de lectura: se dibuja la imagen común
     campos[url] = c; orden.push(url); if (orden.length > MAX_CAMPOS) delete campos[orden.shift()];
     return c;
   }
@@ -194,7 +196,7 @@
       // fila de la imagen (borde superior = 0) que corresponde a cada altura del canvas, según la latitud real
       var fila = function (yc) { return (N - m.layerPointToLatLng([p0.x, p0.y + yc / B * h]).lat) / (N - S) * ih; };
       var col = function (xc) { return (p0.x + xc / A * w - nw.x) / (se.x - nw.x) * iw; };
-      var C = this.options.escala && this.options.escala.length ? campo(this._imUrl, im, this.options.escala) : { ilegible: true };
+      var C = this.options.escala && this.options.escala.length ? campo(this._imUrl, im, this.options.escala, this.options.pasadas) : { ilegible: true };
       if (C.vacio) return;
       if (!C.ilegible) {
         var fx = new Float64Array(A), fy = new Float64Array(B);

@@ -84,7 +84,7 @@
     if (k[campo]) { k[campo].setBounds(L.latLngBounds(lim)); k[campo].setUrl(url); return; }
     opc = { pane: panelMapa(m, b), opacity: 1, interactive: false };
     // imagen_suave.js: cada fila en su latitud y, en el Vigía 360, bordes redondeados al acercar el zoom (misma intensidad)
-    if (L.imagenSuave) { opc.escala = deVigia(b) ? k.meta.leyenda : null; opc.pinta = b === "lluvia" ? L.imagenSuave.lluvia.pinta : null; opc.lineas = b === "lluvia" && lineas(); }
+    if (L.imagenSuave) { opc.escala = deVigia(b) ? k.meta.leyenda : null; if (b === "radar") opc.pasadas = 2; opc.pinta = b === "lluvia" ? L.imagenSuave.lluvia.pinta : null; opc.lineas = b === "lluvia" && lineas(); }
     k[campo] = L.imagenSuave ? L.imagenSuave(url, lim, opc) : L.imageOverlay(url, lim, opc);
     if (k.hd) conRespaldo(k[campo]);
     k[campo].addTo(m); opacidad(b);
@@ -114,7 +114,7 @@
       var k = K[b], c = k.meta && cuadroDe(b, epoch); if (!c) { quitarCapa(b); if (k.cuadros.length) faltan.push(BANDAS[b]); return; }
       var lim = c.bounds || k.meta.bounds, h = corrido / 60;                          // cada cuadro con sus propios límites
       if (corrido) lim = [[lim[0][0] + (mv.dlat_h || 0) * h, lim[0][1] + (mv.dlon_h || 0) * h], [lim[1][0] + (mv.dlat_h || 0) * h, lim[1][1] + (mv.dlon_h || 0) * h]];
-      poner(m, b, "capa", base(b) + c.url, lim);
+      poner(m, b, "capa", base(b) + ((b === "radar" && k.vista && k.vista[c.epoch]) || c.url), lim);      // "vista": mismo cuadro con aspecto de radar, solo para dibujar
       var n = k.hd && k.hd[c.epoch];                                                  // visible nítido: el NOA a 500 m encima del país a 1 km
       if (n) poner(m, b, "noa", base(b) + n.url, n.bounds); else if (k.noa) { m.removeLayer(k.noa); k.noa = null; }
     });
@@ -130,7 +130,7 @@
   function precargar(todo) {
     S.sel.forEach(function (b) {
       var k = K[b]; if (k.hd && !todo) return;      // el nítido se baja completo recién al animar
-      k.cuadros.concat(k.hd ? k.cuadros.map(function (c) { return k.hd[c.epoch]; }).filter(Boolean) : []).forEach(function (c) {
+      (b === "radar" && k.vista ? k.cuadros.map(function (c) { return { url: k.vista[c.epoch] || c.url }; }) : k.cuadros).concat(k.hd ? k.cuadros.map(function (c) { return k.hd[c.epoch]; }).filter(Boolean) : []).forEach(function (c) {
         if (S.cache[c.url]) return; S.cache[c.url] = 1;
         if (L.imagenSuave) L.imagenSuave.precargar(base(b) + c.url); else new Image().src = base(b) + c.url;
       });
@@ -207,6 +207,7 @@
     var k = K[b];
     try {
       var v = b === "vis" ? await listaVisible() : { j: await pedirLista(b === "lluvia" ? "radar" : b), hd: null };
+      if (b === "radar") { var q = await pedirLista("radarvista").catch(function () { return {}; }); k.vista = {}; (q.cuadros || []).forEach(function (c) { k.vista[c.epoch] = c.url; }); }
       if (!esta(b)) return;
       if (!!v.hd !== !!k.hd) quitarCapa(b);
       k.hd = v.hd; k.cuadros = v.j.cuadros || []; k.meta = v.j.meta || null; k.error = "";
