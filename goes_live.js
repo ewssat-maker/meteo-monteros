@@ -182,7 +182,7 @@
         return b === "lluvia" ? tit("Lluvia estimada · mm/h" + (lineas() ? " (líneas)" : "")) + barraLluvia(9)
           : tit("Radar NOA · dBZ") + '<div style="height:8px;border-radius:4px;background:linear-gradient(to right,' + grad(K[b].meta.leyenda) + ')"></div>' +
             '<div style="display:flex;justify-content:space-between;font:700 8px monospace;color:#cbd5e1;margin-top:2px">' + [10, 20, 30, 40, 50, 60].map(function (v) { return "<span>" + v + "</span>"; }).join("") + '</div>';
-      }).join('<div style="height:6px"></div>') + '<div style="font-size:8px;color:#94a3b8;margin-top:2px">Estimación GOES-19 · orientativo</div></div>';
+      }).join('<div style="height:6px"></div>') + '<div style="font-size:8px;color:#94a3b8;margin-top:2px">Radar MetricPoint</div></div>';
     if (!S.ctlEsc) {
       S.ctlEsc = L.control({ position: "topleft" });
       S.ctlEsc.onAdd = function () { var d = L.DomUtil.create("div"); d.id = "goes-escala"; L.DomEvent.disableClickPropagation(d); return d; };
