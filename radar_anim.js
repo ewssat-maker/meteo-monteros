@@ -306,7 +306,7 @@
       const u = E.umbrales;
       const txt = { lluvia: `Solo lluvia: ${u.lluvia}–${u.tormenta} dBZ`, tormenta: `Solo tormenta: ${u.tormenta}–${u.severa} dBZ`, severa: `Solo tormenta severa: ${u.severa} dBZ o más (≥ ${u.granizo}: granizo posible)` }[E.filtro];
       ui.leyenda.style.display = E.clasificar ? 'flex' : 'none';
-      ui.leyenda.textContent = txt ? txt + ' · colores de la escala WebMet' : '';
+      ui.leyenda.textContent = txt ? txt : '';
     }
 
     // ---------- dibujo de una celda seguida (roja la más intensa, naranja el resto) ----------
@@ -392,7 +392,7 @@
       }
       const c = mejor.celda, col = COL_PRINCIPAL;
       const filas = [];
-      if (mejor.s.fuente === 'SINARAME') filas.push('<span style="color:#fde68a;font-size:10px">Imagen del SINARAME (WebMet sin este radar) · ecos de antes filtrados · confirmada con 2 imágenes seguidas</span>');
+      if (mejor.s.fuente === 'SINARAME') filas.push('<span style="color:#fde68a;font-size:10px">Imagen del visor del SINARAME · ecos de antes filtrados · confirmada con 2 imágenes seguidas</span>');
       filas.push(`<b style="color:${col}">${esc(nom(mejor.code))} · ${esc(CLASES[c.clase === 'tormenta_severa' ? 'severa' : c.clase].txt)} · ${c.max_dbz} dBZ</b>${c.granizo_posible ? ' <span style="color:#e879f9">· granizo posible</span>' : ''}`);
       if (c.velocidad_kmh === null || c.velocidad_kmh === undefined) {
         filas.push('Movimiento: todavía no se puede estimar (hacen falta al menos 2 imágenes seguidas).');
@@ -409,7 +409,7 @@
       if (resto.length) filas.push(`<span style="color:${COL_OTRA}"><b>Otras ${resto.length} celda${resto.length > 1 ? 's' : ''} seguida${resto.length > 1 ? 's' : ''} (naranja):</b></span> ` +
         resto.slice(0, 5).map(t => `${esc(nom(t.code))} ${t.celda.max_dbz} dBZ${t.celda.velocidad_kmh != null ? ` → ${esc((t.celda.rumbo_texto || '').replace('hacia el ', ''))} ${t.celda.velocidad_kmh} km/h` : ''}` +
           ((t.celda.podria_alcanzar || []).length ? ` (podría alcanzar ${esc(t.celda.podria_alcanzar[0].localidad)} ~${t.celda.podria_alcanzar[0].en_min} min)` : '')).join(' · '));
-      if (mejor.s.fuente === 'navegador') filas.push('<span style="color:#94a3b8;font-size:10px">Celdas detectadas en tu dispositivo con las imágenes de WebMet.</span>');
+      if (mejor.s.fuente === 'navegador') filas.push('<span style="color:#94a3b8;font-size:10px">Celdas detectadas en tu dispositivo con las imágenes del radar.</span>');
       filas.push(`<span style="color:#94a3b8;font-size:10px">${esc(mejor.s.aviso || '')}</span>`);
       ui.panel.style.display = 'block';
       ui.panel.style.borderColor = col + '99';

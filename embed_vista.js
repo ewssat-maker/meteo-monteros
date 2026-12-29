@@ -1,7 +1,7 @@
 /* Modo "monitor" para Nowcasting: index.html?embed=1&vista=radar|telemetria|cauces&...
    Abre la vista pedida a pantalla completa (solo el mapa), sin menú, sin carteles de alerta y sin sonido.
    Parámetros:
-     vista=radar      radar=NOA (o "no")   campo=COLMAX|DBZH|ZDR|KDP|VRAD|RHOHV   goes=ir|vis|va|tope|radar
+     vista=radar      radar=NOA|RMA11|RMA20|RMA15 (o "no")   campo=COLMAX|DBZH|ZDR|KDP|VRAD|RHOHV   goes=ir|vis|va|tope|radar
      vista=telemetria prov=tucuman|salta|catamarca|jujuy
      vista=cauces     prov=tucuman|salta
    Sin ?embed=1 este archivo no hace nada. */
@@ -53,11 +53,15 @@
       refrescar(mapRadar);
       var campo = (q.get('campo') || 'COLMAX').toUpperCase();
       if (campo !== 'COLMAX' && typeof cambiarCampoRadar === 'function') { try { await cambiarCampoRadar(campo); } catch (e) { } }
-      var rad = (q.get('radar') || 'RMA11').toUpperCase();
+      var rad = (q.get('radar') || 'NOA').toUpperCase();
       if (rad !== 'NO' && typeof RADARES !== 'undefined') {
-        // Cualquier radar pedido (también los monitores viejos con RMA11, RMA20 o RMA15) abre el Radar NOA con su respaldo
-        try { VIGIA.abrir(true); } catch (e) { }
-        await esperar(function () { return VIGIA.encendido(); }, 20000);
+        if (RADARES[rad]) {
+          if (!RADARES[rad].activo) { try { await toggleRadar(rad, true, false); } catch (e) { } }
+          var ck = document.getElementById('chk-' + rad); if (ck) ck.checked = true;
+        } else {                                             // Radar NOA, con su respaldo
+          try { VIGIA.abrir(true); } catch (e) { }
+          await esperar(function () { return VIGIA.encendido(); }, 20000);
+        }
         var CENTRO = { RMA11: [-27.50, -64.91], RMA20: [-24.74, -64.25], RMA15: [-29.95, -66.98] };
         if (!CENTRO[rad]) CENTRO[rad] = [-25.6, -65.2];
         setTimeout(function () { try { mapRadar.setView(CENTRO[rad], 7); } catch (e) { } }, 1500);
@@ -108,7 +112,7 @@
     document.head.appendChild(st);
     var anim = { flot: null, origen: null };
     function radarOn(code) { try { return !!(RADARES[code] && RADARES[code].activo); } catch (e) { return false; } }
-    function esNoa() { return (q.get('radar') || 'RMA11').toUpperCase() !== 'NO'; }
+    function esNoa() { return (q.get('radar') || 'NOA').toUpperCase() === 'NOA'; }
     function goesActual() { return (window.MP_GOES && MP_GOES.activas().filter(function (b) { return !(esNoa() && b === 'radar'); })[0]) || ''; }
     function opGoes() { return window.MP_GOES ? MP_GOES.opacidad() : 80; }
     // Botón Alertas al lado de Rayos (abajo a la izquierda). El foquito del módulo Radar no se usa acá.
@@ -147,7 +151,7 @@
       },
       campo: function (v) { var s = document.getElementById('sel-campo'); if (s) s.value = v; return cambiarCampoRadar(v); },
       opacidad: function (v) { cambiarOpacidadRadar(v); },
-      radar: async function (code, on) { var ck = document.getElementById('chk-' + code); if (ck) ck.checked = on; await toggleRadar(code, on, true); },
+      radar: async function (code, on) { var ck = document.getElementById('chk-' + code); if (ck) ck.checked = on; await toggleRadar(code, on, esNoa()); },
       goes: function (b) {
         if (!window.MP_GOES) return;
         if (!esNoa()) return MP_GOES.solo(b || '');
