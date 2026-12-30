@@ -1,4 +1,6 @@
-/* Alertas OFICIALES del Servicio Meteorológico Nacional (SMN) en los mapas de Imagen Radar y Tiempo Real.
+/* Alertas OFICIALES del Servicio Meteorológico Nacional (SMN) en el mapa de Imagen Radar.
+   Se prenden con el botón triangular al lado del de las localidades (avisos_localidades.js). Apagado por defecto: el puntito
+   de color avisa si hay algo para las ciudades del NOA (lleno = vigente, hueco = empieza más tarde, gris = sin datos).
    Zona pintada = vigente ahora. Zona solo con borde punteado = empieza más tarde. El texto es el del SMN, sin cambios.
    No se mezcla con lo que calcula MetricPoint. Fuente: SMN, licencia CC BY 4.0. */
 (function () {
@@ -10,6 +12,8 @@
   var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var TZ = 'America/Argentina/Tucuman';
+  var CIUDADES = [['S. M. de Tucumán', -26.83, -65.20], ['Salta', -24.79, -65.41], ['Jujuy', -24.19, -65.30], ['Santiago', -27.79, -64.26], ['Catamarca', -28.47, -65.78]];
+  var TRI = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5 1.5 21h21L12 2.500zm-1.100 7h2.200v6h-2.200v-6zm0 7.300h2.200V19h-2.200v-2.200z"/></svg>';
   function hora(v) {
     if (!v) return '';
     var d = new Date(v), f = function (x, o) { o.timeZone = TZ; return x.toLocaleString('es-AR', o); }, dia = { day: '2-digit', month: '2-digit' };
@@ -23,12 +27,10 @@
   function css() {
     if (document.getElementById('smn-css')) return;
     var s = document.createElement('style'); s.id = 'smn-css';
-    s.textContent = '.smn-btn{display:flex;align-items:center;gap:5px;background:rgba(7,12,22,.88);color:#e2e8f0;border:1px solid #1e3350;border-radius:9px;padding:3px 8px;font:700 10.5px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}' +
-      '.smn-btn.on{border-color:#7dd3fc}.smn-btn i{width:9px;height:9px;border-radius:2px;display:inline-block}' +
-      '.smn-pan{background:rgba(7,12,22,.93);border:1px solid #1e3350;border-radius:9px;padding:7px 9px;color:#e2e8f0;font:500 11px/1.35 Inter,system-ui,sans-serif;width:236px;box-shadow:0 4px 14px rgba(0,0,0,.4)}' +
-      '.smn-pan h4{margin:0 0 4px;font:800 11px Inter,sans-serif;color:#fff}.smn-pan .f{display:flex;gap:6px;align-items:center;padding:3px 0;border-top:1px solid rgba(148,163,184,.14)}' +
-      '.smn-pan .f i{flex:none;width:12px;height:12px;border-radius:3px;border:2px solid var(--c);background:var(--c)}.smn-pan .f.p i{background:transparent;border-style:dashed}' +
-      '.smn-pan .f span{flex:1}.smn-pan label{display:flex;gap:5px;align-items:center;margin-top:5px;cursor:pointer}.smn-pan .n{color:#94a3b8;font-size:9.5px;margin-top:4px}.smn-pan .n a{color:#7dd3fc}' +
+    s.textContent = '.smn-btn{position:relative;width:30px;height:30px;padding:0;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.6);border:1px solid rgba(100,116,139,.4);color:#94a3b8;opacity:.75}' +
+      '.smn-btn.on{border-color:rgba(125,211,252,.8);color:#7dd3fc;opacity:.95}.smn-btn i{position:absolute;top:-4px;right:-4px;width:10px;height:10px;box-sizing:border-box;border-radius:50%}' +
+      '.smn-caja{position:relative;display:flex;gap:6px}.smn-txt{position:absolute;top:36px;right:0;width:max-content;max-width:230px;background:rgba(7,12,22,.93);border:1px solid #1e3350;border-radius:9px;padding:6px 9px;color:#e2e8f0;font:500 11px/1.4 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:5}' +
+      '.smn-txt b{display:block;color:#fff}.smn-txt u{text-decoration:none;color:var(--c);font-weight:700}.smn-txt small{color:#94a3b8;font-size:9.5px}' +
       '.smn-pop{font:500 12px/1.45 Inter,system-ui,sans-serif;color:#0f172a}.smn-pop h5{margin:0 0 4px;font:800 13px Inter,sans-serif}.smn-pop em{font-style:normal;font-weight:700}.smn-pop p{margin:0 0 6px}' +
       '.smn-pop .niv{display:inline-block;padding:1px 7px;border-radius:4px;font-weight:800;color:#0f172a;background:var(--c)}.smn-pop summary{cursor:pointer;font-weight:700}.smn-pop small{color:#475569}';
     document.head.appendChild(s);
@@ -58,46 +60,50 @@
           L.popup({ maxWidth: 290, maxHeight: 300 }).setLatLng(e.latlng).setContent(globo(t.length ? t : [a])).openOn(M.mapa); L.DomEvent.stop(e);
         }).addTo(M.capa);
     });
-    var max = ahora.reduce(function (m, a) { return !m || a.orden > m.orden ? a : m; }, null);
-    M.boton.innerHTML = '<i style="background:' + (sinDatos() ? '#64748b' : max ? COL[max.nivel] : luego.length ? 'transparent;border:1.5px dashed #fde047' : '#22c55e') + '"></i>Alertas SMN' + (sinDatos() ? ' · sin datos' : '') + (M.abierto ? ' ▾' : ' ▸');
-    M.boton.classList.toggle('on', M.on); M.panel.style.display = M.abierto ? '' : 'none';
-    if (!M.abierto) return;
-    var fila = function (v, as) {
-      var g = {}; as.forEach(function (a) { var k = a.nivel + '|' + (a.tipo === 'corto_plazo' ? 'Corto plazo: ' : '') + a.evento.toLowerCase(); (g[k] = g[k] || []).push(a); });
-      return Object.keys(g).sort(function (x, y) { return g[y][0].orden - g[x][0].orden; }).map(function (k) {
-        var t = k.split('|'), f = g[k].map(function (a) { return a.desde; }).sort()[0];
-        return '<div class="f' + (v ? '' : ' p') + '" style="--c:' + COL[t[0]] + '"><i></i><span>' + esc(t[1].charAt(0).toUpperCase() + t[1].slice(1)) + ', ' + t[0] + (v ? '' : ' · desde ' + hora(f)) + '</span></div>';
-      }).join('');
-    };
-    M.panel.innerHTML = '<h4>Alertas oficiales del SMN</h4>' + (sinDatos() ? '<div>No se pudieron leer las alertas. Esto <b>no</b> significa que no haya: consultá la página del SMN.</div>' :
-      '<div class="n">En el NOA y alrededores, vigentes ahora</div>' + (fila(true, ahora) || '<div>Ninguna.</div>') + (luego.length ? '<div class="n">Empiezan más tarde</div>' + fila(false, luego) : '') +
-      (datos.sin_leer ? '<div class="n">Puede faltar algún aviso (' + datos.sin_leer + ' sin leer).</div>' : '')) +
-      '<label><input type="checkbox"' + (M.on ? ' checked' : '') + '> Mostrar zonas en el mapa</label><div class="n">Tocá una zona para leer el texto del SMN.<br>Fuente: <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">Servicio Meteorológico Nacional</a> · CC BY 4.0</div>';
-    M.panel.querySelector('input').onchange = function () { M.on = this.checked; ls.set('mp_smn_' + n, M.on ? '1' : '0'); dibujar(n); };
+    // qué hay para las ciudades del NOA (el índice trae también zonas vecinas de Córdoba, Santa Fe y Chaco)
+    var ciu = CIUDADES.map(function (c) {
+      var t = L0.filter(function (a) { return a.poligonos.some(function (p) { return adentro(c[1], c[2], p); }); })
+        .sort(function (a, b) { return vigente(b) - vigente(a) || b.orden - a.orden || (a.desde < b.desde ? -1 : 1); });
+      return { n: c[0], a: t[0] };
+    }).filter(function (c) { return c.a; });
+    var top = ciu.map(function (c) { return c.a; }).sort(function (a, b) { return vigente(b) - vigente(a) || b.orden - a.orden; })[0];
+    M.boton.innerHTML = TRI + (sinDatos() ? '<i style="background:#64748b"></i>' : top ? '<i style="' + (vigente(top) ? 'background:' : 'background:#0f172a;border:2px solid ') + COL[top.nivel] + '"></i>' : '');
+    M.boton.classList.toggle('on', M.on); M.boton.setAttribute('aria-pressed', M.on ? 'true' : 'false');
+    M.boton.title = (M.on ? 'Ocultar' : 'Mostrar') + ' alertas oficiales del SMN' + (sinDatos() ? ' (sin datos ahora)' : '');
+    var ver = M.on && (sinDatos() ? leido || M.pedido : Date.now() < M.hasta); M.txt.style.display = ver ? '' : 'none';
+    if (ver) M.txt.innerHTML = '<b>Alertas oficiales del SMN</b>' + (sinDatos() ? 'No se pudieron leer. Esto no significa que no haya: consultá smn.gob.ar/alertas.' :
+      (ciu.map(function (c) { return '<div>' + esc(c.n) + ': <u style="--c:' + COL[c.a.nivel] + '">' + esc(c.a.evento.toLowerCase()) + ', ' + c.a.nivel + '</u> ' + (vigente(c.a) ? 'hasta ' + hora(c.a.vence) : 'desde ' + hora(c.a.desde)) + '</div>'; }).join('') || '<div>Sin alertas para las capitales del NOA.</div>') +
+      (datos.sin_leer ? '<small>Puede faltar algún aviso.</small><br>' : '') + '<small>Pintada: vigente. Punteada: empieza más tarde.<br>Tocá una zona para leer el texto. Fuente: SMN, CC BY 4.0</small>');
   }
   function cargar() {
     return fetch(BACK + '/api/smn/alertas', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
-      .then(function (j) { datos = j; leido = Date.parse(j.consultado) || Date.now(); }).catch(function () { }).then(function () { Object.keys(mapas).forEach(dibujar); });
+      .then(function (j) { datos = j; leido = Date.parse(j.consultado) || Date.now(); }).catch(function () { }).then(function () { Object.keys(mapas).forEach(function (n) { mapas[n].pedido = true; }); Object.keys(mapas).forEach(dibujar); });
   }
   function preparar(n, m) {
     if (mapas[n] || !m || !window.L) return;
     css(); if (!m.getPane('smnPane')) m.createPane('smnPane').style.zIndex = 390;      // sobre el radar, debajo de rayos y localidades con aviso
-    var M = mapas[n] = { mapa: m, capa: L.layerGroup().addTo(m), on: ls.get('mp_smn_' + n) !== '0', abierto: false };
-    var C = L.Control.extend({ options: { position: 'bottomleft' }, onAdd: function () {
-      var d = L.DomUtil.create('div'); d.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:flex-start';
-      M.panel = L.DomUtil.create('div', 'smn-pan', d); M.panel.style.display = 'none';
-      M.boton = L.DomUtil.create('button', 'smn-btn', d); M.boton.type = 'button'; M.boton.title = 'Alertas oficiales del Servicio Meteorológico Nacional';
+    var M = mapas[n] = { mapa: m, capa: L.layerGroup().addTo(m), on: ls.get('mp_smn_' + n) === '1', hasta: 0, pedido: false };
+    var C = L.Control.extend({ options: { position: 'topright' }, onAdd: function () {
+      var d = M.caja = L.DomUtil.create('div', 'smn-caja');
+      M.boton = L.DomUtil.create('button', 'smn-btn', d); M.boton.type = 'button'; M.boton.id = 'btn-smn'; M.boton.setAttribute('aria-label', 'Alertas oficiales del Servicio Meteorológico Nacional');
+      M.txt = L.DomUtil.create('div', 'smn-txt', d); M.txt.style.display = 'none';
       L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
-      M.boton.onclick = function () { M.abierto = !M.abierto; dibujar(n); }; return d;
+      M.boton.onclick = function () {
+        M.on = !M.on; ls.set('mp_smn_' + n, M.on ? '1' : '0'); M.hasta = M.on ? Date.now() + 9000 : 0; dibujar(n);
+        if (M.on) { setTimeout(function () { dibujar(n); }, 9100); if (sinDatos()) cargar(); } else M.mapa.closePopup();
+      };
+      return d;
     } });
     m.addControl(new C()); dibujar(n); if (!datos) cargar();
   }
   function buscar() {
     if (typeof mapRadar !== 'undefined' && mapRadar) preparar('radar', mapRadar);
-    if (typeof mapTelemetria !== 'undefined' && mapTelemetria) preparar('telemetria', mapTelemetria);
+    // a la par del botón de localidades: los dos comparten la misma fila
+    var M = mapas.radar, v = document.getElementById('btn-avisos-loc');
+    if (M && v && v.parentNode !== M.caja) { M.caja.appendChild(v); v.style.margin = '0'; M.junto = true; }
   }
   function iniciar() {
-    buscar(); var k = 0, t = setInterval(function () { buscar(); if (mapas.radar && mapas.telemetria || ++k > 120) clearInterval(t); }, 1000);
+    buscar(); var k = 0, t = setInterval(function () { buscar(); if (mapas.radar && mapas.radar.junto || ++k > 600) clearInterval(t); }, 1000);
     setInterval(cargar, REFRESCO); setInterval(function () { Object.keys(mapas).forEach(dibujar); }, 60000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) cargar(); });
   }
