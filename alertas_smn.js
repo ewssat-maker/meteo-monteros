@@ -29,6 +29,8 @@
     var s = document.createElement('style'); s.id = 'smn-css';
     s.textContent = '.smn-btn{position:relative;width:30px;height:30px;padding:0;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.6);border:1px solid rgba(100,116,139,.4);color:#94a3b8;opacity:.75}' +
       '.smn-btn.on{border-color:rgba(125,211,252,.8);color:#7dd3fc;opacity:.95}.smn-btn i{position:absolute;top:-4px;right:-4px;width:10px;height:10px;box-sizing:border-box;border-radius:50%}' +
+      // los dos botones van últimos en la esquina: debajo de "Seguir celdas", sin importar qué script cargue primero
+      '#mapaRadar .leaflet-top.leaflet-right{display:flex;flex-direction:column;align-items:flex-end}#mapaRadar .smn-caja,#mapaRadar #btn-avisos-loc{order:9}' +
       '.smn-caja{position:relative;display:flex;gap:6px}.smn-txt{position:absolute;top:36px;right:0;width:max-content;max-width:230px;background:rgba(7,12,22,.93);border:1px solid #1e3350;border-radius:9px;padding:6px 9px;color:#e2e8f0;font:500 11px/1.4 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:5}' +
       '.smn-txt b{display:block;color:#fff}.smn-txt u{text-decoration:none;color:var(--c);font-weight:700}.smn-txt small{color:#94a3b8;font-size:9.5px}' +
       '.smn-pop{font:500 12px/1.45 Inter,system-ui,sans-serif;color:#0f172a}.smn-pop h5{margin:0 0 4px;font:800 13px Inter,sans-serif}.smn-pop em{font-style:normal;font-weight:700}.smn-pop p{margin:0 0 6px}' +
