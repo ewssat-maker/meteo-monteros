@@ -719,6 +719,13 @@ async function cargarLabPronostico() {
     if (v) h += `<p class="mt-3">Verificado en los últimos 45 días: <b>${v.casos}</b> casillas, ${v.tormentas_totales} con tormenta. ` +
       `Con 40 % o más avisó <b>${v.avisos_40}</b> veces y acertó <b>${v.avisos_40_acertados}</b>` +
       (v.mejora_vs_climatologia_pct != null ? ` · error ${v.mejora_vs_climatologia_pct >= 0 ? v.mejora_vs_climatologia_pct + ' % menor' : Math.abs(v.mejora_vs_climatologia_pct) + ' % mayor'} que la climatología` : '') + '.</p>';
+    const ap = d.aprendizaje;
+    if (ap && ap.activo) {
+      const dia = f => new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric', year: 'numeric' });
+      const r = ap.retador, c = r && r.comparacion;
+      h += `<p class="mt-3 text-slate-400"><b class="text-slate-200">Aprendizaje:</b> en uso la versión ${esc(ap.activo.version)}, entrenada con ${esc(ap.activo.dias)} días, hasta el ${esc(dia(ap.activo.hasta))}. ` +
+        (r ? `En prueba la versión ${esc(r.version)}, entrenada hasta el ${esc(dia(r.hasta))}: ` + (c ? `en ${esc(c.dias)} días comparados su error es ${esc(c.error_nuevo)} contra ${esc(c.error_actual)} del actual.` : 'todavía sin días para comparar.') + ' Reemplaza al actual solo si acierta más.' : 'Todavía no hay una versión nueva en prueba.') + '</p>';
+    }
     const prev = d.dias.slice(1, 8);
     if (prev.length) h += `<details class="mt-3"><summary class="cursor-pointer text-slate-400">Días anteriores</summary>` +
       prev.map(x => `<p class="font-bold text-slate-300 mt-3 mb-1">${esc(fecha(x.fecha))}</p>` + labTabla(x.filas, true)).join('') + '</details>';
