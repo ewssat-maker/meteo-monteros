@@ -48,6 +48,7 @@
       hist: {},          // code -> {campo, obs[]}
       capas: {},         // code -> [tileLayer por observación]
       seg: {},           // code -> resultado de /seguimiento
+      nuevas: [],        // núcleos que ve el Radar NOA y el radar todavía no
       back: 0,           // 0 = última imagen; 5 = la más vieja
       playing: false, timer: null,
       clasificar: false, filtro: 'todo', seguir: (function () { try { return localStorage.getItem('mp_seguir_radar') !== '0'; } catch (e) { return true; } })(), claseCapa: null,
@@ -357,6 +358,8 @@
       E.overlay.clearLayers();
       ui.panel.style.display = 'none';
       if (!E.seguir) return;
+      E.nuevas.forEach(c => L.circleMarker([c.lat, c.lon], { radius: 11, color: '#22d3ee', weight: 2.5, dashArray: '4 4', fillOpacity: 0 })
+        .bindTooltip(`<b>Posible celda nueva</b> · ${esc(c.max_dbz)} dBZ estimados<br>La ve el satélite (Radar NOA, ${hora(c.hora)}) y el radar todavía no.<br><span style="color:#94a3b8">Orientativo: puede no convertirse en tormenta</span>`).addTo(E.overlay));
       let mejor = null;
       const todas = [], otrasSueltas = [];
       const sinC = ((cfg.sinarame && cfg.sinarame()) || []).concat((cfg.satRadar && cfg.satRadar()) || []);
@@ -436,7 +439,7 @@
       ui.segw.style.display = esDbz ? 'flex' : 'none';
       if (!esDbz) {
         if (E.clasificar) { E.filtro = 'todo'; E.clasificar = false; ui.clas.value = 'todo'; quitarClases(); leyendaClases(); }
-        E.seg = {};
+        E.seg = {}; E.nuevas = [];
       }
       // apaga lo de radares que ya no están activos
       Object.keys(E.capas).forEach(code => { if (!lista.includes(code)) { limpiarCapas(code); delete E.hist[code]; delete E.seg[code]; cfg.ocultarSimple(code, false); } });
@@ -495,7 +498,8 @@
           try { const s = await json(`${cfg.sinarameBackend}/${code}/seguimiento`); if (ver === E.ver) E.seg[code] = s; } catch (e) { delete E.seg[code]; }
         })).concat(satC.map(async code => {     // radar satelital: mismo método de seguimiento, celdas del GOES-19
           try { const s = await json(cfg.satRadarUrl); if (ver === E.ver) E.seg[code] = s; } catch (e) { delete E.seg[code]; }
-        })));
+        })).concat(cfg.nuevasUrl && (lista.length || sinC.length || satC.length) ? [json(cfg.nuevasUrl)
+          .then(d => { if (ver === E.ver) E.nuevas = (d.nuevas || []).map(c => ({ ...c, hora: d.hora })); }).catch(() => { E.nuevas = []; })] : [(E.nuevas = [])]));
         Object.keys(E.seg).forEach(c => { if (!lista.includes(c) && !sinC.includes(c) && !satC.includes(c)) delete E.seg[c]; });
         if (ver === E.ver) dibujarSeguimiento();
       }

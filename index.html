@@ -624,11 +624,11 @@
     <script src="embed_vista.js?v=11"></script>
     <script src="avisos_localidades.js?v=3"></script>
     <script src="radar_limpio.js?v=3"></script>
-    <script src="radar_anim.js?v=23"></script>
+    <script src="radar_anim.js?v=24"></script>
     <script src="compartir_radar.js?v=7"></script>
     <script src="imagen_suave.js?v=5" defer></script>
     <script src="goes_live.js?v=14" defer></script>
-    <script src="sat_celdas.js?v=8" defer></script>
+    <script src="sat_celdas.js?v=9" defer></script>
     <script>
         // ==========================================
         // DATA DE ESTACIONES METEOROLÓGICAS
@@ -2091,7 +2091,8 @@
                     sinarame: () => Object.keys(REEMP).filter(reemplazado),          // seguimiento con imágenes del SINARAME mientras WebMet no entrega el radar
                     sinarameBackend: 'https://metricmoisture-backend.onrender.com/api/radar_sinarame',
                     satRadar: () => window.MP_GOES_BANDA === 'radar' ? ['SATR'] : [],                 // seguimiento de celdas sobre el radar satelital
-                    satRadarUrl: 'https://metricmoisture-backend.onrender.com/api/goes/radar/seguimiento'
+                    satRadarUrl: 'https://metricmoisture-backend.onrender.com/api/goes/radar/seguimiento',
+                    nuevasUrl: 'https://metricmoisture-backend.onrender.com/api/goes/radar/nuevas'            // celdas que ve el Radar NOA y el radar todavía no
                 });
                 window.addEventListener('mp-goes', ev => { window.MP_GOES_BANDA = ev.detail && ev.detail.banda; try { RA.sincronizar(); } catch (e) { } });
             } catch (e) {
