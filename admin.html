@@ -232,6 +232,7 @@
             <label class="flex items-center gap-1"><input type="checkbox" id="m-pron" class="accent-sky-500"> Pronóstico</label>
             <label class="flex items-center gap-1"><input type="checkbox" id="m-rieg" class="accent-sky-500"> Riego</label>
             <label class="flex items-center gap-1"><input type="checkbox" id="m-suite" class="accent-sky-500"> Suite</label>
+            <label class="flex items-center gap-1" title="Estaciones Ecowitt de Salvita (privadas): se ven en Tiempo Real solo en las cuentas marcadas acá"><input type="checkbox" id="m-ecow" class="accent-fuchsia-500"> Estaciones Salvita</label>
             <label class="flex items-center gap-1" title="Red meteorológica DRH Tucumán: solo la habilita el administrador"><input type="checkbox" id="m-drh" class="accent-sky-500"> Red DRH</label>
             <label class="flex items-center gap-1" title="Nowcasting: 4 monitores, solo computadoras o pantallas grandes"><input type="checkbox" id="m-now" class="accent-sky-500"> Nowcasting</label>
             <label class="flex items-center gap-1" title="Cuencas: sensores simulados de ríos (en prueba)"><input type="checkbox" id="m-cue" class="accent-sky-500"> Cuencas</label>
@@ -400,8 +401,8 @@ function pintarCuentas() {
 }
 $('buscar').oninput = pintarCuentas; $('filtro').onchange = pintarCuentas;
 
-const PAGINAS = { pronostico: 'https://ewssat-maker.github.io/meteo-monteros/pronostico.html', riego: 'https://ewssat-maker.github.io/meteo-monteros/riego.html' };
-const NOMBRE_MOD = { pronostico: 'Pronóstico inteligente', riego: 'Riego inteligente', suite: 'la Suite MetricPoint' };
+const PAGINAS = { pronostico: 'https://ewssat-maker.github.io/meteo-monteros/pronostico.html', riego: 'https://ewssat-maker.github.io/meteo-monteros/riego.html', ecowitt: 'https://ewssat-maker.github.io/meteo-monteros/ (Tiempo Real → Estaciones privadas)' };
+const NOMBRE_MOD = { pronostico: 'Pronóstico inteligente', riego: 'Riego inteligente', suite: 'la Suite MetricPoint', ecowitt: 'Estaciones Salvita' };
 function mensajeCliente(nombre, email, clave, dias, vence, mods, conInformes) {
   const m = (mods && mods.length) ? mods : null;
   const donde = m ? m.filter(k => k !== 'suite' && PAGINAS[k]).map(k => `${NOMBRE_MOD[k]}: ${PAGINAS[k]}`).join('\n') + (m.includes('suite') ? `\nSuite: ${SUITE_URL}` : '') + (conInformes ? '\nInformes técnicos: https://ewssat-maker.github.io/meteo-monteros/informes.html' : '') : SUITE_URL;
@@ -499,6 +500,7 @@ function abrirCuenta(c, pre) {
   $('w-todos').classList.toggle('hidden', !todos); $('m-todos').checked = todos;
   $('m-pron').checked = todos || (mods || []).includes('pronostico'); $('m-rieg').checked = todos || (mods || []).includes('riego'); $('m-suite').checked = todos || (mods || []).includes('suite');
   $('m-drh').checked = (mods || []).includes('drh');
+  $('m-ecow').checked = (mods || []).includes('ecowitt');   // privadas: nunca vienen en "todos"
   $('m-now').checked = (mods || []).includes('nowcasting');
   $('m-cue').checked = (mods || []).includes('cuencas');
   $('m-aer').checked = (mods || []).includes('aereo');
@@ -529,7 +531,7 @@ $('f-cuenta').onsubmit = async e => {
     cultivo: $('c-cultivo').value, hectareas: $('c-ha').value, cuit: $('c-cuit').value, notas: $('c-notas').value,
     lat: $('c-lat').value, lon: $('c-lon').value
   };
-  const modulos = [$('m-pron').checked && 'pronostico', $('m-rieg').checked && 'riego', $('m-suite').checked && 'suite', $('m-drh').checked && 'drh', $('m-now').checked && 'nowcasting', $('m-min').checked && 'mineria', $('m-cue').checked && 'cuencas', $('m-aer').checked && 'aereo', $('m-aobs').checked && 'aereo_obs'].filter(Boolean);
+  const modulos = [$('m-pron').checked && 'pronostico', $('m-rieg').checked && 'riego', $('m-suite').checked && 'suite', $('m-drh').checked && 'drh', $('m-now').checked && 'nowcasting', $('m-min').checked && 'mineria', $('m-cue').checked && 'cuencas', $('m-aer').checked && 'aereo', $('m-aobs').checked && 'aereo_obs', $('m-ecow').checked && 'ecowitt'].filter(Boolean);
   const acceso = { perfil: $('c-perfil').value, modulos, max_sitios: $('c-maxs').value, max_lotes: $('c-maxl').value };
   if (INFORMES.length) {
     acceso.informes = informesMarcados();
@@ -538,7 +540,7 @@ $('f-cuenta').onsubmit = async e => {
   try {
     if (editando) {
       await api('/api/admin/cuentas/' + editando, { accion: 'editar', ...cuerpo });
-      await api('/api/admin/cuentas/' + editando, { accion: 'permisos', ...acceso, modulos_todos: $('m-todos').checked && !$('m-drh').checked && !$('m-now').checked && !$('m-min').checked });
+      await api('/api/admin/cuentas/' + editando, { accion: 'permisos', ...acceso, modulos_todos: $('m-todos').checked && !$('m-ecow').checked && !$('m-drh').checked && !$('m-now').checked && !$('m-min').checked });
       cerrarCuenta();
     }
     else {

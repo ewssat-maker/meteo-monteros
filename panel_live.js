@@ -135,7 +135,9 @@
     S.est = { id: id, nombre: nombre }; S.serie = null; pintarGrafico();
     // 10474 "Marapa - RP 157 - Lamadrid" mide solo el nivel del río: su temperatura, humedad y lluvia salen de la estación meteorológica 220274
     var idHist = ({ "10474": "220274" })[String(id)] || id;
-    fetch(BACK + "/api/lluvia/estacion/" + encodeURIComponent(idHist) + "?horas=24").then(function (r) { return r.json(); }).then(function (j) {
+    var privada = /^EWP/.test(String(idHist)), tk = null;                 // estaciones privadas (ecowitt_red.js): con la sesión del usuario
+    if (privada) try { tk = localStorage.getItem("metric_token"); } catch (e) {}
+    fetch(BACK + (privada ? "/api/ecowitt/estacion/" : "/api/lluvia/estacion/") + encodeURIComponent(idHist) + "?horas=24", tk ? { headers: { Authorization: "Bearer " + tk }, cache: "no-store" } : undefined).then(function (r) { return r.json(); }).then(function (j) {
       if (S.est && S.est.id === id) { S.serie = (j && j.serie) || []; pintarGrafico(); }
     }).catch(function () { if (S.est && S.est.id === id) { S.serie = []; pintarGrafico(); } });
   }
