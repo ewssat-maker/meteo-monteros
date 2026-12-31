@@ -159,7 +159,7 @@ async function widgetsLote(b){ACT=b.lote.id;BAL[b.lote.id]=b;document.querySelec
  const v=b.vivo||{},st=v.estacion;if(st)vivoHeader(st);
  $("sensTit").textContent="Sensores ambientales"+(st?" · "+st.nombre+" ("+fm(st.dist_km,1)+" km)":"");
  $("sens").innerHTML=st?[["Temperatura",fm(st.temp,1)+" °C","#fb923c","t"],["Humedad",st.hum==null?"--":Math.round(st.hum)+" %","#60a5fa","h"],["Viento",st.viento==null?"sin dato":fm(st.viento,1)+" km/h","#34d399",""],["Lluvia hoy",st.lluvia_hoy==null?"sin dato":fm(st.lluvia_hoy,1)+" mm","#22d3ee",""]].map(t=>`<div class="tile"><span>${t[0]}</span><b>${t[1]}</b><div id="sp_${t[3]||t[0]}"></div></div>`).join(""):'<p class="mu">No hay estación cercana con datos recientes.</p>';
- if(st)fetch(API+"/api/lluvia/estacion/"+encodeURIComponent(st.id)+"?horas=24").then(r=>r.json()).then(j=>{const s=j.serie||[];const t=s.map(x=>x.temp).filter(x=>x!=null&&x>-10&&x<47),hh=s.map(x=>x.hum).filter(x=>x!=null&&x>=1);
+ if(st&&st.id)fetch(API+"/api/lluvia/estacion/"+encodeURIComponent(st.id)+"?horas=24").then(r=>r.json()).then(j=>{const s=j.serie||[];const t=s.map(x=>x.temp).filter(x=>x!=null&&x>-10&&x<47),hh=s.map(x=>x.hum).filter(x=>x!=null&&x>=1);
   if($("sp_t"))$("sp_t").innerHTML=spark(t,"#fb923c");if($("sp_h"))$("sp_h").innerHTML=spark(hh,"#60a5fa")}).catch(()=>{});
  const p=b.perfil,s=b.suelo||{};
  $("suelo").innerHTML=p?[[10,"h10"],[30,"h30"],[60,"h60"]].map(c=>{const pc=p.serie.map(x=>x[c[1]]==null?null:Math.max(0,Math.min(130,100*(x[c[1]]-s.pmp)/Math.max(1e-6,s.cc-s.pmp))));const u=p.capas.find(x=>x.prof_cm==c[0]);
